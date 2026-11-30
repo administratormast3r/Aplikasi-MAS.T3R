@@ -80,17 +80,17 @@ jobs:
       - name: Rename APK output
         run: |
           mkdir -p release-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/MAS-Tara-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/MAS-T3R-debug.apk
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MAS-Tara-debug-apk
-          path: release-apk/MAS-Tara-debug.apk
+          name: MAS-T3R-debug-apk
+          path: release-apk/MAS-T3R-debug.apk
           retention-days: 30
 
       - name: Attach APK to GitHub Release (on tag push)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: release-apk/MAS-Tara-debug.apk
+          files: release-apk/MAS-T3R-debug.apk

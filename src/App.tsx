@@ -146,8 +146,8 @@ interface ConfirmDeleteState {
   description: string;
 }
 
-const NAV_STATE_KEY = 'mastara_nav_state_v1';
-const THEME_STORAGE_KEY = 'mastara_theme';
+const NAV_STATE_KEY = 'mast3r_nav_state_v1';
+const THEME_STORAGE_KEY = 'mast3r_theme';
 const VALID_TABS: TabView[] = [
   'home',
   'items',
@@ -215,7 +215,7 @@ function mergePulledSettings(
   const normalizedLogo =
     !rawLogo ||
     rawLogo === '/tarakanita-logo.svg' ||
-    rawLogo === '/assets/mas-tara-icon.png' ||
+    rawLogo === '/assets/mas-t3r-icon.png' ||
     rawLogo ===
       '/assets/aistudio/cff8dc5b-e277-4b94-8e37-f200cbac956c_03c1ab8a.png'
       ? defaults.customLogo
@@ -340,7 +340,7 @@ export default function App() {
   const restoredScrollRef = useRef(false);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     try {
-      const saved = window.localStorage.getItem('mastara_sidebar_open');
+      const saved = window.localStorage.getItem('mast3r_sidebar_open');
       return saved === null ? true : saved === 'true';
     } catch {
       return true;
@@ -352,7 +352,7 @@ export default function App() {
     setSidebarOpen((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem('mastara_sidebar_open', String(next));
+        window.localStorage.setItem('mast3r_sidebar_open', String(next));
       } catch {
         // Ignore storage error
       }
@@ -2094,7 +2094,7 @@ export default function App() {
     );
     setLastBackupAt(exportedAt);
     try {
-      localStorage.setItem('mastara_last_backup_at', exportedAt);
+      localStorage.setItem('mast3r_last_backup_at', exportedAt);
     } catch {
       // Ignore storage quota errors
     }

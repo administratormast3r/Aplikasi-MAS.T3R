@@ -93,7 +93,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   onOpenSheetsSettings,
   onNotify,
 }) => {
-  const REPORTS_PREFS_KEY = 'mastara_reports_prefs_v1';
+  const REPORTS_PREFS_KEY = 'mast3r_reports_prefs_v1';
   const initialReportPrefs = useMemo(() => {
     try {
       const raw = window.localStorage.getItem(REPORTS_PREFS_KEY);

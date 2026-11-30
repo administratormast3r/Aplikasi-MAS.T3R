@@ -11,8 +11,8 @@ import {
   normalizePhonePreserveLeadingZero,
 } from './utils';
 
-const SESSION_KEY = 'mastara_auth_session_v1';
-const SHEET_CONN_KEY = 'mastara_sheet_connection_v1';
+const SESSION_KEY = 'mast3r_auth_session_v1';
+const SHEET_CONN_KEY = 'mast3r_sheet_connection_v1';
 
 export interface PersistedSession {
   uid: string;

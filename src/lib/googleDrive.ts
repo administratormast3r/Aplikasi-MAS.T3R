@@ -119,7 +119,7 @@ export async function uploadImageDataUrlToDrive(
     ? { name: fileName, mimeType }
     : { name: fileName, mimeType, parents: [folderId] };
 
-  const boundary = `mastara_${Date.now().toString(36)}`;
+  const boundary = `mast3r_${Date.now().toString(36)}`;
   const delimiter = `--${boundary}\r\n`;
   const closeDelimiter = `\r\n--${boundary}--`;
 

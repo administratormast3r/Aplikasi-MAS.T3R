@@ -310,22 +310,22 @@ export async function requestBrowserNotificationPermission(): Promise<Notificati
       const onResult = (ev: Event) => {
         if (settled) return;
         settled = true;
-        window.removeEventListener('mastara-notif-permission', onResult);
+        window.removeEventListener('mast3r-notif-permission', onResult);
         const detail = (ev as CustomEvent<{ granted?: boolean }>).detail;
         resolve(detail?.granted ? 'granted' : 'denied');
       };
-      window.addEventListener('mastara-notif-permission', onResult);
+      window.addEventListener('mast3r-notif-permission', onResult);
       const immediate = nativeBridge.requestPermission();
       if (immediate === 'granted') {
         settled = true;
-        window.removeEventListener('mastara-notif-permission', onResult);
+        window.removeEventListener('mast3r-notif-permission', onResult);
         resolve('granted');
         return;
       }
       window.setTimeout(() => {
         if (settled) return;
         settled = true;
-        window.removeEventListener('mastara-notif-permission', onResult);
+        window.removeEventListener('mast3r-notif-permission', onResult);
         const latest = nativeBridge.getPermissionStatus();
         resolve(latest === 'granted' ? 'granted' : 'denied');
       }, 15000);
@@ -363,7 +363,7 @@ export function sendMaintenanceNotification(title: string, body: string, id = 10
             body,
             icon: '/pwa-192x192.png',
             badge: '/pwa-192x192.png',
-            tag: `mastara-${id}`,
+            tag: `mast3r-${id}`,
           });
         }
         throw new Error('No SW showNotification');
@@ -407,7 +407,7 @@ export function syncNativeMaintenanceReminder(
   }
 }
 
-const REMINDER_PUSH_STORAGE_KEY = 'mastara_last_maintenance_push_date';
+const REMINDER_PUSH_STORAGE_KEY = 'mast3r_last_maintenance_push_date';
 
 export function triggerScheduledMaintenancePushReminders(options: {
   enabled: boolean;

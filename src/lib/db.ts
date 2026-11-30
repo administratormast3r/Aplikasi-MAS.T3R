@@ -13,7 +13,7 @@ import {
 } from '../data/seedData';
 import { dedupeById } from './utils';
 
-const DB_NAME = 'mastara_school_inventory_v1';
+const DB_NAME = 'mast3r_school_inventory_v1';
 const DB_VERSION = 2;
 
 const STORES = {

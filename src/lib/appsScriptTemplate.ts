@@ -1,0 +1,836 @@
+import {
+  AppSettings,
+  InventoryItem,
+  LocationRoom,
+  MaintenanceLog,
+  StoredUserRecord,
+} from '../types/inventory';
+import { buildSpreadsheetRows, parseTableData } from './googleSheetsSimple';
+import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
+
+export const APPS_SCRIPT_CODE_GS = `// =========================================================================
+// MAS.T3R - Google Apps Script Web App v2.2
+// (Database 5-Tab, Kompatibel AppSheet, Nomor WA Teks (@), & Email/WhatsApp)
+// =========================================================================
+// Tata Cara Memasang:
+// 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
+// 2. Hapus kode bawaan, tempel seluruh script ini, lalu Simpan (Ctrl+S)
+// 3. Klik Terapkan -> Deployment baru -> Jenis: Aplikasi web
+// 4. "Jalankan sebagai": Saya | "Yang memiliki akses": Siapa saja (Anyone)
+// 5. Klik Terapkan, izinkan akses (Spreadsheet, MailApp, Drive), lalu salin URL Web App (.../exec)
+//
+// Integrasi Opsional WhatsApp Gateway Otomatis:
+// - Di Apps Script, buka Setelan Proyek -> Properti Skrip, tambahkan:
+//   WA_GATEWAY_URL   = URL endpoint gateway (misal Fonnte/Wablas/webhook sendiri)
+//   WA_GATEWAY_TOKEN = Token Authorization gateway (jika diperlukan)
+// - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
+// =========================================================================
+
+const SCRIPT_VERSION = '2.2';
+const TAB_ROOMS = 'Ruangan';
+const TAB_ITEMS = 'Aset';
+const TAB_LOGS = 'Riwayat_Perawatan';
+const TAB_SETTINGS = 'Pengaturan';
+const TAB_USERS = 'Pengguna';
+const REPORT_DRIVE_FOLDER = 'MAS.T3R - Laporan Terkirim';
+const MAX_CELL_CHARS = 49000;
+
+function jsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function openTargetSpreadsheet_(requestedId) {
+  var active = null;
+  try {
+    active = SpreadsheetApp.getActiveSpreadsheet();
+  } catch (err) {
+    active = null;
+  }
+
+  var cleanId = requestedId ? String(requestedId).trim() : '';
+  if (cleanId && (!active || active.getId() !== cleanId)) {
+    try {
+      return SpreadsheetApp.openById(cleanId);
+    } catch (err2) {
+      if (active) return active;
+      throw new Error(
+        'Tidak dapat membuka Spreadsheet ID "' + cleanId + '". Pastikan script dibuat dari Ekstensi -> Apps Script di Spreadsheet tersebut atau akun memiliki akses edit.'
+      );
+    }
+  }
+
+  if (!active) {
+    throw new Error(
+      'Spreadsheet aktif tidak ditemukan. Pasang script melalui menu Ekstensi -> Apps Script di Google Spreadsheet Anda.'
+    );
+  }
+  return active;
+}
+
+function ensureSheet_(ss, name) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+  }
+  return sh;
+}
+
+function readRows_(ss, name) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) return [];
+  var lastRow = sh.getLastRow();
+  var lastCol = sh.getLastColumn();
+  if (lastRow === 0 || lastCol === 0) return [];
+  return sh.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+}
+
+function sanitizeCellValue_(val) {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'number' || typeof val === 'boolean') return val;
+  var str = String(val);
+  if (str.length > MAX_CELL_CHARS) {
+    return str.slice(0, MAX_CELL_CHARS);
+  }
+  return str;
+}
+
+function preserveLeadingZeroPhone_(val) {
+  var s = String(val === null || val === undefined ? '' : val).replace(/^'+/, '').trim();
+  if (!s) return '';
+  if (/^8\\d{7,13}$/.test(s)) {
+    return '0' + s;
+  }
+  return s;
+}
+
+function normalizeWaPhone_(val) {
+  var digits = String(val === null || val === undefined ? '' : val).replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.indexOf('00') === 0) {
+    digits = digits.replace(/^0+/, '');
+  }
+  if (digits.indexOf('0') === 0) {
+    return '62' + digits.slice(1);
+  }
+  if (digits.indexOf('620') === 0) {
+    return '62' + digits.slice(2).replace(/^0+/, '');
+  }
+  if (digits.indexOf('8') === 0) {
+    return '62' + digits;
+  }
+  return digits;
+}
+
+function writeRows_(ss, name, rows) {
+  var sh = ensureSheet_(ss, name);
+  sh.clearContents();
+  if (!rows || !Array.isArray(rows) || rows.length === 0) {
+    return 0;
+  }
+
+  var maxCols = 0;
+  for (var r = 0; r < rows.length; r++) {
+    if (Array.isArray(rows[r]) && rows[r].length > maxCols) {
+      maxCols = rows[r].length;
+    }
+  }
+  if (maxCols === 0) return 0;
+
+  var normalized = [];
+  for (var i = 0; i < rows.length; i++) {
+    var srcRow = Array.isArray(rows[i]) ? rows[i] : [];
+    var outRow = [];
+    for (var c = 0; c < maxCols; c++) {
+      var cellVal = sanitizeCellValue_(c < srcRow.length ? srcRow[c] : '');
+      if (name === TAB_USERS && i >= 1 && c === 3) {
+        cellVal = preserveLeadingZeroPhone_(cellVal);
+      }
+      outRow.push(cellVal);
+    }
+    normalized.push(outRow);
+  }
+
+  // Format kolom Nomor WhatsApp (kolom D / index 4) sebagai Teks Biasa ('@') SEBELUM setValues
+  // agar Google Sheets tidak membuang angka 0 di depan (misal 081234567890).
+  if (name === TAB_USERS && normalized.length > 1 && maxCols >= 4) {
+    try {
+      sh.getRange(2, 4, normalized.length - 1, 1).setNumberFormat('@');
+    } catch (fmtPhoneErr) {
+      // Abaikan jika gagal memformat range
+    }
+  }
+
+  sh.getRange(1, 1, normalized.length, maxCols).setValues(normalized);
+
+  try {
+    var headerRange = sh.getRange(1, 1, 1, maxCols);
+    headerRange.setFontWeight('bold');
+    headerRange.setBackground('#f1f5f9');
+    sh.setFrozenRows(1);
+  } catch (formatErr) {
+    // Abaikan error pemformatan minor agar penyimpanan data tetap sukses
+  }
+
+  return Math.max(0, normalized.length - 1);
+}
+
+function escapeHtml_(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function decodePdfBlob_(pdfBase64, fileName) {
+  if (!pdfBase64) return null;
+  var cleanBase64 = String(pdfBase64).replace(/^data:[^,]+,/, '').trim();
+  if (!cleanBase64) return null;
+  var pdfBytes = Utilities.base64Decode(cleanBase64);
+  return Utilities.newBlob(
+    pdfBytes,
+    'application/pdf',
+    fileName || 'Laporan_Inventaris_MAS.T3R.pdf'
+  );
+}
+
+function saveReportPdfToDrive_(pdfBlob) {
+  if (!pdfBlob) return '';
+  try {
+    var folders = DriveApp.getFoldersByName(REPORT_DRIVE_FOLDER);
+    var folder = folders.hasNext()
+      ? folders.next()
+      : DriveApp.createFolder(REPORT_DRIVE_FOLDER);
+    var file = folder.createFile(pdfBlob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getUrl();
+  } catch (err) {
+    // Jika izin Drive belum aktif, lanjutkan tanpa gagal
+    return '';
+  }
+}
+
+// Opsional untuk pengguna AppSheet: pasang Installable Trigger "On change"
+// pada fungsi onSpreadsheetChangeForAppSheet(e) untuk melengkapi ID & default otomatis
+function onSpreadsheetChangeForAppSheet(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return;
+    var nowIso = new Date().toISOString();
+    var targetTabs = [
+      { name: TAB_ROOMS, prefix: 'loc-', createdCol: 8, updatedCol: 9 },
+      { name: TAB_ITEMS, prefix: 'itm-', createdCol: 18, updatedCol: 19, legacyCol: 21 },
+      { name: TAB_LOGS, prefix: 'log-', createdCol: 9, updatedCol: 0 },
+      { name: TAB_USERS, prefix: 'usr-', createdCol: 8, updatedCol: 9 }
+    ];
+    for (var t = 0; t < targetTabs.length; t++) {
+      var cfg = targetTabs[t];
+      var sh = ss.getSheetByName(cfg.name);
+      if (!sh || sh.getLastRow() < 2) continue;
+      var lastRow = sh.getLastRow();
+      var ids = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var r = 0; r < ids.length; r++) {
+        var rowNum = r + 2;
+        if (!ids[r][0]) {
+          sh.getRange(rowNum, 1).setValue(cfg.prefix + Utilities.getUuid().slice(0, 8));
+        }
+        if (cfg.createdCol > 0 && !sh.getRange(rowNum, cfg.createdCol).getValue()) {
+          sh.getRange(rowNum, cfg.createdCol).setValue(nowIso);
+        }
+        if (cfg.updatedCol > 0 && !sh.getRange(rowNum, cfg.updatedCol).getValue()) {
+          sh.getRange(rowNum, cfg.updatedCol).setValue(nowIso);
+        }
+        if (cfg.legacyCol && !sh.getRange(rowNum, cfg.legacyCol).getValue()) {
+          sh.getRange(rowNum, cfg.legacyCol).setValue('Tidak');
+        }
+        if (cfg.name === TAB_USERS) {
+          var phoneCell = sh.getRange(rowNum, 4);
+          var rawPhone = phoneCell.getDisplayValue();
+          var fixedPhone = preserveLeadingZeroPhone_(rawPhone);
+          phoneCell.setNumberFormat('@');
+          if (fixedPhone && fixedPhone !== rawPhone) {
+            phoneCell.setValue(fixedPhone);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    // Abaikan error trigger latar belakang
+  }
+}
+
+function doGet(e) {
+  try {
+    var requestedId = e && e.parameter ? e.parameter.spreadsheetId : '';
+    var action = e && e.parameter ? e.parameter.action : 'pull';
+    var ss = openTargetSpreadsheet_(requestedId);
+
+    if (action === 'ping' || action === 'health') {
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        title: ss.getName(),
+        spreadsheetId: ss.getId(),
+        serverTime: new Date().toISOString()
+      });
+    }
+
+    var payload = {
+      ok: true,
+      version: SCRIPT_VERSION,
+      title: ss.getName(),
+      spreadsheetId: ss.getId(),
+      rooms: readRows_(ss, TAB_ROOMS),
+      items: readRows_(ss, TAB_ITEMS),
+      logs: readRows_(ss, TAB_LOGS),
+      settings: readRows_(ss, TAB_SETTINGS),
+      users: readRows_(ss, TAB_USERS),
+      pulledAt: new Date().toISOString()
+    };
+    return jsonResponse_(payload);
+  } catch (err) {
+    return jsonResponse_({
+      ok: false,
+      error: String(err && err.message ? err.message : err)
+    });
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  var lockAcquired = false;
+  try {
+    lock.waitLock(20000);
+    lockAcquired = true;
+
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var body = JSON.parse(rawBody);
+
+    // 1. Fitur Pengiriman Laporan via Email (MailApp Google Apps Script)
+    if (body.action === 'sendReportEmail') {
+      var targetEmail = String(body.targetEmail || '').trim();
+      if (!targetEmail) {
+        throw new Error('Alamat email tujuan tidak boleh kosong.');
+      }
+      var subject = String(body.subject || 'Laporan Inventaris MAS.T3R').trim();
+      var senderName = String(body.senderName || 'MAS.T3R Sarpras').trim();
+      var senderEmail = String(body.senderEmail || '').trim();
+      var senderPhone = String(body.senderPhone || '').trim();
+      var rawMessage = String(
+        body.messageText || 'Terlampir dokumen laporan resmi sarana dan prasarana MAS.T3R.'
+      ).trim();
+
+      var senderMetaLine = 'Pengirim: ' + senderName +
+        (senderEmail ? ' | Email: ' + senderEmail : '') +
+        (senderPhone ? ' | WhatsApp: ' + senderPhone : '');
+      var fullPlainBody = rawMessage + '\\n\\n---\\n' + senderMetaLine + '\\nDikirim otomatis melalui Google Apps Script MAS.T3R v' + SCRIPT_VERSION;
+
+      var customHtml = String(body.htmlBody || '').trim();
+      var fullHtmlBody = customHtml || (
+        '<div style="font-family:Arial,sans-serif;font-size:13px;color:#0f172a;line-height:1.6;">' +
+        '<p style="white-space:pre-line;">' + escapeHtml_(rawMessage) + '</p>' +
+        '<hr style="border:none;border-top:1px solid #cbd5e1;margin:16px 0;" />' +
+        '<p style="font-size:12px;color:#475569;margin:0;"><strong>' + escapeHtml_(senderMetaLine) + '</strong><br />' +
+        'Dikirim dari aplikasi <strong>MAS.T3R</strong> melalui Google Apps Script.</p>' +
+        '</div>'
+      );
+
+      var attachments = [];
+      var pdfBlob = decodePdfBlob_(body.pdfBase64, body.fileName || 'Laporan_Inventaris_MAS.T3R.pdf');
+      if (pdfBlob) {
+        attachments.push(pdfBlob);
+      }
+
+      MailApp.sendEmail({
+        to: targetEmail,
+        subject: subject,
+        body: fullPlainBody,
+        htmlBody: fullHtmlBody,
+        name: senderName,
+        replyTo: senderEmail || undefined,
+        attachments: attachments
+      });
+
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        message: 'Email laporan berhasil dikirim ke ' + targetEmail + ' (atas nama ' + senderName + ')!',
+        sentAt: new Date().toISOString()
+      });
+    }
+
+    // 2. Fitur Pengiriman Laporan via WhatsApp Apps Script (Link Resmi + Opsional Drive PDF & Gateway)
+    if (body.action === 'sendReportWhatsApp') {
+      var cleanPhone = normalizeWaPhone_(body.targetPhone || '');
+      if (!cleanPhone || cleanPhone.length < 8) {
+        throw new Error('Nomor WhatsApp tujuan tidak valid.');
+      }
+      var senderWaName = String(body.senderName || 'Petugas Sarpras').trim();
+      var senderWaPhone = String(body.senderPhone || '').trim();
+      var senderWaEmail = String(body.senderEmail || '').trim();
+      var baseText = String(body.textMessage || 'Laporan Inventaris MAS.T3R').trim();
+
+      var driveFileUrl = '';
+      if (body.pdfBase64) {
+        var waPdfBlob = decodePdfBlob_(body.pdfBase64, body.fileName || 'Laporan_Inventaris_MAS.T3R.pdf');
+        driveFileUrl = saveReportPdfToDrive_(waPdfBlob);
+      }
+
+      var senderFooter = '\\n\\nDari: ' + senderWaName +
+        (senderWaPhone ? ' (WA: ' + senderWaPhone + ')' : '') +
+        (senderWaEmail ? ' | Email: ' + senderWaEmail : '');
+      var composedText = baseText +
+        (driveFileUrl ? '\\n\\nUnduh PDF Laporan: ' + driveFileUrl : '') +
+        senderFooter;
+
+      var gatewaySent = false;
+      var gatewayConfigured = false;
+      var gatewayNote = '';
+      try {
+        var scriptProps = PropertiesService.getScriptProperties();
+        var gwUrl = String(scriptProps.getProperty('WA_GATEWAY_URL') || body.gatewayUrl || '').trim();
+        var gwToken = String(scriptProps.getProperty('WA_GATEWAY_TOKEN') || body.gatewayToken || '').trim();
+        if (!body.skipGateway && gwUrl && gwUrl.toLowerCase().indexOf('https://') === 0) {
+          gatewayConfigured = true;
+          var gwHeaders = gwToken ? { Authorization: gwToken } : {};
+          var gwUrlLower = gwUrl.toLowerCase();
+          var gwHost = gwUrlLower.indexOf('https://') === 0
+            ? gwUrlLower.slice(8).split('/')[0].split(':')[0]
+            : '';
+          var isFonnteGw = gwHost === 'fonnte.com' || gwHost.slice(-11) === '.fonnte.com';
+          var isWablasGw = gwHost === 'wablas.com' || gwHost.slice(-11) === '.wablas.com';
+          var fetchOpts = isFonnteGw
+            ? {
+                method: 'post',
+                headers: gwHeaders,
+                payload: {
+                  target: cleanPhone,
+                  countryCode: '62',
+                  message: composedText
+                },
+                muteHttpExceptions: true
+              }
+            : isWablasGw
+            ? {
+                method: 'post',
+                headers: gwHeaders,
+                payload: {
+                  phone: cleanPhone,
+                  message: composedText,
+                  url: driveFileUrl || ''
+                },
+                muteHttpExceptions: true
+              }
+            : {
+                method: 'post',
+                contentType: 'application/json',
+                headers: gwHeaders,
+                payload: JSON.stringify({
+                  target: cleanPhone,
+                  phone: cleanPhone,
+                  message: composedText,
+                  senderName: senderWaName,
+                  senderPhone: senderWaPhone,
+                  senderEmail: senderWaEmail,
+                  fileUrl: driveFileUrl
+                }),
+                muteHttpExceptions: true
+              };
+
+          var gwRes = UrlFetchApp.fetch(gwUrl, fetchOpts);
+          var gwCode = gwRes.getResponseCode();
+          var gwBodyText = gwRes.getContentText() || '';
+          var gwOk = gwCode >= 200 && gwCode < 300;
+          if (gwOk && gwBodyText) {
+            try {
+              var gwParsed = JSON.parse(gwBodyText);
+              if (gwParsed && (gwParsed.status === false || gwParsed.ok === false || gwParsed.success === false)) {
+                gwOk = false;
+                gatewayNote = String(gwParsed.reason || gwParsed.message || gwParsed.error || 'Gateway menolak pengiriman.');
+              }
+            } catch (jsonErr) {
+              // Non-JSON 2xx response dianggap diterima oleh gateway
+            }
+          } else if (!gwOk) {
+            gatewayNote = 'HTTP ' + gwCode;
+          }
+          gatewaySent = gwOk;
+        }
+      } catch (gwErr) {
+        gatewaySent = false;
+        gatewayNote = String(gwErr && gwErr.message ? gwErr.message : gwErr);
+      }
+
+      var waDirectUrl = 'https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(composedText);
+
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        message: gatewaySent
+          ? 'Laporan WhatsApp berhasil dikirim langsung via Gateway ke +' + cleanPhone + '!'
+          : gatewayConfigured
+          ? 'WA Gateway gagal (' + (gatewayNote || 'periksa URL & Token') + '). Tautan WhatsApp (wa.me/' + cleanPhone + ') siap dibuka.'
+          : 'Pesan WhatsApp siap dikirim via wa.me/' + cleanPhone + (driveFileUrl ? ' (tautan PDF Google Drive disertakan).' : '.'),
+        waLink: waDirectUrl,
+        targetPhone: cleanPhone,
+        driveFileUrl: driveFileUrl || null,
+        gatewaySent: gatewaySent,
+        gatewayConfigured: gatewayConfigured,
+        gatewayNote: gatewayNote || null,
+        sentAt: new Date().toISOString()
+      });
+    }
+
+    var ss = openTargetSpreadsheet_(body.spreadsheetId);
+
+    if (body.action === 'push') {
+      try {
+        var currentTitle = String(ss.getName() || '').trim();
+        if (/^(database[\s._-]*)?(mas[\s._-]*tara|mast3r)$/i.test(currentTitle)) {
+          ss.rename('MAS.T3R');
+        }
+      } catch (renameErr) {
+        // Abaikan jika gagal mengubah nama spreadsheet
+      }
+
+      var counts = {
+        rooms: Array.isArray(body.roomRows) ? writeRows_(ss, TAB_ROOMS, body.roomRows) : 0,
+        items: Array.isArray(body.itemRows) ? writeRows_(ss, TAB_ITEMS, body.itemRows) : 0,
+        logs: Array.isArray(body.logRows) ? writeRows_(ss, TAB_LOGS, body.logRows) : 0,
+        settings: Array.isArray(body.settingsRows) ? writeRows_(ss, TAB_SETTINGS, body.settingsRows) : 0,
+        users: Array.isArray(body.userRows) ? writeRows_(ss, TAB_USERS, body.userRows) : 0
+      };
+
+      SpreadsheetApp.flush();
+
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        title: ss.getName(),
+        spreadsheetId: ss.getId(),
+        counts: counts,
+        syncedAt: new Date().toISOString()
+      });
+    }
+
+    return doGet({
+      parameter: {
+        action: body.action || 'pull',
+        spreadsheetId: body.spreadsheetId || ''
+      }
+    });
+  } catch (err) {
+    return jsonResponse_({
+      ok: false,
+      error: String(err && err.message ? err.message : err)
+    });
+  } finally {
+    if (lockAcquired) {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {
+        // Ignore release error
+      }
+    }
+  }
+}`;
+
+export function isValidAppsScriptUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'script.google.com' ||
+        parsed.hostname === 'script.googleusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function parseAppsScriptJsonResponse<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    if (
+      text.includes('<!DOCTYPE html') ||
+      text.includes('<html') ||
+      text.toLowerCase().includes('accounts.google.com')
+    ) {
+      throw new Error(
+        'Apps Script mengembalikan halaman HTML bukan JSON. Pastikan pengaturan Deployment Web App memilih "Yang memiliki akses: Siapa saja (Anyone)".'
+      );
+    }
+    throw new Error('Respons dari Google Apps Script tidak valid (bukan format JSON).');
+  }
+}
+
+export async function pullDatabaseViaAppsScript(
+  appsScriptUrl: string,
+  currentItems: InventoryItem[],
+  spreadsheetId?: string | null
+): Promise<{
+  spreadsheetId?: string;
+  spreadsheetTitle: string;
+  locations: LocationRoom[];
+  items: InventoryItem[];
+  maintenanceLogs: MaintenanceLog[];
+  settingsPatch: Partial<AppSettings>;
+  users: StoredUserRecord[];
+}> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    throw new Error(
+      'URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...'
+    );
+  }
+
+  const sep = appsScriptUrl.includes('?') ? '&' : '?';
+  const idParam = spreadsheetId
+    ? `&spreadsheetId=${encodeURIComponent(spreadsheetId.trim())}`
+    : '';
+  const res = await fetch(
+    `${appsScriptUrl.trim()}${sep}action=pull${idParam}&t=${Date.now()}`,
+    {
+      method: 'GET',
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Apps Script Web App mengembalikan HTTP ${res.status}.`);
+  }
+  const data = await parseAppsScriptJsonResponse<{
+    ok?: boolean;
+    error?: string;
+    title?: string;
+    spreadsheetId?: string;
+    rooms?: string[][];
+    items?: string[][];
+    logs?: string[][];
+    settings?: string[][];
+    users?: string[][];
+  }>(res);
+
+  if (data.ok === false) {
+    throw new Error(data.error || 'Apps Script gagal membaca database.');
+  }
+
+  const parsed = parseTableData(
+    data.rooms ?? [],
+    data.items ?? [],
+    data.logs ?? [],
+    data.settings ?? [],
+    currentItems,
+    data.users ?? []
+  );
+
+  return {
+    spreadsheetId: data.spreadsheetId,
+    spreadsheetTitle: normalizeLegacyBrandTitle(data.title, 'MAS.T3R'),
+    ...parsed,
+  };
+}
+
+export async function pushDatabaseViaAppsScript(
+  appsScriptUrl: string,
+  payload: {
+    settings: AppSettings;
+    locations: LocationRoom[];
+    items: InventoryItem[];
+    maintenanceLogs: MaintenanceLog[];
+    users: StoredUserRecord[];
+  }
+): Promise<{
+  spreadsheetTitle: string;
+  spreadsheetId?: string;
+  syncedAt: string;
+}> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    throw new Error(
+      'URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...'
+    );
+  }
+
+  const { roomRows, itemRows, logRows, settingsRows, userRows } =
+    buildSpreadsheetRows(payload);
+
+  // Use text/plain to prevent CORS preflight rejection by Google Apps Script Web App
+  const res = await fetch(appsScriptUrl.trim(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'push',
+      spreadsheetId: payload.settings.spreadsheetId || '',
+      roomRows,
+      itemRows,
+      logRows,
+      settingsRows,
+      userRows,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Apps Script Web App mengembalikan HTTP ${res.status}.`);
+  }
+
+  const data = await parseAppsScriptJsonResponse<{
+    ok?: boolean;
+    error?: string;
+    title?: string;
+    spreadsheetId?: string;
+    syncedAt?: string;
+  }>(res);
+
+  if (data.ok === false) {
+    throw new Error(data.error || 'Apps Script gagal menyimpan data.');
+  }
+
+  return {
+    spreadsheetTitle: normalizeLegacyBrandTitle(
+      data.title || payload.settings.spreadsheetTitle,
+      'MAS.T3R'
+    ),
+    spreadsheetId: data.spreadsheetId,
+    syncedAt: data.syncedAt || new Date().toISOString(),
+  };
+}
+
+export async function sendReportEmailViaAppsScript(
+  appsScriptUrl: string,
+  payload: {
+    targetEmail: string;
+    senderEmail?: string;
+    senderName?: string;
+    senderPhone?: string;
+    subject?: string;
+    messageText?: string;
+    htmlBody?: string;
+    pdfBase64?: string;
+    fileName?: string;
+  }
+): Promise<{ ok: boolean; message: string }> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    throw new Error('URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...');
+  }
+
+  const res = await fetch(appsScriptUrl.trim(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'sendReportEmail',
+      ...payload,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Apps Script Web App mengembalikan HTTP ${res.status}.`);
+  }
+
+  const data = await parseAppsScriptJsonResponse<{
+    ok?: boolean;
+    error?: string;
+    message?: string;
+  }>(res);
+
+  if (data.ok === false) {
+    throw new Error(data.error || 'Gagal mengirim email via Apps Script.');
+  }
+
+  return {
+    ok: true,
+    message: data.message || `Laporan berhasil dikirim ke ${payload.targetEmail}!`,
+  };
+}
+
+export async function sendReportWhatsAppViaAppsScript(
+  appsScriptUrl: string,
+  payload: {
+    targetPhone: string;
+    textMessage: string;
+    senderName?: string;
+    senderPhone?: string;
+    senderEmail?: string;
+    pdfBase64?: string;
+    fileName?: string;
+    gatewayUrl?: string;
+    gatewayToken?: string;
+    skipGateway?: boolean;
+  }
+): Promise<{
+  ok: boolean;
+  message: string;
+  waLink: string;
+  targetPhone: string;
+  driveFileUrl?: string | null;
+  gatewaySent?: boolean;
+  gatewayConfigured?: boolean;
+  gatewayNote?: string | null;
+}> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    throw new Error('URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...');
+  }
+
+  const normalizedPhone = normalizeWhatsAppInternational(payload.targetPhone);
+  if (!normalizedPhone || normalizedPhone.length < 8) {
+    throw new Error('Nomor WhatsApp tujuan tidak valid.');
+  }
+  const directWaLink = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(payload.textMessage)}`;
+
+  const res = await fetch(appsScriptUrl.trim(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'sendReportWhatsApp',
+      targetPhone: normalizedPhone,
+      textMessage: payload.textMessage,
+      senderName: payload.senderName,
+      senderPhone: payload.senderPhone,
+      senderEmail: payload.senderEmail,
+      pdfBase64: payload.pdfBase64,
+      fileName: payload.fileName,
+      gatewayUrl: payload.skipGateway ? undefined : payload.gatewayUrl?.trim() || undefined,
+      gatewayToken: payload.skipGateway ? undefined : payload.gatewayToken?.trim() || undefined,
+      skipGateway: Boolean(payload.skipGateway),
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Apps Script Web App mengembalikan HTTP ${res.status}.`);
+  }
+
+  const data = await parseAppsScriptJsonResponse<{
+    ok?: boolean;
+    error?: string;
+    message?: string;
+    waLink?: string;
+    targetPhone?: string;
+    driveFileUrl?: string | null;
+    gatewaySent?: boolean;
+    gatewayConfigured?: boolean;
+    gatewayNote?: string | null;
+  }>(res);
+
+  if (data.ok === false) {
+    throw new Error(data.error || 'Gagal menyiapkan pesan WhatsApp via Apps Script.');
+  }
+
+  return {
+    ok: true,
+    message: data.message || `Pesan laporan WhatsApp siap untuk ${normalizedPhone}!`,
+    waLink: data.waLink || directWaLink,
+    targetPhone: data.targetPhone || normalizedPhone,
+    driveFileUrl: data.driveFileUrl ?? null,
+    gatewaySent: Boolean(data.gatewaySent),
+    gatewayConfigured: Boolean(data.gatewayConfigured),
+    gatewayNote: data.gatewayNote ?? null,
+  };
+}

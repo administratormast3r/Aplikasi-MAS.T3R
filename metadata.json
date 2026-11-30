@@ -1,0 +1,8 @@
+{
+  "name": "MAS.T3R - Manajemen Aset Sekolah",
+  "description": "MAS.T3R (Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci) — Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

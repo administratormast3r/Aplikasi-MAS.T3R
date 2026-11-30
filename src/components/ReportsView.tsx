@@ -1,0 +1,2277 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Columns3,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileSignature,
+  FileSpreadsheet,
+  FileText,
+  Frame,
+  KeyRound,
+  Mail,
+  MessageSquare,
+  Printer,
+  QrCode,
+  Send,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  AppSettings,
+  InventoryItem,
+  ItemReportColumnKey,
+  LocationRoom,
+  ReportMode,
+  ReportSignatorySettings,
+  RoomSummaryColumnKey,
+  StoredUserRecord,
+  UserProfile,
+} from '../types/inventory';
+import {
+  DEFAULT_ROOM_SUMMARY_COLUMNS,
+  exportReportToExcel,
+  exportReportToPDF,
+  filterItemsByDateRange,
+  generateReportPDFBase64,
+  getDefaultItemColumns,
+  getItemCellText,
+  getRoomCellText,
+  ITEM_REPORT_COLUMNS,
+  ROOM_SUMMARY_COLUMNS,
+} from '../lib/reports';
+import {
+  addDaysISO,
+  formatRupiah,
+  getMaintenanceStatus,
+  normalizePhonePreserveLeadingZero,
+  normalizeWhatsAppInternational,
+  todayISO,
+} from '../lib/utils';
+import {
+  isValidAppsScriptUrl,
+  sendReportEmailViaAppsScript,
+  sendReportWhatsAppViaAppsScript,
+} from '../lib/appsScriptTemplate';
+import {
+  clearStoredWaGatewayConfig,
+  getStoredWaGatewayConfig,
+  isValidGatewayUrl,
+  saveStoredWaGatewayConfig,
+  sendViaWaGatewayDirect,
+  WA_GATEWAY_PRESETS,
+  WaGatewayProvider,
+} from '../lib/waGatewayConfig';
+import { createDefaultReportSignatures } from '../data/seedData';
+import { ReportSignaturesEditor } from './ReportSignaturesEditor';
+
+interface ReportsViewProps {
+  settings: AppSettings;
+  locations: LocationRoom[];
+  items: InventoryItem[];
+  onSaveSettings: (updated: AppSettings) => Promise<void>;
+  onOpenBatchQR: () => void;
+  canEditSignatures?: boolean;
+  currentUser?: UserProfile;
+  users?: StoredUserRecord[];
+  onOpenSheetsSettings?: () => void;
+  onNotify?: (msg: string, type?: 'success' | 'error') => void;
+}
+
+export const ReportsView: React.FC<ReportsViewProps> = ({
+  settings,
+  locations,
+  items,
+  onSaveSettings,
+  onOpenBatchQR,
+  canEditSignatures = true,
+  currentUser,
+  users = [],
+  onOpenSheetsSettings,
+  onNotify,
+}) => {
+  const REPORTS_PREFS_KEY = 'mastara_reports_prefs_v1';
+  const initialReportPrefs = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem(REPORTS_PREFS_KEY);
+      return raw
+        ? (JSON.parse(raw) as {
+            mode?: ReportMode;
+            selectedRoomId?: string;
+            selectedCategory?: string;
+            printLayout?: 'normal' | 'single-page';
+          })
+        : {};
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const [mode, setMode] = useState<ReportMode>(initialReportPrefs.mode ?? 'by-room');
+  const [selectedRoomId, setSelectedRoomId] = useState<string>(
+    initialReportPrefs.selectedRoomId ?? locations[0]?.id ?? ''
+  );
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    initialReportPrefs.selectedCategory ?? 'ALL'
+  );
+  const [printLayout, setPrintLayout] = useState<'normal' | 'single-page'>(
+    initialReportPrefs.printLayout === 'single-page' ? 'single-page' : 'normal'
+  );
+  const [startDate, setStartDate] = useState<string>(() => addDaysISO(todayISO(), -30));
+  const [endDate, setEndDate] = useState<string>(() => todayISO());
+  const [dateBasis, setDateBasis] = useState<'created' | 'acquired'>('created');
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        REPORTS_PREFS_KEY,
+        JSON.stringify({ mode, selectedRoomId, selectedCategory, printLayout })
+      );
+    } catch {
+      // Ignore storage error
+    }
+  }, [mode, selectedRoomId, selectedCategory, printLayout]);
+
+  const [selectedItemCols, setSelectedItemCols] = useState<ItemReportColumnKey[]>(() =>
+    getDefaultItemColumns('by-room')
+  );
+  const [selectedRoomCols, setSelectedRoomCols] = useState<RoomSummaryColumnKey[]>(
+    () => [...DEFAULT_ROOM_SUMMARY_COLUMNS]
+  );
+
+  const [sigModalOpen, setSigModalOpen] = useState(false);
+  const [draftSignatures, setDraftSignatures] = useState<ReportSignatorySettings>(() => ({
+    ...createDefaultReportSignatures(),
+    ...(settings.reportSignatures ?? {}),
+  }));
+  const [sigError, setSigError] = useState<string | null>(null);
+  const [savingSigs, setSavingSigs] = useState(false);
+
+  const [lastExportMsg, setLastExportMsg] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingType, setExportingType] = useState<'pdf' | 'excel' | 'room-summary-pdf' | null>(
+    null
+  );
+
+  // Send Report (Email / WhatsApp via Apps Script) state
+  const [sendModalOpen, setSendModalOpen] = useState(false);
+  const [sendChannel, setSendChannel] = useState<'email' | 'whatsapp'>('email');
+  const [targetEmail, setTargetEmail] = useState('');
+  const [targetPhone, setTargetPhone] = useState('');
+  const [senderNameInput, setSenderNameInput] = useState(currentUser?.displayName || '');
+  const [senderEmailInput, setSenderEmailInput] = useState(currentUser?.email || '');
+  const [senderPhoneInput, setSenderPhoneInput] = useState(
+    currentUser?.phoneNumber || currentUser?.whatsappNumber || ''
+  );
+  const [emailSubject, setEmailSubject] = useState('');
+  const [reportMessageBody, setReportMessageBody] = useState('');
+  const [attachPdf, setAttachPdf] = useState(true);
+  const [sendingReport, setSendingReport] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sendSuccess, setSendSuccess] = useState<string | null>(null);
+  const [waResult, setWaResult] = useState<{
+    waLink: string;
+    driveFileUrl?: string | null;
+    gatewaySent?: boolean;
+  } | null>(null);
+  const [lastWaLaunch, setLastWaLaunch] = useState<{
+    waLink: string;
+    targetPhone: string;
+    driveFileUrl?: string | null;
+    gatewaySent?: boolean;
+    message: string;
+  } | null>(null);
+
+  const initialGateway = useMemo(() => getStoredWaGatewayConfig(), []);
+  const [waDeliveryMode, setWaDeliveryMode] = useState<'gateway' | 'wa_me'>(() =>
+    isValidGatewayUrl(initialGateway.url) && initialGateway.token.trim().length > 0
+      ? 'gateway'
+      : 'wa_me'
+  );
+  const [waProvider, setWaProvider] = useState<WaGatewayProvider>(initialGateway.provider);
+  const [waGatewayUrl, setWaGatewayUrl] = useState(initialGateway.url);
+  const [waGatewayToken, setWaGatewayToken] = useState(initialGateway.token);
+  const [showWaToken, setShowWaToken] = useState(false);
+  const [showGatewayPanel, setShowGatewayPanel] = useState(!initialGateway.token);
+  const [gatewayFeedback, setGatewayFeedback] = useState<string | null>(null);
+  const [serverHasGateway, setServerHasGateway] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/wa-gateway/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { serverConfigured?: boolean } | null) => {
+        if (active && data?.serverConfigured) {
+          setServerHasGateway(true);
+        }
+      })
+      .catch(() => {
+        // Ignore when running offline / Capacitor APK
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const locationMap = useMemo(
+    () => new Map(locations.map((l) => [l.id, l])),
+    [locations]
+  );
+
+  const sortedLocations = useMemo(
+    () =>
+      [...locations].sort(
+        (a, b) => a.code.localeCompare(b.code, 'id') || a.name.localeCompare(b.name, 'id')
+      ),
+    [locations]
+  );
+
+  const effectiveRoomId =
+    selectedRoomId && locations.some((l) => l.id === selectedRoomId)
+      ? selectedRoomId
+      : (locations[0]?.id ?? '');
+
+  const availableItemCategories = useMemo(() => {
+    const set = new Set<string>(settings.itemCategories || []);
+    for (const item of items) {
+      if (item.category) set.add(item.category);
+    }
+    return Array.from(set);
+  }, [settings.itemCategories, items]);
+
+  const handleChangeMode = (nextMode: ReportMode) => {
+    setMode(nextMode);
+    if (nextMode !== 'room-summary') {
+      setSelectedItemCols(getDefaultItemColumns(nextMode));
+    }
+  };
+
+  const toggleItemColumn = (colKey: ItemReportColumnKey) => {
+    setSelectedItemCols((prev) => {
+      if (prev.includes(colKey)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((k) => k !== colKey);
+      }
+      const order = ITEM_REPORT_COLUMNS.map((c) => c.key);
+      const nextSet = new Set([...prev, colKey]);
+      return order.filter((k) => nextSet.has(k));
+    });
+  };
+
+  const toggleRoomColumn = (colKey: RoomSummaryColumnKey) => {
+    setSelectedRoomCols((prev) => {
+      if (prev.includes(colKey)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((k) => k !== colKey);
+      }
+      const order = ROOM_SUMMARY_COLUMNS.map((c) => c.key);
+      const nextSet = new Set([...prev, colKey]);
+      return order.filter((k) => nextSet.has(k));
+    });
+  };
+
+  const applyPreset = (preset: 'compact' | 'standard' | 'all') => {
+    if (mode === 'room-summary') {
+      if (preset === 'compact') {
+        setSelectedRoomCols(['no', 'code', 'name', 'itemTypes', 'totalUnits', 'totalValue']);
+      } else if (preset === 'standard') {
+        setSelectedRoomCols([...DEFAULT_ROOM_SUMMARY_COLUMNS]);
+      } else {
+        setSelectedRoomCols(ROOM_SUMMARY_COLUMNS.map((c) => c.key));
+      }
+    } else {
+      if (preset === 'compact') {
+        setSelectedItemCols(['no', 'code', 'name', 'brandModel', 'quantity', 'condition']);
+      } else if (preset === 'standard') {
+        setSelectedItemCols(getDefaultItemColumns(mode));
+      } else {
+        setSelectedItemCols(ITEM_REPORT_COLUMNS.map((c) => c.key));
+      }
+    }
+  };
+
+  const previewItems = useMemo(() => {
+    if (mode === 'by-room') {
+      return items
+        .filter((i) => i.locationId === effectiveRoomId)
+        .sort((a, b) => a.code.localeCompare(b.code, 'id'));
+    }
+    if (mode === 'by-category') {
+      if (selectedCategory === 'ALL') {
+        return [...items].sort(
+          (a, b) =>
+            a.category.localeCompare(b.category, 'id') ||
+            a.code.localeCompare(b.code, 'id')
+        );
+      }
+      return items
+        .filter((i) => i.category === selectedCategory)
+        .sort((a, b) => a.code.localeCompare(b.code, 'id'));
+    }
+    if (mode === 'by-date-range') {
+      return filterItemsByDateRange(items, startDate, endDate, dateBasis);
+    }
+    if (mode === 'maintenance') {
+      const urgencyRank: Record<string, number> = {
+        overdue: 0,
+        'due-soon': 1,
+        scheduled: 2,
+        none: 3,
+      };
+      return items
+        .filter((item) => {
+          const st = getMaintenanceStatus(item, settings.reminderDaysBefore);
+          return (
+            st.urgency === 'overdue' ||
+            st.urgency === 'due-soon' ||
+            item.condition !== 'Baik' ||
+            item.maintenanceIntervalDays > 0
+          );
+        })
+        .sort((a, b) => {
+          const sa = getMaintenanceStatus(a, settings.reminderDaysBefore);
+          const sb = getMaintenanceStatus(b, settings.reminderDaysBefore);
+          const rankDiff = (urgencyRank[sa.urgency] ?? 9) - (urgencyRank[sb.urgency] ?? 9);
+          if (rankDiff !== 0) return rankDiff;
+          const da = a.nextMaintenanceDate ?? '9999-12-31';
+          const db = b.nextMaintenanceDate ?? '9999-12-31';
+          return da.localeCompare(db) || a.code.localeCompare(b.code, 'id');
+        });
+    }
+    return [...items].sort((a, b) => a.code.localeCompare(b.code, 'id'));
+  }, [
+    mode,
+    items,
+    effectiveRoomId,
+    selectedCategory,
+    startDate,
+    endDate,
+    dateBasis,
+    settings.reminderDaysBefore,
+  ]);
+
+  const handleDownloadPDF = async () => {
+    setExportError(null);
+    setExportingType('pdf');
+    try {
+      const filename = await exportReportToPDF({
+        mode,
+        settings,
+        locations,
+        items,
+        selectedLocationId: effectiveRoomId,
+        selectedCategory,
+        startDate,
+        endDate,
+        dateBasis,
+        selectedItemColumns: selectedItemCols,
+        selectedRoomColumns: selectedRoomCols,
+        printLayout,
+      });
+      setLastExportMsg(
+        printLayout === 'single-page'
+          ? `Laporan PDF 1 Lembar A4 (Siap Bingkai) berhasil dibuat: ${filename}`
+          : `Laporan PDF (A4 Portrait) berhasil dibuat: ${filename}`
+      );
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal membuat file PDF.');
+    } finally {
+      setExportingType(null);
+    }
+  };
+
+  const handleQuickPrintRoomSummaryPDF = async () => {
+    setExportError(null);
+    setExportingType('room-summary-pdf');
+    try {
+      const filename = await exportReportToPDF({
+        mode: 'room-summary',
+        settings,
+        locations,
+        items,
+        selectedRoomColumns: selectedRoomCols,
+        printLayout,
+      });
+      setLastExportMsg(
+        printLayout === 'single-page'
+          ? `PDF Rekap Per Ruangan (1 Lembar Siap Bingkai) berhasil diunduh: ${filename}`
+          : `PDF Rekap Per Ruangan berhasil diunduh: ${filename}`
+      );
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal membuat PDF Rekap Per Ruangan.');
+    } finally {
+      setExportingType(null);
+    }
+  };
+
+  const handleDownloadExcel = () => {
+    setExportError(null);
+    setExportingType('excel');
+    try {
+      const filename = exportReportToExcel({
+        mode,
+        settings,
+        locations,
+        items,
+        selectedLocationId: effectiveRoomId,
+        selectedCategory,
+        startDate,
+        endDate,
+        dateBasis,
+        selectedItemColumns: selectedItemCols,
+        selectedRoomColumns: selectedRoomCols,
+      });
+      setLastExportMsg(`Laporan Excel berhasil dibuat: ${filename}`);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal membuat file Excel.');
+    } finally {
+      setExportingType(null);
+    }
+  };
+
+  const hasValidAppsScript = isValidAppsScriptUrl(settings.appsScriptUrl || '');
+
+  const hasGatewayConfig =
+    serverHasGateway ||
+    (isValidGatewayUrl(waGatewayUrl) && waGatewayToken.trim().length > 0);
+
+  const buildReportContext = () => ({
+    mode,
+    settings,
+    locations,
+    items,
+    selectedLocationId: effectiveRoomId,
+    selectedCategory,
+    startDate,
+    endDate,
+    dateBasis,
+    selectedItemColumns: selectedItemCols,
+    selectedRoomColumns: selectedRoomCols,
+    printLayout,
+  });
+
+  const handleSaveWaGateway = () => {
+    setSendError(null);
+    setGatewayFeedback(null);
+    const cleanUrl = waGatewayUrl.trim();
+    const cleanToken = waGatewayToken.trim();
+    if (!isValidGatewayUrl(cleanUrl)) {
+      setSendError('URL WhatsApp Gateway harus diawali https:// yang valid.');
+      return;
+    }
+    if (!cleanToken) {
+      setSendError('Token API WhatsApp Gateway (Fonnte/Wablas) wajib diisi.');
+      return;
+    }
+    saveStoredWaGatewayConfig({
+      provider: waProvider,
+      url: cleanUrl,
+      token: cleanToken,
+    });
+    setWaDeliveryMode('gateway');
+    setGatewayFeedback(
+      'Konfigurasi WhatsApp Gateway tersimpan di perangkat ini. Pengiriman WA akan berjalan langsung tanpa membuka wa.me.'
+    );
+    setShowGatewayPanel(false);
+  };
+
+  const handleClearWaGateway = () => {
+    clearStoredWaGatewayConfig();
+    setWaProvider('fonnte');
+    setWaGatewayUrl(WA_GATEWAY_PRESETS.fonnte.defaultUrl);
+    setWaGatewayToken('');
+    setGatewayFeedback(null);
+    setShowGatewayPanel(true);
+    if (!serverHasGateway) {
+      setWaDeliveryMode('wa_me');
+    }
+  };
+
+  const openSendReportModal = (defaultChannel: 'email' | 'whatsapp') => {
+    const freshGw = getStoredWaGatewayConfig();
+    const gwReady =
+      serverHasGateway ||
+      (isValidGatewayUrl(freshGw.url) && freshGw.token.trim().length > 0);
+    setWaProvider(freshGw.provider);
+    setWaGatewayUrl(freshGw.url);
+    setWaGatewayToken(freshGw.token);
+    setWaDeliveryMode(gwReady ? 'gateway' : 'wa_me');
+    setShowGatewayPanel(!freshGw.token && !serverHasGateway);
+    setGatewayFeedback(null);
+
+    const modeLabel = reportModes.find((m) => m.id === mode)?.title || 'Laporan Inventaris';
+    const roomDetail =
+      mode === 'by-room' && selectedRoomObj
+        ? ` (${selectedRoomObj.name} - ${selectedRoomObj.code})`
+        : '';
+    const defaultSubj = `[${settings.appName}] ${modeLabel}${roomDetail} - ${settings.schoolName}`;
+    const valueText = showNominalPrices
+      ? `\nEstimasi Total Nilai: ${formatRupiah(previewSummary.totalValue)}`
+      : '';
+    const defaultBody = `Yth. Bapak/Ibu,\n\nBerikut kami sampaikan ${modeLabel}${roomDetail} untuk ${settings.schoolName}.\n\nRingkasan Data:\n- Jumlah Ruangan: ${locations.length}\n- Total Entri / Jenis Aset: ${previewSummary.entryCount}\n- Total Unit Barang: ${previewSummary.totalUnits} unit\n- Kondisi Baik: ${previewSummary.goodUnits} unit | Perlu Perawatan/Rusak: ${previewSummary.attentionUnits} unit${valueText}\n\nTerima kasih.`;
+
+    setSendChannel(defaultChannel);
+    setSenderNameInput(currentUser?.displayName || settings.reportSignatures?.adminSarprasName || settings.appName);
+    setSenderEmailInput(currentUser?.email || '');
+    setSenderPhoneInput(currentUser?.phoneNumber || currentUser?.whatsappNumber || '');
+    setEmailSubject(defaultSubj);
+    setReportMessageBody(defaultBody);
+    setAttachPdf(true);
+    setSendError(null);
+    setSendSuccess(null);
+    setWaResult(null);
+    setSendModalOpen(true);
+  };
+
+  const handleSubmitSendReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendError(null);
+    setSendSuccess(null);
+    setWaResult(null);
+
+    const scriptUrl = (settings.appsScriptUrl || '').trim();
+    const scriptReady = isValidAppsScriptUrl(scriptUrl);
+
+    if (sendChannel === 'email' && !scriptReady) {
+      setSendError(
+        'URL Google Apps Script Web App belum diatur. Silakan isi URL Apps Script di menu Kelola Database terlebih dahulu.'
+      );
+      return;
+    }
+
+    const useGatewayMode = sendChannel === 'whatsapp' && waDeliveryMode === 'gateway';
+    const cleanGatewayUrl = waGatewayUrl.trim();
+    const cleanGatewayToken = waGatewayToken.trim();
+    const clientGatewayReady =
+      isValidGatewayUrl(cleanGatewayUrl) && cleanGatewayToken.length > 0;
+
+    if (useGatewayMode && !clientGatewayReady && !serverHasGateway) {
+      setSendError(
+        'Token WhatsApp Gateway (Fonnte/Wablas) belum diisi. Tempel token Anda lalu simpan, atau pilih opsi "Pakai wa.me (Tanpa Token)".'
+      );
+      setShowGatewayPanel(true);
+      return;
+    }
+
+    setSendingReport(true);
+    try {
+      let pdfBase64: string | undefined;
+      let fileName: string | undefined;
+      if (attachPdf && scriptReady) {
+        const pdfPayload = await generateReportPDFBase64(buildReportContext());
+        pdfBase64 = pdfPayload.pdfBase64;
+        fileName = pdfPayload.filename;
+      }
+
+      if (sendChannel === 'email') {
+        const cleanedTarget = targetEmail.trim();
+        if (!cleanedTarget || !cleanedTarget.includes('@')) {
+          throw new Error('Masukkan alamat email tujuan yang valid.');
+        }
+        const res = await sendReportEmailViaAppsScript(scriptUrl, {
+          targetEmail: cleanedTarget,
+          senderEmail: senderEmailInput.trim() || undefined,
+          senderName: senderNameInput.trim() || settings.appName,
+          senderPhone: normalizePhonePreserveLeadingZero(senderPhoneInput) || undefined,
+          subject: emailSubject.trim() || `Laporan ${settings.appName}`,
+          messageText: reportMessageBody.trim(),
+          pdfBase64,
+          fileName,
+        });
+        setLastWaLaunch(null);
+        setSendModalOpen(false);
+        setLastExportMsg(res.message);
+        onNotify?.(res.message, 'success');
+      } else {
+        const normalizedTargetPhone = normalizeWhatsAppInternational(targetPhone);
+        if (!normalizedTargetPhone || normalizedTargetPhone.length < 8) {
+          throw new Error(
+            'Masukkan nomor WhatsApp tujuan yang valid (misal: 081234567890 atau +6281234567890).'
+          );
+        }
+
+        if (useGatewayMode && clientGatewayReady) {
+          saveStoredWaGatewayConfig({
+            provider: waProvider,
+            url: cleanGatewayUrl,
+            token: cleanGatewayToken,
+          });
+        }
+
+        const cleanSenderName = senderNameInput.trim() || settings.appName;
+        const cleanSenderPhone = normalizePhonePreserveLeadingZero(senderPhoneInput);
+        const cleanSenderEmail = senderEmailInput.trim();
+        const senderFooter = `\n\nDari: ${cleanSenderName}${
+          cleanSenderPhone ? ` (WA: ${cleanSenderPhone})` : ''
+        }${cleanSenderEmail ? ` | Email: ${cleanSenderEmail}` : ''}`;
+
+        let driveFileUrl: string | null = null;
+        let waLinkFallback = `https://wa.me/${normalizedTargetPhone}?text=${encodeURIComponent(
+          `${reportMessageBody.trim()}${senderFooter}`
+        )}`;
+
+        if (scriptReady) {
+          const res = await sendReportWhatsAppViaAppsScript(scriptUrl, {
+            targetPhone: normalizedTargetPhone,
+            textMessage: reportMessageBody.trim(),
+            senderName: cleanSenderName,
+            senderPhone: cleanSenderPhone || undefined,
+            senderEmail: cleanSenderEmail || undefined,
+            pdfBase64,
+            fileName,
+            gatewayUrl: useGatewayMode && clientGatewayReady ? cleanGatewayUrl : undefined,
+            gatewayToken: useGatewayMode && clientGatewayReady ? cleanGatewayToken : undefined,
+            skipGateway: !useGatewayMode,
+          });
+          driveFileUrl = res.driveFileUrl ?? null;
+          waLinkFallback = res.waLink;
+
+          if (useGatewayMode && res.gatewaySent) {
+            setSendModalOpen(false);
+            setLastWaLaunch({
+              waLink: res.waLink,
+              targetPhone: res.targetPhone,
+              driveFileUrl,
+              gatewaySent: true,
+              message: res.message,
+            });
+            setLastExportMsg(res.message);
+            onNotify?.(res.message, 'success');
+            return;
+          }
+        }
+
+        // Direct Gateway mode (via server proxy / Capacitor fallback)
+        if (useGatewayMode && (clientGatewayReady || serverHasGateway)) {
+          const composedDirectText = `${reportMessageBody.trim()}${
+            driveFileUrl ? `\n\nUnduh PDF Laporan: ${driveFileUrl}` : ''
+          }${senderFooter}`;
+
+          const directRes = await sendViaWaGatewayDirect({
+            targetPhone: normalizedTargetPhone,
+            message: composedDirectText,
+            gatewayUrl: cleanGatewayUrl,
+            gatewayToken: cleanGatewayToken,
+            fileUrl: driveFileUrl,
+          });
+
+          setSendModalOpen(false);
+          setLastWaLaunch({
+            waLink: waLinkFallback,
+            targetPhone: directRes.targetPhone,
+            driveFileUrl,
+            gatewaySent: true,
+            message: directRes.message,
+          });
+          setLastExportMsg(directRes.message);
+          onNotify?.(directRes.message, 'success');
+          return;
+        }
+
+        // Standard wa.me mode (no gateway token required; works with or without Apps Script)
+        setSendModalOpen(false);
+        const waFallbackMsg = `Pesan WhatsApp siap dikirim via wa.me/${normalizedTargetPhone}${
+          driveFileUrl ? ' (tautan PDF Google Drive disertakan).' : '.'
+        }`;
+        setLastWaLaunch({
+          waLink: waLinkFallback,
+          targetPhone: normalizedTargetPhone,
+          driveFileUrl,
+          gatewaySent: false,
+          message: waFallbackMsg,
+        });
+        setLastExportMsg(waFallbackMsg);
+        onNotify?.(waFallbackMsg, 'success');
+
+        if (waLinkFallback && typeof document !== 'undefined') {
+          const anchor = document.createElement('a');
+          anchor.href = waLinkFallback;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener noreferrer';
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim laporan.';
+      setSendError(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setSendingReport(false);
+    }
+  };
+
+  const openSignaturesModal = () => {
+    setDraftSignatures({
+      ...createDefaultReportSignatures(),
+      ...(settings.reportSignatures ?? {}),
+    });
+    setSigError(null);
+    setSigModalOpen(true);
+  };
+
+  const handleSaveSignaturesModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSigs(true);
+    try {
+      await onSaveSettings({
+        ...settings,
+        reportSignatures: draftSignatures,
+        updatedAt: new Date().toISOString(),
+      });
+      setSigModalOpen(false);
+      setLastExportMsg('Data pejabat penandatangan & tanda tangan laporan berhasil disimpan.');
+    } catch (err) {
+      setSigError(err instanceof Error ? err.message : 'Gagal menyimpan data penandatangan.');
+    } finally {
+      setSavingSigs(false);
+    }
+  };
+
+  const previewSummary = useMemo(() => {
+    const sourceItems = mode === 'room-summary' ? items : previewItems;
+    const totalUnits = sourceItems.reduce((acc, i) => acc + i.quantity, 0);
+    const totalValue = sourceItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+    const goodUnits = sourceItems
+      .filter((i) => i.condition === 'Baik')
+      .reduce((acc, i) => acc + i.quantity, 0);
+    const careUnits = sourceItems
+      .filter((i) => i.condition === 'Perlu Perawatan')
+      .reduce((acc, i) => acc + i.quantity, 0);
+    const brokenUnits = sourceItems
+      .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
+      .reduce((acc, i) => acc + i.quantity, 0);
+    return {
+      entryCount: sourceItems.length,
+      totalUnits,
+      totalValue,
+      goodUnits,
+      careUnits,
+      brokenUnits,
+      attentionUnits: careUnits + brokenUnits,
+    };
+  }, [mode, items, previewItems]);
+
+  const selectedRoomObj =
+    mode === 'by-room' && effectiveRoomId ? locationMap.get(effectiveRoomId) : undefined;
+
+  const sigInfo = {
+    ...createDefaultReportSignatures(),
+    ...(settings.reportSignatures ?? {}),
+  };
+
+  const activeColCount =
+    mode === 'room-summary' ? selectedRoomCols.length : selectedItemCols.length;
+
+  const showNominalPrices =
+    mode === 'room-summary'
+      ? selectedRoomCols.includes('totalValue')
+      : selectedItemCols.includes('unitPrice') || selectedItemCols.includes('totalValue');
+
+  const reportModes: { id: ReportMode; title: string; desc: string }[] = [
+    {
+      id: 'by-room',
+      title: 'Laporan Per Ruangan',
+      desc: 'Daftar rinci seluruh aset dalam satu ruangan beserta kondisi dan nilainya.',
+    },
+    {
+      id: 'room-summary',
+      title: 'Cetak Rekap Per Ruangan',
+      desc: 'Ringkasan jumlah jenis aset, total unit, kondisi fisik, dan total nilai tiap ruangan (PDF/Excel).',
+    },
+    {
+      id: 'by-category',
+      title: 'Laporan Per Kategori Aset',
+      desc: 'Filter dan ekspor daftar inventaris berdasarkan kategori aset tertentu.',
+    },
+    {
+      id: 'by-date-range',
+      title: 'Laporan Per Tanggal Input',
+      desc: 'Rekap aset berdasarkan rentang tanggal input atau tanggal perolehan.',
+    },
+    {
+      id: 'all-items',
+      title: 'Laporan Semua Aset',
+      desc: 'Daftar lengkap seluruh aset sekolah lintas ruangan.',
+    },
+    {
+      id: 'maintenance',
+      title: 'Laporan Perawatan Rutin',
+      desc: 'Daftar aset dengan jadwal servis rutin, jatuh tempo, atau butuh perbaikan.',
+    },
+  ];
+
+  const itemColMap = new Map(ITEM_REPORT_COLUMNS.map((c) => [c.key, c]));
+  const roomColMap = new Map(ROOM_SUMMARY_COLUMNS.map((c) => [c.key, c]));
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/75 via-white to-white p-5 space-y-5">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+              <FileSpreadsheet className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                Ekspor Laporan Otomatis (A4 Portrait PDF &amp; Excel)
+              </h1>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed max-w-3xl">
+                Format PDF dicetak dalam kertas A4 Portrait lengkap dengan kop sekolah, kolom pilihan Anda, ringkasan total, nomor halaman, dan blok tanda tangan pejabat.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 2xl:shrink-0">
+            <button
+              type="button"
+              disabled={exportingType !== null}
+              onClick={handleQuickPrintRoomSummaryPDF}
+              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-teal-600 px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 whitespace-nowrap"
+            >
+              <FileText className="h-4 w-4 shrink-0" />
+              <span>
+                {exportingType === 'room-summary-pdf'
+                  ? 'Menyiapkan Rekap PDF...'
+                  : 'Cetak Rekap Per Ruangan'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenBatchQR}
+              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3.5 sm:px-4 text-xs font-semibold text-violet-800 hover:bg-violet-50 whitespace-nowrap"
+            >
+              <Printer className="h-4 w-4 text-violet-600 shrink-0" />
+              <span>Cetak Barcode (T&amp;J 121)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openSendReportModal('email')}
+              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 sm:px-4 text-xs font-semibold text-sky-800 hover:bg-sky-100 whitespace-nowrap"
+            >
+              <Send className="h-4 w-4 text-sky-600 shrink-0" />
+              <span>Kirim Email / WA</span>
+            </button>
+            {canEditSignatures && (
+              <button
+                type="button"
+                onClick={openSignaturesModal}
+                className="inline-flex min-h-[42px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-violet-600 px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-violet-700 whitespace-nowrap"
+              >
+                <FileSignature className="h-4 w-4 shrink-0" />
+                <span>Atur Nama &amp; TTD Pejabat</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Report Type Selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {reportModes.map((rm) => {
+            const active = mode === rm.id;
+            return (
+              <button
+                key={rm.id}
+                type="button"
+                onClick={() => handleChangeMode(rm.id)}
+                className={`rounded-2xl border p-4 text-left transition-colors ${
+                  active
+                    ? 'border-violet-600 bg-violet-50/70'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <p className={`text-sm font-bold ${active ? 'text-violet-800' : 'text-slate-900'}`}>
+                  {rm.title}
+                </p>
+                <p className="mt-1 text-xs text-slate-500 leading-relaxed">{rm.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selectable Columns Builder */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Columns3 className="h-4 w-4 text-teal-600 shrink-0" />
+              <div>
+                <h2 className="text-xs sm:text-sm font-bold text-slate-900">
+                  Pilih Kolom yang Masuk ke Laporan ({activeColCount} kolom dipilih)
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Sesuaikan kolom agar tabel A4 Portrait tetap rapi dan mudah dibaca.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => applyPreset('compact')}
+                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Ringkas Portrait
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset('standard')}
+                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Standar
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset('all')}
+                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Semua Kolom
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {mode === 'room-summary'
+              ? ROOM_SUMMARY_COLUMNS.map((col) => {
+                  const active = selectedRoomCols.includes(col.key);
+                  return (
+                    <button
+                      key={col.key}
+                      type="button"
+                      onClick={() => toggleRoomColumn(col.key)}
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'border-violet-600 bg-violet-600 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{col.label}</span>
+                    </button>
+                  );
+                })
+              : ITEM_REPORT_COLUMNS.map((col) => {
+                  const active = selectedItemCols.includes(col.key);
+                  return (
+                    <button
+                      key={col.key}
+                      type="button"
+                      onClick={() => toggleItemColumn(col.key)}
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'border-violet-600 bg-violet-600 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{col.label}</span>
+                    </button>
+                  );
+                })}
+          </div>
+
+          {activeColCount > 8 && (
+            <p className="text-[11px] font-medium text-amber-700">
+              Catatan: Anda memilih {activeColCount} kolom. Untuk hasil A4 Portrait paling lega, disarankan 5–8 kolom.
+            </p>
+          )}
+        </div>
+
+        {/* Signatories Summary Strip */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-teal-600" />
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900">
+                Kolom Pengesahan &amp; Tanda Tangan di Laporan
+              </h2>
+            </div>
+            {canEditSignatures && (
+              <button
+                type="button"
+                onClick={openSignaturesModal}
+                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                Ubah Nama / TTD
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold text-slate-500">1. Kepala Sekolah</p>
+              <p className="mt-0.5 font-bold text-slate-900 truncate">
+                {sigInfo.principalName || 'Belum diisi'}
+              </p>
+              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">
+                {sigInfo.principalSignatureMode === 'qr' && (
+                  <>
+                    <QrCode className="h-3 w-3" />
+                    <span>Barcode QR TTD</span>
+                  </>
+                )}
+                {sigInfo.principalSignatureMode === 'image' && (
+                  <>
+                    <FileSignature className="h-3 w-3" />
+                    <span>
+                      {sigInfo.principalSignatureImage
+                        ? 'Gambar TTD Terpasang'
+                        : 'Gambar TTD (Belum Unggah)'}
+                    </span>
+                  </>
+                )}
+                {sigInfo.principalSignatureMode === 'blank' && <span>Kolom TTD Basah</span>}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold text-slate-500">
+                2. Wakasek Bid. Sarpras
+              </p>
+              <p className="mt-0.5 font-bold text-slate-900 truncate">
+                {sigInfo.vicePrincipalSarprasName || 'Belum diisi'}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-600">
+                {sigInfo.vicePrincipalSignatureMode === 'qr'
+                  ? 'Barcode QR TTD'
+                  : sigInfo.vicePrincipalSignatureMode === 'image' &&
+                    sigInfo.vicePrincipalSignatureImage
+                  ? 'Gambar TTD Terpasang'
+                  : 'Kolom TTD Basah'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold text-slate-500">
+                3. Admin Input Sarpras
+              </p>
+              <p className="mt-0.5 font-bold text-slate-900 truncate">
+                {sigInfo.adminSarprasName || 'Belum diisi'}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-600">
+                {sigInfo.adminSarprasSignatureMode === 'qr'
+                  ? 'Barcode QR TTD'
+                  : sigInfo.adminSarprasSignatureMode === 'image' &&
+                    sigInfo.adminSarprasSignatureImage
+                  ? 'Gambar TTD Terpasang'
+                  : 'Kolom TTD Basah'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Filter Controls & Download Buttons */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-t border-slate-100 pt-4">
+          {mode === 'by-room' ? (
+            <div className="flex-1 max-w-md space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Pilih Ruangan Target Laporan
+              </label>
+              <select
+                value={effectiveRoomId}
+                onChange={(e) => setSelectedRoomId(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+              >
+                {locations.length === 0 && <option value="">Belum ada ruangan</option>}
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name} ({loc.code}) — {loc.floor || '-'}
+                  </option>
+                ))}
+              </select>
+              {selectedRoomObj && (
+                <p className="text-[11px] text-slate-500">
+                  Kategori: <strong>{selectedRoomObj.category}</strong> · PIC:{' '}
+                  <strong>{selectedRoomObj.picName || 'Belum diisi'}</strong>
+                </p>
+              )}
+            </div>
+          ) : mode === 'by-category' ? (
+            <div className="flex-1 max-w-md">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Pilih Kategori Aset
+              </label>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+              >
+                <option value="ALL">Semua Kategori Aset</option>
+                {availableItemCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : mode === 'by-date-range' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Dari Tanggal
+                </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Sampai Tanggal
+                </label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Acuan Tanggal
+                </label>
+                <select
+                  value={dateBasis}
+                  onChange={(e) => setDateBasis(e.target.value as 'created' | 'acquired')}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                >
+                  <option value="created">Tanggal Input Aset</option>
+                  <option value="acquired">Tanggal Perolehan</option>
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-slate-500">
+              Laporan akan mencetak kolom pilihan Anda dalam format A4 Portrait.
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
+            <button
+              type="button"
+              disabled={exportingType !== null}
+              onClick={handleDownloadPDF}
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60 transition-colors whitespace-nowrap"
+            >
+              {printLayout === 'single-page' ? (
+                <Frame className="h-4 w-4 shrink-0" />
+              ) : (
+                <FileText className="h-4 w-4 shrink-0" />
+              )}
+              <span>
+                {exportingType === 'pdf'
+                  ? 'Menyiapkan PDF...'
+                  : printLayout === 'single-page'
+                    ? 'Unduh PDF (1 Lembar)'
+                    : 'Unduh PDF (A4)'}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={exportingType !== null}
+              onClick={handleDownloadExcel}
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+            >
+              <FileSpreadsheet className="h-4 w-4 shrink-0" />
+              <span>{exportingType === 'excel' ? 'Menyiapkan...' : 'Unduh Excel'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openSendReportModal('email')}
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-sky-600 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 transition-colors whitespace-nowrap"
+            >
+              <Mail className="h-4 w-4 shrink-0" />
+              <span>Kirim Email</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openSendReportModal('whatsapp')}
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors whitespace-nowrap"
+            >
+              <MessageSquare className="h-4 w-4 shrink-0" />
+              <span>Kirim WhatsApp</span>
+            </button>
+          </div>
+        </div>
+
+        {/* PDF Layout Mode Selector: Normal vs 1 Lembar (Untuk Bingkai & Pajang) */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <div className="flex items-center gap-2">
+              <Frame className="h-4 w-4 text-violet-600 shrink-0" />
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900">
+                Format Halaman Cetak PDF (A4 Portrait)
+              </h2>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              Pilih <strong>Buat 1 Lembar</strong> jika laporan akan dibingkai &amp; dipajang di ruangan.
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPrintLayout('normal')}
+              className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                printLayout === 'normal'
+                  ? 'border-violet-600 bg-violet-50/70'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <FileText
+                className={`h-4 w-4 mt-0.5 shrink-0 ${
+                  printLayout === 'normal' ? 'text-violet-600' : 'text-slate-400'
+                }`}
+              />
+              <div>
+                <p
+                  className={`text-xs font-bold ${
+                    printLayout === 'normal' ? 'text-violet-900' : 'text-slate-900'
+                  }`}
+                >
+                  Cetak Normal (Multi-Halaman)
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500 leading-relaxed">
+                  Ukuran huruf standar dan otomatis berlanjut ke halaman berikutnya bila daftar panjang.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPrintLayout('single-page')}
+              className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                printLayout === 'single-page'
+                  ? 'border-teal-600 bg-teal-50/80'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <Frame
+                className={`h-4 w-4 mt-0.5 shrink-0 ${
+                  printLayout === 'single-page' ? 'text-teal-700' : 'text-slate-400'
+                }`}
+              />
+              <div>
+                <p
+                  className={`text-xs font-bold ${
+                    printLayout === 'single-page' ? 'text-teal-900' : 'text-slate-900'
+                  }`}
+                >
+                  Buat 1 Lembar (Siap Bingkai &amp; Pajang)
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500 leading-relaxed">
+                  Menyesuaikan skala tabel &amp; pengesahan secara otomatis agar muat utuh dalam 1 lembar A4 dengan bingkai rapi.
+                </p>
+              </div>
+            </button>
+          </div>
+          {printLayout === 'single-page' &&
+            (mode === 'room-summary' ? sortedLocations.length : previewItems.length) > 55 && (
+              <p className="text-[11px] font-medium text-amber-700">
+                Catatan: Daftar memiliki{' '}
+                {mode === 'room-summary' ? sortedLocations.length : previewItems.length} baris; ukuran teks tabel akan diperkecil otomatis agar tetap muat dalam 1 lembar.
+              </p>
+            )}
+        </div>
+
+        {exportError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+            {exportError}
+          </div>
+        )}
+
+        {lastExportMsg && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+              <div className="space-y-1">
+                <span>{lastExportMsg}</span>
+                {lastWaLaunch && !lastWaLaunch.gatewaySent && (
+                  <p className="text-[11px] font-normal text-emerald-800 leading-relaxed">
+                    Google Apps Script tanpa <code>WA_GATEWAY_URL</code> membuka tautan resmi WhatsApp (<code>wa.me/{lastWaLaunch.targetPhone}</code>). Jika tab WhatsApp belum muncul otomatis (diblokir popup browser), klik tombol <strong>Buka WhatsApp Sekarang</strong>.
+                  </p>
+                )}
+              </div>
+            </div>
+            {lastWaLaunch && (!lastWaLaunch.gatewaySent || lastWaLaunch.driveFileUrl) && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!lastWaLaunch.gatewaySent && (
+                  <a
+                    href={lastWaLaunch.waLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Buka WhatsApp Sekarang</span>
+                  </a>
+                )}
+                {lastWaLaunch.driveFileUrl && (
+                  <a
+                    href={lastWaLaunch.driveFileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>PDF Drive</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Live Preview Table */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="border-b border-slate-100 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Pratinjau Data Laporan ({activeColCount} Kolom)
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Total{' '}
+              <strong className="font-mono-tabular text-slate-800">
+                {previewSummary.totalUnits} unit
+              </strong>{' '}
+              ({previewSummary.goodUnits} Baik · {previewSummary.attentionUnits} Perlu Perhatian/Rusak)
+              {showNominalPrices && (
+                <>
+                  {' '}
+                  · Nilai{' '}
+                  <strong className="font-mono-tabular text-teal-700">
+                    {formatRupiah(previewSummary.totalValue)}
+                  </strong>
+                </>
+              )}
+            </p>
+          </div>
+          <span className="font-mono-tabular text-xs font-semibold text-slate-500 shrink-0">
+            {mode === 'room-summary'
+              ? `${locations.length} ruangan (${previewSummary.entryCount} jenis aset)`
+              : `${previewItems.length} entri aset`}
+          </span>
+        </div>
+
+        {mode === 'room-summary' ? (
+          sortedLocations.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-slate-500">
+              Belum ada ruangan terdaftar untuk direkap.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards for Room Summary Preview */}
+              <div className="divide-y divide-slate-100 md:hidden">
+                {sortedLocations.map((loc, idx) => {
+                  const rItems = items.filter((i) => i.locationId === loc.id);
+                  const locUnits = rItems.reduce((acc, i) => acc + i.quantity, 0);
+                  const locGood = rItems
+                    .filter((i) => i.condition === 'Baik')
+                    .reduce((acc, i) => acc + i.quantity, 0);
+                  const locBroken = rItems
+                    .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
+                    .reduce((acc, i) => acc + i.quantity, 0);
+                  const locValue = rItems.reduce(
+                    (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+                    0
+                  );
+                  return (
+                    <div key={loc.id} className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono-tabular text-[11px] font-bold text-teal-700">
+                            #{idx + 1} · {loc.code}
+                          </span>
+                          <p className="text-sm font-bold text-slate-900 truncate">{loc.name}</p>
+                          <p className="text-xs text-slate-500">
+                            {loc.category} · {loc.floor || '-'}
+                            {loc.picName ? ` · PIC: ${loc.picName}` : ''}
+                          </p>
+                        </div>
+                        <span className="rounded-lg bg-teal-50 border border-teal-200 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-teal-800 shrink-0">
+                          {locUnits} unit
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1">
+                        <span>
+                          Jenis: <strong>{rItems.length}</strong> · Baik: <strong className="text-emerald-700">{locGood}</strong>
+                          {locBroken > 0 && (
+                            <>
+                              {' '}
+                              · Rusak: <strong className="text-rose-700">{locBroken}</strong>
+                            </>
+                          )}
+                        </span>
+                        {showNominalPrices && (
+                          <span className="font-mono-tabular font-bold text-slate-900">
+                            {formatRupiah(locValue)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table for Room Summary Preview */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <tr>
+                      {selectedRoomCols.map((colKey) => {
+                        const col = roomColMap.get(colKey);
+                        return (
+                          <th
+                            key={colKey}
+                            className={`px-4 py-3 whitespace-nowrap ${
+                              col?.align === 'right' ? 'text-right' : ''
+                            }`}
+                          >
+                            {col?.label ?? colKey}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sortedLocations.map((loc, idx) => {
+                      const rItems = items.filter((i) => i.locationId === loc.id);
+                      return (
+                        <tr key={loc.id} className="hover:bg-slate-50/70 transition-colors">
+                          {selectedRoomCols.map((colKey) => {
+                            const col = roomColMap.get(colKey);
+                            const rawVal = getRoomCellText(colKey, loc, idx, rItems, false);
+                            const displayVal =
+                              colKey === 'totalValue' ? formatRupiah(Number(rawVal)) : rawVal;
+                            return (
+                              <td
+                                key={colKey}
+                                className={`px-4 py-3 ${
+                                  col?.align === 'right'
+                                    ? 'text-right font-mono-tabular font-semibold'
+                                    : ''
+                                } ${
+                                  colKey === 'code'
+                                    ? 'font-mono-tabular font-semibold text-teal-700 whitespace-nowrap'
+                                    : colKey === 'name'
+                                    ? 'font-medium text-slate-900'
+                                    : colKey === 'brokenUnits' && Number(rawVal) > 0
+                                    ? 'text-rose-700 font-bold'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                {displayVal}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="bg-teal-50/80 border-t-2 border-teal-200 text-xs sm:text-sm font-bold text-teal-900">
+                    <tr>
+                      {selectedRoomCols.map((colKey, idx) => {
+                        const col = roomColMap.get(colKey);
+                        let cellContent: React.ReactNode = '';
+                        if (colKey === 'name' || (idx === 1 && !selectedRoomCols.includes('name'))) {
+                          cellContent = 'TOTAL KESELURUHAN';
+                        } else if (colKey === 'itemTypes') {
+                          cellContent = previewSummary.entryCount;
+                        } else if (colKey === 'totalUnits') {
+                          cellContent = previewSummary.totalUnits;
+                        } else if (colKey === 'goodUnits') {
+                          cellContent = previewSummary.goodUnits;
+                        } else if (colKey === 'careUnits') {
+                          cellContent = previewSummary.careUnits;
+                        } else if (colKey === 'brokenUnits') {
+                          cellContent = previewSummary.brokenUnits;
+                        } else if (colKey === 'totalValue') {
+                          cellContent = formatRupiah(previewSummary.totalValue);
+                        }
+                        return (
+                          <td
+                            key={colKey}
+                            className={`px-4 py-3 whitespace-nowrap ${
+                              col?.align === 'right' ? 'text-right font-mono-tabular' : ''
+                            }`}
+                          >
+                            {cellContent}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
+          )
+        ) : previewItems.length === 0 ? (
+          <div className="px-6 py-10 text-center text-xs text-slate-500">
+            Belum ada aset pada kategori atau rentang tanggal laporan ini.
+          </div>
+        ) : (
+          <>
+            {/* Mobile Cards for Item Report Preview */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {previewItems.map((item, idx) => {
+                const room = locationMap.get(item.locationId);
+                return (
+                  <div key={item.id} className="p-4 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono-tabular text-[11px] font-bold text-teal-700">
+                          #{idx + 1} · {item.code}
+                        </span>
+                        <p className="text-sm font-bold text-slate-900 leading-snug">
+                          {item.name}
+                        </p>
+                        {item.brandModel && (
+                          <p className="text-xs text-slate-500">{item.brandModel}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+                          item.condition === 'Baik'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : item.condition === 'Perlu Perawatan'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                      >
+                        {item.condition}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-1">
+                      <span>
+                        {room?.name ?? 'Tanpa Ruangan'} ·{' '}
+                        <strong className="font-mono-tabular text-slate-800">
+                          {item.quantity} {item.unit}
+                        </strong>
+                      </span>
+                      {showNominalPrices && (
+                        <span className="font-mono-tabular font-bold text-slate-900">
+                          {item.isLegacyAsset && item.unitPrice === 0
+                            ? 'Aset Lama'
+                            : formatRupiah(item.quantity * item.unitPrice)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table for Item Report Preview */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <tr>
+                    {selectedItemCols.map((colKey) => {
+                      const col = itemColMap.get(colKey);
+                      return (
+                        <th
+                          key={colKey}
+                          className={`px-4 py-3 whitespace-nowrap ${
+                            col?.align === 'right' ? 'text-right' : ''
+                          }`}
+                        >
+                          {col?.label ?? colKey}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {previewItems.map((item, idx) => {
+                    const room = locationMap.get(item.locationId);
+                    return (
+                      <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                        {selectedItemCols.map((colKey) => {
+                          const col = itemColMap.get(colKey);
+                          const rawVal = getItemCellText(
+                            colKey,
+                            item,
+                            idx,
+                            room,
+                            settings.reminderDaysBefore,
+                            false
+                          );
+                          const displayVal =
+                            colKey === 'unitPrice' || colKey === 'totalValue'
+                              ? item.isLegacyAsset && item.unitPrice === 0
+                                ? 'Aset Lama'
+                                : formatRupiah(Number(rawVal))
+                              : rawVal;
+                          const condBadge =
+                            colKey === 'condition'
+                              ? item.condition === 'Baik'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : item.condition === 'Perlu Perawatan'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                              : null;
+                          return (
+                            <td
+                              key={colKey}
+                              className={`px-4 py-3 ${
+                                col?.align === 'right'
+                                  ? 'text-right font-mono-tabular font-semibold'
+                                  : ''
+                              } ${
+                                colKey === 'code'
+                                  ? 'font-mono-tabular font-semibold text-teal-700 whitespace-nowrap'
+                                  : colKey === 'name'
+                                  ? 'font-medium text-slate-900'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {condBadge ? (
+                                <span
+                                  className={`inline-block rounded-lg border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${condBadge}`}
+                                >
+                                  {displayVal}
+                                </span>
+                              ) : (
+                                displayVal
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="bg-teal-50/80 border-t-2 border-teal-200 text-xs sm:text-sm font-bold text-teal-900">
+                  <tr>
+                    {selectedItemCols.map((colKey, idx) => {
+                      const col = itemColMap.get(colKey);
+                      let cellContent: React.ReactNode = '';
+                      if (colKey === 'name' || (idx === 1 && !selectedItemCols.includes('name'))) {
+                        cellContent = 'TOTAL';
+                      } else if (colKey === 'quantity') {
+                        cellContent = `${previewSummary.totalUnits} unit`;
+                      } else if (colKey === 'totalValue') {
+                        cellContent = formatRupiah(previewSummary.totalValue);
+                      }
+                      return (
+                        <td
+                          key={colKey}
+                          className={`px-4 py-3 whitespace-nowrap ${
+                            col?.align === 'right' ? 'text-right font-mono-tabular' : ''
+                          }`}
+                        >
+                          {cellContent}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Quick Signatories Modal */}
+      {sigModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => setSigModalOpen(false)}
+        >
+          <form
+            onSubmit={handleSaveSignaturesModal}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl space-y-5"
+          >
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Pejabat Penandatangan &amp; Tanda Tangan Laporan
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Atur nama Kepala Sekolah, Wakasek Bidang Sarpras, dan Admin Input Sarpras serta pilihan tanda tangan/barcode QR Kepsek.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSigModalOpen(false)}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {sigError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800">
+                {sigError}
+              </div>
+            )}
+
+            <ReportSignaturesEditor
+              value={draftSignatures}
+              schoolName={settings.schoolName}
+              onChange={setDraftSignatures}
+              onError={setSigError}
+            />
+
+            <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setSigModalOpen(false)}
+                className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingSigs}
+                className="min-h-[42px] rounded-xl bg-teal-600 px-5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              >
+                {savingSigs ? 'Menyimpan...' : 'Simpan Pejabat & TTD'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* Send Report Modal (Email & WhatsApp via Google Apps Script) */}
+      {sendModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => !sendingReport && setSendModalOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmitSendReport}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+          >
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Kirim Laporan via Google Apps Script
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Kirim laporan resmi aktif melalui Email (MailApp) atau WhatsApp menggunakan identitas akun Anda.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={sendingReport}
+                onClick={() => setSendModalOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!hasValidAppsScript && sendChannel === 'email' && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <p>
+                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.2) yang aktif.
+                  </p>
+                </div>
+                {onOpenSheetsSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSendModalOpen(false);
+                      onOpenSheetsSettings();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700"
+                  >
+                    Buka Kelola Database &amp; Atur Apps Script
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Channel Tabs */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSendChannel('email');
+                  setSendError(null);
+                  setSendSuccess(null);
+                  setWaResult(null);
+                }}
+                className={`flex min-h-[38px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
+                  sendChannel === 'email'
+                    ? 'bg-sky-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Mail className="h-4 w-4" />
+                <span>Kirim via Email</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSendChannel('whatsapp');
+                  setSendError(null);
+                  setSendSuccess(null);
+                  setWaResult(null);
+                }}
+                className={`flex min-h-[38px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition-colors ${
+                  sendChannel === 'whatsapp'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span>Kirim via WhatsApp</span>
+              </button>
+            </div>
+
+            {sendError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                {sendError}
+              </div>
+            )}
+
+            {sendSuccess && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 space-y-2">
+                <div className="flex items-start gap-2 font-semibold">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                  <span>{sendSuccess}</span>
+                </div>
+                {waResult && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href={waResult.waLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Buka WhatsApp Sekarang</span>
+                    </a>
+                    {waResult.driveFileUrl && (
+                      <a
+                        href={waResult.driveFileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Lihat PDF di Drive</span>
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Identitas Pengirim (Otomatis dari Profil Pengguna) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                Identitas Pengirim (Dari Akun Login Anda)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Nama Pengirim
+                  </label>
+                  <input
+                    type="text"
+                    value={senderNameInput}
+                    onChange={(e) => setSenderNameInput(e.target.value)}
+                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Email Pengirim (Reply-To)
+                  </label>
+                  <input
+                    type="email"
+                    value={senderEmailInput}
+                    onChange={(e) => setSenderEmailInput(e.target.value)}
+                    placeholder="email@sekolah.sch.id"
+                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    No. WA Pengirim
+                  </label>
+                  <input
+                    type="tel"
+                    value={senderPhoneInput}
+                    onChange={(e) => setSenderPhoneInput(e.target.value)}
+                    placeholder="081234567890"
+                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Tujuan Pengiriman */}
+            {sendChannel === 'email' ? (
+              <div className="space-y-3">
+                {users.some((u) => u.email) && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Pilih Cepat Email Pengguna Terdaftar (Opsional)
+                    </label>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) setTargetEmail(e.target.value);
+                      }}
+                      className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 focus:border-sky-500 focus:bg-white focus:outline-none"
+                    >
+                      <option value="">-- Pilih dari daftar pengguna atau ketik manual di bawah --</option>
+                      {users.map((u) => (
+                        <option key={u.uid} value={u.email}>
+                          {u.displayName} ({u.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Alamat Email Tujuan *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={targetEmail}
+                    onChange={(e) => setTargetEmail(e.target.value)}
+                    placeholder="kepala.sekolah@sekolah.sch.id"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Subjek Email *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {users.some((u) => u.phoneNumber || u.whatsappNumber) && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Pilih Cepat No. WhatsApp Pengguna Terdaftar (Opsional)
+                    </label>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) setTargetPhone(e.target.value);
+                      }}
+                      className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                    >
+                      <option value="">-- Pilih dari daftar pengguna atau ketik manual di bawah --</option>
+                      {users
+                        .filter((u) => u.phoneNumber || u.whatsappNumber)
+                        .map((u) => {
+                          const wa = u.phoneNumber || u.whatsappNumber || '';
+                          return (
+                            <option key={u.uid} value={wa}>
+                              {u.displayName} ({wa})
+                            </option>
+                          );
+                        })}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nomor WhatsApp Tujuan *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={targetPhone}
+                    onChange={(e) => setTargetPhone(e.target.value)}
+                    placeholder="Contoh: 081234567890 atau +6281234567890"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                  />
+                  <p className="mt-1.5 text-[11px] text-slate-500 leading-relaxed">
+                    Ketik <code>08...</code>, <code>+628...</code>, atau <code>628...</code> — sistem otomatis mengonversinya menjadi format internasional <strong><code>62...</code></strong>.
+                  </p>
+                </div>
+
+                {/* WhatsApp Delivery Mode Selector: wa.me (Tanpa Token) vs Gateway (Fonnte / Wablas) */}
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-3">
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-900">
+                      Metode Pengiriman WhatsApp
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWaDeliveryMode('wa_me');
+                          setSendError(null);
+                        }}
+                        className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${
+                          waDeliveryMode === 'wa_me'
+                            ? 'border-emerald-600 bg-white ring-1 ring-emerald-600'
+                            : 'border-slate-200 bg-white/70 hover:bg-white'
+                        }`}
+                      >
+                        <ExternalLink
+                          className={`h-4 w-4 mt-0.5 shrink-0 ${
+                            waDeliveryMode === 'wa_me' ? 'text-emerald-600' : 'text-slate-400'
+                          }`}
+                        />
+                        <div>
+                          <p
+                            className={`text-xs font-bold ${
+                              waDeliveryMode === 'wa_me' ? 'text-emerald-950' : 'text-slate-800'
+                            }`}
+                          >
+                            Pakai wa.me (Tanpa Token)
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                            Tidak punya token gateway? Tetap kirim lewat aplikasi/Web WhatsApp siap kirim.
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWaDeliveryMode('gateway');
+                          setSendError(null);
+                          if (!hasGatewayConfig) setShowGatewayPanel(true);
+                        }}
+                        className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${
+                          waDeliveryMode === 'gateway'
+                            ? 'border-emerald-600 bg-white ring-1 ring-emerald-600'
+                            : 'border-slate-200 bg-white/70 hover:bg-white'
+                        }`}
+                      >
+                        <KeyRound
+                          className={`h-4 w-4 mt-0.5 shrink-0 ${
+                            waDeliveryMode === 'gateway' ? 'text-emerald-600' : 'text-slate-400'
+                          }`}
+                        />
+                        <div>
+                          <p
+                            className={`text-xs font-bold ${
+                              waDeliveryMode === 'gateway' ? 'text-emerald-950' : 'text-slate-800'
+                            }`}
+                          >
+                            Langsung Tanpa Buka WA
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                            {hasGatewayConfig
+                              ? `Gateway aktif (${WA_GATEWAY_PRESETS[waProvider].label}).`
+                              : 'Otomatis di latar belakang via Token Fonnte / Wablas.'}
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {waDeliveryMode === 'gateway' && (
+                    <div className="rounded-xl border border-emerald-200 bg-white p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold text-emerald-950">
+                          Pengaturan Token Gateway (Fonnte / Wablas)
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWaDeliveryMode('wa_me');
+                              setSendError(null);
+                            }}
+                            className="text-[11px] font-semibold text-slate-600 underline hover:text-emerald-700"
+                          >
+                            Tidak punya token? Pakai wa.me
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowGatewayPanel((v) => !v)}
+                            className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            {showGatewayPanel ? 'Sembunyikan' : hasGatewayConfig ? 'Ubah Token' : 'Atur Token'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {gatewayFeedback && (
+                        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+                          {gatewayFeedback}
+                        </div>
+                      )}
+
+                      {showGatewayPanel && (
+                        <div className="space-y-2.5 pt-1 border-t border-emerald-100">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Layanan Gateway
+                              </label>
+                              <select
+                                value={waProvider}
+                                onChange={(e) => {
+                                  const next = e.target.value as WaGatewayProvider;
+                                  setWaProvider(next);
+                                  if (WA_GATEWAY_PRESETS[next].defaultUrl) {
+                                    setWaGatewayUrl(WA_GATEWAY_PRESETS[next].defaultUrl);
+                                  }
+                                }}
+                                className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
+                              >
+                                <option value="fonnte">{WA_GATEWAY_PRESETS.fonnte.label}</option>
+                                <option value="wablas">{WA_GATEWAY_PRESETS.wablas.label}</option>
+                                <option value="custom">{WA_GATEWAY_PRESETS.custom.label}</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                URL Endpoint Gateway
+                              </label>
+                              <input
+                                type="url"
+                                value={waGatewayUrl}
+                                onChange={(e) => setWaGatewayUrl(e.target.value)}
+                                placeholder="https://api.fonnte.com/send"
+                                className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-emerald-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                              Token API Gateway (disimpan hanya di perangkat ini)
+                            </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <div className="relative flex-1">
+                                <input
+                                  type={showWaToken ? 'text' : 'password'}
+                                  value={waGatewayToken}
+                                  onChange={(e) => setWaGatewayToken(e.target.value)}
+                                  placeholder="Tempel Token API Fonnte / Wablas Anda..."
+                                  className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white pl-2.5 pr-9 text-xs font-mono-tabular text-slate-900 focus:border-emerald-500 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowWaToken((v) => !v)}
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
+                                  aria-label={showWaToken ? 'Sembunyikan token' : 'Tampilkan token'}
+                                >
+                                  {showWaToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={handleSaveWaGateway}
+                                  className="min-h-[38px] rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 whitespace-nowrap"
+                                >
+                                  Simpan Token
+                                </button>
+                                {waGatewayToken && (
+                                  <button
+                                    type="button"
+                                    onClick={handleClearWaGateway}
+                                    className="min-h-[38px] rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                                    title="Hapus token tersimpan"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <p className="mt-1 text-[11px] text-slate-600">
+                              {WA_GATEWAY_PRESETS[waProvider].hint}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Isi Pesan / Pengantar Laporan *
+              </label>
+              <textarea
+                rows={5}
+                required
+                value={reportMessageBody}
+                onChange={(e) => setReportMessageBody(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none leading-relaxed"
+              />
+            </div>
+
+            <label className="flex items-start gap-2.5 cursor-pointer select-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={attachPdf}
+                onChange={(e) => setAttachPdf(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              />
+              <span>
+                <strong>Sertakan PDF Laporan Aktif</strong>{' '}
+                {sendChannel === 'email'
+                  ? '(dilampirkan langsung sebagai file PDF pada email).'
+                  : hasValidAppsScript
+                  ? '(diunggah ke folder Drive "MAS.T3R - Laporan Terkirim" oleh Apps Script dan tautannya disisipkan ke pesan WA).'
+                  : '(opsional: hubungkan Apps Script di Kelola Database bila ingin tautan PDF Google Drive otomatis disertakan; tanpa Apps Script tetap mengirim teks laporan).'}
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                disabled={sendingReport}
+                onClick={() => setSendModalOpen(false)}
+                className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Tutup
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  sendingReport ||
+                  (sendChannel === 'email' && !hasValidAppsScript)
+                }
+                className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-5 text-xs font-bold text-white disabled:opacity-60 ${
+                  sendChannel === 'email'
+                    ? 'bg-sky-600 hover:bg-sky-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                <Send className="h-4 w-4" />
+                <span>
+                  {sendingReport
+                    ? 'Mengirim...'
+                    : sendChannel === 'email'
+                    ? 'Kirim Email Sekarang'
+                    : waDeliveryMode === 'gateway'
+                    ? 'Kirim WhatsApp Langsung'
+                    : 'Kirim via wa.me'}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

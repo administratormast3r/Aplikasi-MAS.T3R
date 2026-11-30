@@ -1,0 +1,1521 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Copy,
+  ListChecks,
+  MapPin,
+  Package,
+  Plus,
+  Printer,
+  QrCode,
+  Tag,
+  Trash2,
+  Wrench,
+  X,
+} from 'lucide-react';
+import {
+  InventoryItem,
+  ItemCondition,
+  LocationRoom,
+} from '../types/inventory';
+import { formatDateID, formatRupiah, getMaintenanceStatus } from '../lib/utils';
+import { matchesInventorySearch, SearchFilterField } from './GlobalSearchBar';
+
+export type ConditionFilter = 'ALL' | ItemCondition | 'DUE_MAINTENANCE' | 'DAMAGED';
+export type MaintenanceFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'AMAN';
+
+const UNCHANGED_VALUE = '__UNCHANGED__';
+const CONDITION_OPTIONS: ItemCondition[] = [
+  'Baik',
+  'Perlu Perawatan',
+  'Rusak Ringan',
+  'Rusak Berat',
+];
+
+export function getMaintenanceFilterBucket(
+  item: Pick<InventoryItem, 'maintenanceIntervalDays' | 'nextMaintenanceDate' | 'condition'>,
+  reminderDaysBefore: number
+): {
+  bucket: Exclude<MaintenanceFilter, 'ALL'>;
+  status: ReturnType<typeof getMaintenanceStatus>;
+} {
+  const status = getMaintenanceStatus(item, reminderDaysBefore);
+  if (status.urgency === 'overdue') return { bucket: 'OVERDUE', status };
+  if (status.urgency === 'due-soon') return { bucket: 'DUE_SOON', status };
+  return { bucket: 'AMAN', status };
+}
+
+export type ItemSortBy =
+  | 'newest'
+  | 'updated'
+  | 'name'
+  | 'code'
+  | 'room'
+  | 'quantity'
+  | 'condition'
+  | 'maintenance'
+  | 'value';
+
+interface InventoryViewProps {
+  items: InventoryItem[];
+  locations: LocationRoom[];
+  itemCategories?: string[];
+  reminderDaysBefore: number;
+  searchQuery: string;
+  searchField: SearchFilterField;
+  onSearchQueryChange: (q: string) => void;
+  roomFilterId: string;
+  onRoomFilterChange: (roomId: string) => void;
+  conditionFilter?: ConditionFilter;
+  onConditionFilterChange?: (filter: ConditionFilter) => void;
+  maintenanceFilter?: MaintenanceFilter;
+  onMaintenanceFilterChange?: (filter: MaintenanceFilter) => void;
+  onAddItem: () => void;
+  onOpenFastRoomInput?: () => void;
+  onSelectItem: (item: InventoryItem) => void;
+  onCopyItem: (item: InventoryItem) => void;
+  onShowQR: (item: InventoryItem) => void;
+  onPrintMaintenanceCard?: (item: InventoryItem) => Promise<void> | void;
+  onOpenBatchQR: () => void;
+  canDelete?: boolean;
+  canBulkEdit?: boolean;
+  onBulkUpdateItems?: (
+    itemIds: string[],
+    updates: { locationId?: string; condition?: ItemCondition; brandModel?: string }
+  ) => Promise<void>;
+  onBulkDeleteItems?: (itemIds: string[]) => Promise<void>;
+  recentItemIds?: string[];
+}
+
+export const InventoryView: React.FC<InventoryViewProps> = ({
+  items,
+  locations,
+  itemCategories = [],
+  reminderDaysBefore,
+  searchQuery,
+  searchField,
+  onSearchQueryChange,
+  roomFilterId,
+  onRoomFilterChange,
+  conditionFilter: controlledConditionFilter,
+  onConditionFilterChange,
+  maintenanceFilter: controlledMaintenanceFilter,
+  onMaintenanceFilterChange,
+  onAddItem,
+  onOpenFastRoomInput,
+  onSelectItem,
+  onCopyItem,
+  onShowQR,
+  onPrintMaintenanceCard,
+  onOpenBatchQR,
+  canDelete = true,
+  canBulkEdit = false,
+  onBulkUpdateItems,
+  onBulkDeleteItems,
+  recentItemIds = [],
+}) => {
+  const [internalConditionFilter, setInternalConditionFilter] = useState<ConditionFilter>('ALL');
+  const conditionFilter = controlledConditionFilter ?? internalConditionFilter;
+  const setConditionFilter = (next: ConditionFilter) => {
+    setInternalConditionFilter(next);
+    onConditionFilterChange?.(next);
+  };
+
+  const [internalMaintenanceFilter, setInternalMaintenanceFilter] =
+    useState<MaintenanceFilter>('ALL');
+  const maintenanceFilter = controlledMaintenanceFilter ?? internalMaintenanceFilter;
+  const setMaintenanceFilter = (next: MaintenanceFilter) => {
+    setInternalMaintenanceFilter(next);
+    onMaintenanceFilterChange?.(next);
+  };
+
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [acquiredDateFilter, setAcquiredDateFilter] = useState<string>('ALL');
+  const [priceFilter, setPriceFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<ItemSortBy>('newest');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const prevRecentTopRef = useRef<string | undefined>(recentItemIds[0]);
+
+  // Bulk Edit & Delete state
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkLocationId, setBulkLocationId] = useState<string>(UNCHANGED_VALUE);
+  const [bulkCondition, setBulkCondition] = useState<string>(UNCHANGED_VALUE);
+  const [applyBulkBrand, setApplyBulkBrand] = useState(false);
+  const [bulkBrandModel, setBulkBrandModel] = useState('');
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [applyingBulk, setApplyingBulk] = useState(false);
+  const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
+
+  const locationMap = useMemo(
+    () => new Map(locations.map((l) => [l.id, l])),
+    [locations]
+  );
+
+  const availableCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const cat of itemCategories) {
+      if (cat && !counts.has(cat)) counts.set(cat, 0);
+    }
+    for (const item of items) {
+      if (item.category) {
+        counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+  }, [itemCategories, items]);
+
+  const baseFilteredItems = useMemo(() => {
+    return items.filter((item) => {
+      if (roomFilterId !== 'ALL' && item.locationId !== roomFilterId) {
+        return false;
+      }
+
+      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) {
+        return false;
+      }
+
+      if (acquiredDateFilter !== 'ALL') {
+        const itemYear = (item.acquiredDate || '').slice(0, 4);
+        if (acquiredDateFilter === '2026' && itemYear !== '2026') return false;
+        if (acquiredDateFilter === '2025' && itemYear !== '2025') return false;
+        if (acquiredDateFilter === '2024_older' && (!itemYear || Number(itemYear) >= 2025)) return false;
+      }
+
+      if (priceFilter !== 'ALL') {
+        const totalVal = item.quantity * item.unitPrice;
+        if (priceFilter === 'UNDER_1M' && totalVal >= 1_000_000) return false;
+        if (priceFilter === '1M_10M' && (totalVal < 1_000_000 || totalVal > 10_000_000)) return false;
+        if (priceFilter === 'OVER_10M' && totalVal <= 10_000_000) return false;
+      }
+
+      if (conditionFilter === 'DUE_MAINTENANCE') {
+        const st = getMaintenanceStatus(item, reminderDaysBefore);
+        if (st.urgency !== 'overdue' && st.urgency !== 'due-soon') return false;
+      } else if (conditionFilter === 'DAMAGED') {
+        if (item.condition !== 'Rusak Ringan' && item.condition !== 'Rusak Berat') {
+          return false;
+        }
+      } else if (conditionFilter !== 'ALL' && item.condition !== conditionFilter) {
+        return false;
+      }
+
+      return matchesInventorySearch(
+        item,
+        locationMap.get(item.locationId),
+        searchQuery,
+        searchField
+      );
+    });
+  }, [
+    items,
+    locationMap,
+    searchQuery,
+    searchField,
+    roomFilterId,
+    categoryFilter,
+    acquiredDateFilter,
+    priceFilter,
+    conditionFilter,
+    reminderDaysBefore,
+  ]);
+
+  const maintenanceCounts = useMemo(() => {
+    const counts = { ALL: baseFilteredItems.length, OVERDUE: 0, DUE_SOON: 0, AMAN: 0 };
+    for (const item of baseFilteredItems) {
+      const { bucket } = getMaintenanceFilterBucket(item, reminderDaysBefore);
+      counts[bucket] += 1;
+    }
+    return counts;
+  }, [baseFilteredItems, reminderDaysBefore]);
+
+  const recentItemSet = useMemo(() => new Set(recentItemIds), [recentItemIds]);
+  const recentItemRank = useMemo(() => {
+    const map = new Map<string, number>();
+    recentItemIds.forEach((id, idx) => map.set(id, idx));
+    return map;
+  }, [recentItemIds]);
+
+  const filteredItems = useMemo(() => {
+    const list = baseFilteredItems.filter((item) => {
+      if (maintenanceFilter === 'ALL') return true;
+      const { bucket } = getMaintenanceFilterBucket(item, reminderDaysBefore);
+      return bucket === maintenanceFilter;
+    });
+
+    const dir = sortDir === 'asc' ? 1 : -1;
+    list.sort((a, b) => {
+      if (sortBy === 'name') return dir * a.name.localeCompare(b.name, 'id');
+      if (sortBy === 'code') return dir * a.code.localeCompare(b.code, 'id');
+      if (sortBy === 'room') {
+        const ra = locationMap.get(a.locationId)?.name ?? 'Tanpa Ruangan';
+        const rb = locationMap.get(b.locationId)?.name ?? 'Tanpa Ruangan';
+        return dir * ra.localeCompare(rb, 'id') || a.name.localeCompare(b.name, 'id');
+      }
+      if (sortBy === 'quantity') {
+        return dir * (a.quantity - b.quantity) || a.name.localeCompare(b.name, 'id');
+      }
+      if (sortBy === 'condition') {
+        return dir * a.condition.localeCompare(b.condition, 'id') || a.name.localeCompare(b.name, 'id');
+      }
+      if (sortBy === 'value') {
+        const va = a.quantity * a.unitPrice;
+        const vb = b.quantity * b.unitPrice;
+        return dir * (va - vb) || a.name.localeCompare(b.name, 'id');
+      }
+      if (sortBy === 'maintenance') {
+        const da = a.nextMaintenanceDate ?? '9999-12-31';
+        const db = b.nextMaintenanceDate ?? '9999-12-31';
+        return dir * da.localeCompare(db);
+      }
+      if (sortBy === 'updated') {
+        const diff = (a.updatedAt || '').localeCompare(b.updatedAt || '');
+        return dir * diff;
+      }
+      // 'newest': newly registered items stay at the very top
+      const rankA = recentItemRank.get(a.id);
+      const rankB = recentItemRank.get(b.id);
+      if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+      if (rankA !== undefined) return -1;
+      if (rankB !== undefined) return 1;
+      const createdDiff = (b.createdAt || b.updatedAt || '').localeCompare(
+        a.createdAt || a.updatedAt || ''
+      );
+      if (createdDiff !== 0) return sortDir === 'asc' ? -createdDiff : createdDiff;
+      const updatedDiff = (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      if (updatedDiff !== 0) return sortDir === 'asc' ? -updatedDiff : updatedDiff;
+      return b.code.localeCompare(a.code);
+    });
+
+    return list;
+  }, [
+    baseFilteredItems,
+    maintenanceFilter,
+    sortBy,
+    sortDir,
+    locationMap,
+    reminderDaysBefore,
+    recentItemRank,
+  ]);
+
+  const handleHeaderSort = (column: ItemSortBy) => {
+    if (sortBy === column) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(column);
+      const defaultDescCols: ItemSortBy[] = ['newest', 'updated', 'quantity', 'value'];
+      setSortDir(defaultDescCols.includes(column) ? 'desc' : 'asc');
+    }
+  };
+
+  // Whenever a new item is registered, return to page 1 & sort newest so it is immediately visible at top
+  useEffect(() => {
+    const latestId = recentItemIds[0];
+    if (latestId && latestId !== prevRecentTopRef.current) {
+      setSortBy('newest');
+      setSortDir('desc');
+      setCurrentPage(1);
+    }
+    prevRecentTopRef.current = latestId;
+  }, [recentItemIds]);
+
+  // Reset to page 1 when filters/sort/pageSize change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    searchField,
+    roomFilterId,
+    categoryFilter,
+    acquiredDateFilter,
+    priceFilter,
+    conditionFilter,
+    maintenanceFilter,
+    sortBy,
+    sortDir,
+    pageSize,
+  ]);
+
+  const effectivePageSize = pageSize === 0 ? Math.max(1, filteredItems.length) : pageSize;
+  const totalPages =
+    pageSize === 0 ? 1 : Math.max(1, Math.ceil(filteredItems.length / effectivePageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = filteredItems.length === 0 ? 0 : (safePage - 1) * effectivePageSize;
+  const endIdx =
+    pageSize === 0
+      ? filteredItems.length
+      : Math.min(filteredItems.length, startIdx + effectivePageSize);
+
+  const paginatedItems = useMemo(
+    () => filteredItems.slice(startIdx, endIdx),
+    [filteredItems, startIdx, endIdx]
+  );
+
+  // Prune any selected IDs that no longer exist in items
+  useEffect(() => {
+    if (selectedIds.size === 0) return;
+    const validIds = new Set(items.map((i) => i.id));
+    let changed = false;
+    const next = new Set<string>();
+    for (const id of selectedIds) {
+      if (validIds.has(id)) {
+        next.add(id);
+      } else {
+        changed = true;
+      }
+    }
+    if (changed) setSelectedIds(next);
+  }, [items, selectedIds]);
+
+  const visibleSelectedCount = useMemo(
+    () => paginatedItems.filter((item) => selectedIds.has(item.id)).length,
+    [paginatedItems, selectedIds]
+  );
+
+  const allVisibleSelected =
+    paginatedItems.length > 0 && visibleSelectedCount === paginatedItems.length;
+  const someVisibleSelected =
+    visibleSelectedCount > 0 && visibleSelectedCount < paginatedItems.length;
+
+  useEffect(() => {
+    if (headerCheckboxRef.current) {
+      headerCheckboxRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  const resetBulkFields = () => {
+    setBulkLocationId(UNCHANGED_VALUE);
+    setBulkCondition(UNCHANGED_VALUE);
+    setApplyBulkBrand(false);
+    setBulkBrandModel('');
+    setConfirmBulkDelete(false);
+  };
+
+  const toggleBulkMode = () => {
+    setBulkMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        setSelectedIds(new Set());
+        resetBulkFields();
+      }
+      return next;
+    });
+  };
+
+  const toggleItemSelection = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const item of paginatedItems) {
+          next.delete(item.id);
+        }
+      } else {
+        for (const item of paginatedItems) {
+          next.add(item.id);
+        }
+      }
+      return next;
+    });
+  };
+
+  const hasBulkChanges =
+    bulkLocationId !== UNCHANGED_VALUE ||
+    bulkCondition !== UNCHANGED_VALUE ||
+    applyBulkBrand;
+
+  const handleApplyBulkUpdate = async () => {
+    if (!onBulkUpdateItems || selectedIds.size === 0 || !hasBulkChanges || applyingBulk) {
+      return;
+    }
+    const updates: { locationId?: string; condition?: ItemCondition; brandModel?: string } = {};
+    if (bulkLocationId !== UNCHANGED_VALUE) {
+      updates.locationId = bulkLocationId;
+    }
+    if (bulkCondition !== UNCHANGED_VALUE) {
+      updates.condition = bulkCondition as ItemCondition;
+    }
+    if (applyBulkBrand) {
+      updates.brandModel = bulkBrandModel.trim();
+    }
+
+    setApplyingBulk(true);
+    try {
+      await onBulkUpdateItems(Array.from(selectedIds), updates);
+      setSelectedIds(new Set());
+      resetBulkFields();
+      setBulkMode(false);
+    } finally {
+      setApplyingBulk(false);
+    }
+  };
+
+  const handleConfirmBulkDelete = async () => {
+    if (!onBulkDeleteItems || selectedIds.size === 0 || applyingBulk) return;
+    setApplyingBulk(true);
+    try {
+      await onBulkDeleteItems(Array.from(selectedIds));
+      setSelectedIds(new Set());
+      resetBulkFields();
+      setBulkMode(false);
+    } finally {
+      setApplyingBulk(false);
+    }
+  };
+
+  const filterButtons: { id: ConditionFilter; label: string }[] = [
+    { id: 'ALL', label: 'Semua' },
+    { id: 'Baik', label: 'Baik' },
+    { id: 'DUE_MAINTENANCE', label: 'Jadwal Servis' },
+    { id: 'Perlu Perawatan', label: 'Perlu Perawatan' },
+    { id: 'DAMAGED', label: 'Semua Rusak' },
+    { id: 'Rusak Ringan', label: 'Rusak Ringan' },
+    { id: 'Rusak Berat', label: 'Rusak Berat' },
+  ];
+
+  const maintenanceFilterButtons: {
+    id: MaintenanceFilter;
+    label: string;
+    count: number;
+    activeClass: string;
+    inactiveClass: string;
+    badgeClass: string;
+  }[] = [
+    {
+      id: 'ALL',
+      label: 'Semua Status',
+      count: maintenanceCounts.ALL,
+      activeClass: 'bg-indigo-600 text-white border-indigo-600',
+      inactiveClass: 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-800',
+      badgeClass: 'bg-white/20 text-white',
+    },
+    {
+      id: 'OVERDUE',
+      label: 'Overdue',
+      count: maintenanceCounts.OVERDUE,
+      activeClass: 'bg-rose-600 text-white border-rose-600',
+      inactiveClass: 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100',
+      badgeClass: 'bg-rose-100 text-rose-800',
+    },
+    {
+      id: 'DUE_SOON',
+      label: 'Due Soon',
+      count: maintenanceCounts.DUE_SOON,
+      activeClass: 'bg-amber-500 text-white border-amber-500',
+      inactiveClass: 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100',
+      badgeClass: 'bg-amber-100 text-amber-900',
+    },
+    {
+      id: 'AMAN',
+      label: 'Aman',
+      count: maintenanceCounts.AMAN,
+      activeClass: 'bg-emerald-600 text-white border-emerald-600',
+      inactiveClass: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100',
+      badgeClass: 'bg-emerald-100 text-emerald-800',
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Header & Filter Controls */}
+      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-white p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-3.5">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+              <Package className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900">
+                Daftar Aset Inventaris
+              </h1>
+              <p className="text-xs text-slate-600">
+                Menampilkan{' '}
+                <strong className="font-mono-tabular text-indigo-700">
+                  {filteredItems.length === 0 ? 0 : `${startIdx + 1}–${endIdx}`}
+                </strong>{' '}
+                dari <strong className="font-mono-tabular">{filteredItems.length}</strong> hasil
+                {filteredItems.length !== items.length && (
+                  <span> (total {items.length} entri)</span>
+                )}
+                {searchQuery.trim() && (
+                  <span> · Kata kunci: &ldquo;{searchQuery.trim()}&rdquo;</span>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 2xl:shrink-0">
+            {(canBulkEdit && (onBulkUpdateItems || (canDelete && onBulkDeleteItems))) && (
+              <button
+                type="button"
+                onClick={toggleBulkMode}
+                aria-pressed={bulkMode}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
+                  bulkMode
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
+                }`}
+              >
+                {bulkMode ? (
+                  <X className="h-4 w-4 text-amber-700" />
+                ) : (
+                  <ListChecks className="h-4 w-4 text-indigo-600" />
+                )}
+                <span>{bulkMode ? 'Selesai Pilih Massal' : 'Edit / Hapus Massal'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenBatchQR}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 whitespace-nowrap"
+            >
+              <Printer className="h-4 w-4 text-indigo-600" />
+              <span>Cetak Barcode (T&amp;J 121)</span>
+            </button>
+            {onOpenFastRoomInput && (
+              <button
+                type="button"
+                onClick={onOpenFastRoomInput}
+                disabled={locations.length === 0}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
+              >
+                <MapPin className="h-4 w-4 text-amber-600" />
+                <span>Input Cepat per Ruang</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onAddItem}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Aset</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Location, Category & Sort Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <select
+              value={roomFilterId}
+              onChange={(e) => onRoomFilterChange(e.target.value)}
+              aria-label="Filter berdasarkan ruangan"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+            >
+              <option value="ALL">Semua Ruangan ({locations.length})</option>
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name} ({loc.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter berdasarkan kategori aset"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+            >
+              <option value="ALL">Semua Kategori ({availableCategories.length})</option>
+              {availableCategories.map((cat) => (
+                <option key={cat.name} value={cat.name}>
+                  {cat.name} ({cat.count})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                const next = e.target.value as ItemSortBy;
+                setSortBy(next);
+                setSortDir(
+                  next === 'newest' || next === 'updated' || next === 'quantity' || next === 'value'
+                    ? 'desc'
+                    : 'asc'
+                );
+              }}
+              aria-label="Urutkan aset"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+            >
+              <option value="newest">Urutkan: Terbaru Didaftarkan</option>
+              <option value="updated">Urutkan: Terbaru Diubah</option>
+              <option value="name">Urutkan: Nama Aset</option>
+              <option value="code">Urutkan: Kode Aset</option>
+              <option value="room">Urutkan: Lokasi Ruangan</option>
+              <option value="quantity">Urutkan: Jumlah Unit</option>
+              <option value="condition">Urutkan: Kondisi</option>
+              <option value="maintenance">Urutkan: Jadwal Servis</option>
+              <option value="value">Urutkan: Total Nilai</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Date & Value Range Filters for Sarpras Managers */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 animate-fadeIn">
+          <div>
+            <select
+              value={acquiredDateFilter}
+              onChange={(e) => setAcquiredDateFilter(e.target.value)}
+              aria-label="Filter berdasarkan tanggal perolehan"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+            >
+              <option value="ALL">Semua Tahun Perolehan</option>
+              <option value="2026">Tahun Perolehan 2026</option>
+              <option value="2025">Tahun Perolehan 2025</option>
+              <option value="2024_older">Tahun Perolehan 2024 &amp; Sebelumnya</option>
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={priceFilter}
+              onChange={(e) => setPriceFilter(e.target.value)}
+              aria-label="Filter berdasarkan nilai perolehan"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+            >
+              <option value="ALL">Semua Nilai Perolehan / Harga</option>
+              <option value="UNDER_1M">&lt; Rp 1 Juta (&lt; Rp 1.000.000)</option>
+              <option value="1M_10M">Rp 1 Juta – 10 Juta (Rp 1 Jt – 10 Jt)</option>
+              <option value="OVER_10M">&gt; Rp 10 Juta (&gt; Rp 10.000.000)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Interactive Condition Filter Tabs */}
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <span className="shrink-0 text-[11px] font-bold text-slate-500 mr-1">
+              Kondisi:
+            </span>
+            {filterButtons.map((btn) => {
+              const active = conditionFilter === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => setConditionFilter(btn.id)}
+                  className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-800'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Maintenance Status Filter Tabs (Overdue / Due Soon / Aman) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-indigo-100/80">
+            <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-bold text-indigo-900 mr-1">
+              <Wrench className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Status Perawatan:</span>
+            </span>
+            {maintenanceFilterButtons.map((btn) => {
+              const active = maintenanceFilter === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => setMaintenanceFilter(btn.id)}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                    active ? btn.activeClass : btn.inactiveClass
+                  }`}
+                >
+                  {btn.id === 'OVERDUE' && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                  {btn.id === 'DUE_SOON' && <Clock className="h-3.5 w-3.5 shrink-0" />}
+                  {btn.id === 'AMAN' && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+                  <span>{btn.label}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono-tabular text-[11px] font-extrabold ${
+                      active ? 'bg-white/25 text-white' : btn.badgeClass
+                    }`}
+                  >
+                    {btn.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Bulk Selection Strip */}
+      {bulkMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300 bg-indigo-50/90 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              disabled={paginatedItems.length === 0}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100/60 disabled:opacity-50"
+            >
+              <span
+                className={`flex h-4 w-4 items-center justify-center rounded border ${
+                  allVisibleSelected
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-slate-300 bg-white'
+                }`}
+              >
+                {allVisibleSelected && <Check className="h-3 w-3" />}
+              </span>
+              <span>
+                {allVisibleSelected
+                  ? `Batal Pilih Halaman Ini (${paginatedItems.length})`
+                  : `Pilih Semua yang Tampil (${paginatedItems.length})`}
+              </span>
+            </button>
+
+            <span className="inline-flex items-center rounded-lg bg-indigo-600 px-2.5 py-1 font-mono-tabular text-xs font-bold text-white">
+              {selectedIds.size} dipilih
+            </span>
+
+            {selectedIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="text-xs font-semibold text-indigo-700 hover:underline"
+              >
+                Bersihkan Pilihan
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-indigo-900">
+            Centang aset di bawah untuk mengubah <strong>lokasi</strong>, <strong>merek</strong>, <strong>kondisi</strong>, atau <strong>hapus massal</strong> sekaligus.
+          </p>
+        </div>
+      )}
+
+      {/* Results List */}
+      {filteredItems.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
+          <Package className="mx-auto h-10 w-10 text-slate-300" />
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            Aset tidak ditemukan
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Coba ubah kata kunci pencarian, filter kategori, filter kondisi, status perawatan, atau pilih ruangan lain.
+          </p>
+          {(searchQuery ||
+            roomFilterId !== 'ALL' ||
+            categoryFilter !== 'ALL' ||
+            acquiredDateFilter !== 'ALL' ||
+            priceFilter !== 'ALL' ||
+            conditionFilter !== 'ALL' ||
+            maintenanceFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                onSearchQueryChange('');
+                onRoomFilterChange('ALL');
+                setCategoryFilter('ALL');
+                setAcquiredDateFilter('ALL');
+                setPriceFilter('ALL');
+                setConditionFilter('ALL');
+                setMaintenanceFilter('ALL');
+              }}
+              className="mt-4 min-h-[40px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all duration-200 hover:shadow-xs"
+            >
+              Reset Semua Filter
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Mobile & Tablet Vertical List View (no text cut-off) */}
+          <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-indigo-200/80 bg-white lg:hidden">
+            {paginatedItems.map((item) => {
+              const room = locationMap.get(item.locationId);
+              const { bucket, status: mStatus } = getMaintenanceFilterBucket(
+                item,
+                reminderDaysBefore
+              );
+              const isSelected = selectedIds.has(item.id);
+              const isRecent = recentItemSet.has(item.id);
+              return (
+                <div
+                  key={item.id}
+                  className={`p-3.5 sm:p-4 space-y-2.5 transition-colors ${
+                    bulkMode && isSelected
+                      ? 'bg-indigo-50/70'
+                      : isRecent
+                      ? 'bg-emerald-50/40'
+                      : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {bulkMode && (
+                      <div className="pt-1 shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleItemSelection(item.id)}
+                          aria-label={`Pilih ${item.name}`}
+                          className="h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        />
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        bulkMode ? toggleItemSelection(item.id) : onSelectItem(item)
+                      }
+                      className="flex flex-1 min-w-0 items-start gap-3 text-left"
+                    >
+                      {item.photoDataUrl ? (
+                        <img
+                          src={item.photoDataUrl}
+                          alt={item.name}
+                          className="h-11 w-11 rounded-xl object-cover border border-slate-200 shrink-0"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+                          <Package className="h-5 w-5" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {isRecent && (
+                            <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                              Baru
+                            </span>
+                          )}
+                          <span className="font-mono-tabular font-semibold text-indigo-700">
+                            {item.code}
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          <span className="font-medium text-slate-600 break-words">
+                            {room?.name ?? 'Tanpa Ruangan'}
+                          </span>
+                        </div>
+
+                        <h3 className="text-sm font-bold text-slate-900 leading-snug break-words">
+                          {item.name}
+                        </h3>
+
+                        {(item.brandModel || item.category) && (
+                          <p className="text-xs text-slate-500 break-words">
+                            {item.brandModel ? `${item.brandModel} · ` : ''}
+                            {item.category}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                          <span className="font-mono-tabular font-semibold text-slate-800">
+                            {item.quantity} {item.unit}
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          <span
+                            className={`font-semibold ${
+                              item.condition === 'Baik'
+                                ? 'text-emerald-700'
+                                : item.condition === 'Perlu Perawatan'
+                                ? 'text-amber-700'
+                                : 'text-rose-700'
+                            }`}
+                          >
+                            {item.condition}
+                          </span>
+                          <span className="text-slate-300">·</span>
+                          {item.isLegacyAsset && item.unitPrice === 0 ? (
+                            <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              Aset Lama
+                            </span>
+                          ) : (
+                            <span className="font-mono-tabular font-semibold text-slate-800">
+                              {formatRupiah(item.quantity * item.unitPrice)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                          <span
+                            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                              bucket === 'OVERDUE'
+                                ? 'bg-rose-100 text-rose-800'
+                                : bucket === 'DUE_SOON'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {bucket === 'OVERDUE'
+                              ? 'Overdue'
+                              : bucket === 'DUE_SOON'
+                              ? 'Due Soon'
+                              : 'Aman'}
+                          </span>
+                          <span className="text-slate-600 break-words">
+                            {mStatus.label}
+                            {item.nextMaintenanceDate
+                              ? ` (${formatDateID(item.nextMaintenanceDate)})`
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+
+                  {!bulkMode && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => onSelectItem(item)}
+                        className="inline-flex min-h-[36px] flex-1 items-center justify-center rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 whitespace-nowrap"
+                      >
+                        Detail
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onCopyItem(item)}
+                        className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 whitespace-nowrap"
+                        aria-label={`Salin ${item.name}`}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Salin</span>
+                      </button>
+                      {onPrintMaintenanceCard && (
+                        <button
+                          type="button"
+                          onClick={() => onPrintMaintenanceCard(item)}
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
+                          aria-label={`Kartu Servis ${item.name}`}
+                        >
+                          <ClipboardList className="h-3.5 w-3.5" />
+                          <span>Kartu Servis</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onShowQR(item)}
+                        className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                        aria-label={`Tampilkan QR ${item.name}`}
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        <span>QR</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Structured Table (full content, no clipped columns) */}
+          <div className="hidden lg:block overflow-hidden rounded-2xl border border-indigo-200/80 bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full table-auto text-left text-xs xl:text-sm">
+                <thead className="border-b border-indigo-100 bg-indigo-50/60 text-xs font-semibold text-indigo-950">
+                  <tr>
+                    {bulkMode && (
+                      <th className="w-10 px-2.5 py-3 text-center">
+                        <input
+                          ref={headerCheckboxRef}
+                          type="checkbox"
+                          checked={allVisibleSelected}
+                          onChange={toggleSelectAllVisible}
+                          aria-label="Pilih semua aset yang tampil"
+                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        />
+                      </th>
+                    )}
+                    {(
+                      [
+                        { key: 'name', label: 'Aset', align: 'left' },
+                        { key: 'code', label: 'Kode', align: 'left' },
+                        { key: 'room', label: 'Lokasi Ruangan', align: 'left' },
+                        { key: 'quantity', label: 'Jml', align: 'right' },
+                        { key: 'condition', label: 'Kondisi', align: 'left' },
+                        { key: 'maintenance', label: 'Jadwal Servis', align: 'left' },
+                        { key: 'value', label: 'Total Nilai', align: 'right' },
+                      ] as const
+                    ).map((col) => {
+                      const active = sortBy === col.key;
+                      return (
+                        <th
+                          key={col.key}
+                          className={`px-2.5 xl:px-3.5 py-3 ${col.align === 'right' ? 'text-right' : 'text-left'}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleHeaderSort(col.key)}
+                            className={`inline-flex items-center gap-1 font-semibold hover:text-indigo-700 transition-colors ${
+                              col.align === 'right' ? 'flex-row-reverse' : ''
+                            } ${active ? 'text-indigo-700' : 'text-indigo-950'}`}
+                            title={`Urutkan berdasarkan ${col.label}`}
+                          >
+                            <span>{col.label}</span>
+                            {active ? (
+                              sortDir === 'asc' ? (
+                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                              ) : (
+                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 shrink-0 opacity-45" />
+                            )}
+                          </button>
+                        </th>
+                      );
+                    })}
+                    <th className="px-2.5 xl:px-3.5 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paginatedItems.map((item) => {
+                    const room = locationMap.get(item.locationId);
+                    const { bucket, status: mStatus } = getMaintenanceFilterBucket(
+                      item,
+                      reminderDaysBefore
+                    );
+                    const isSelected = selectedIds.has(item.id);
+                    const isRecent = recentItemSet.has(item.id);
+                    return (
+                      <tr
+                        key={item.id}
+                        className={`transition-colors ${
+                          bulkMode && isSelected
+                            ? 'bg-indigo-50/70'
+                            : isRecent
+                            ? 'bg-emerald-50/45 hover:bg-emerald-50/80'
+                            : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        {bulkMode && (
+                          <td className="px-2.5 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleItemSelection(item.id)}
+                              aria-label={`Pilih ${item.name}`}
+                              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                            />
+                          </td>
+                        )}
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              bulkMode ? toggleItemSelection(item.id) : onSelectItem(item)
+                            }
+                            className="flex items-start gap-2.5 text-left min-w-[140px]"
+                          >
+                            {item.photoDataUrl ? (
+                              <img
+                                src={item.photoDataUrl}
+                                alt={item.name}
+                                className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0 mt-0.5"
+                              />
+                            ) : (
+                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 shrink-0 mt-0.5">
+                                <Package className="h-4 w-4" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="font-semibold text-slate-900 hover:text-indigo-700 leading-snug break-words">
+                                  {item.name}
+                                </p>
+                                {isRecent && (
+                                  <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
+                                    Baru
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 break-words">
+                                {item.brandModel || item.category}
+                              </p>
+                            </div>
+                          </button>
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-indigo-700 whitespace-nowrap">
+                          {item.code}
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 min-w-[115px]">
+                          <p className="font-medium text-slate-900 leading-snug break-words">
+                            {room?.name ?? 'Tanpa Ruangan'}
+                          </p>
+                          <p className="text-[11px] text-slate-500 break-words">
+                            {room ? `${room.category} · ${room.floor}` : '-'}
+                          </p>
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular font-semibold text-slate-900 whitespace-nowrap">
+                          {item.quantity} {item.unit}
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top">
+                          <span
+                            className={`text-xs font-semibold ${
+                              item.condition === 'Baik'
+                                ? 'text-emerald-700'
+                                : item.condition === 'Perlu Perawatan'
+                                ? 'text-amber-700'
+                                : 'text-rose-700'
+                            }`}
+                          >
+                            {item.condition}
+                          </span>
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top min-w-[130px]">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                                bucket === 'OVERDUE'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : bucket === 'DUE_SOON'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {bucket === 'OVERDUE'
+                                ? 'Overdue'
+                                : bucket === 'DUE_SOON'
+                                ? 'Due Soon'
+                                : 'Aman'}
+                            </span>
+                            <span className="font-mono-tabular text-[11px] text-slate-700">
+                              {formatDateID(item.nextMaintenanceDate)}
+                            </span>
+                          </div>
+                          <p
+                            className={`mt-0.5 text-[11px] font-medium leading-snug break-words ${
+                              bucket === 'OVERDUE'
+                                ? 'text-rose-700'
+                                : bucket === 'DUE_SOON'
+                                ? 'text-amber-700'
+                                : 'text-slate-500'
+                            }`}
+                          >
+                            {mStatus.label}
+                          </p>
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular text-xs font-semibold text-slate-800 whitespace-nowrap">
+                          {item.isLegacyAsset && item.unitPrice === 0 ? (
+                            <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                              Aset Lama
+                            </span>
+                          ) : (
+                            formatRupiah(item.quantity * item.unitPrice)
+                          )}
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1 max-w-[155px] xl:max-w-none">
+                            <button
+                              type="button"
+                              onClick={() => onCopyItem(item)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100"
+                              title="Salin / Duplikat Aset"
+                              aria-label={`Salin ${item.name}`}
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                            {onPrintMaintenanceCard && (
+                              <button
+                                type="button"
+                                onClick={() => onPrintMaintenanceCard(item)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-teal-200 bg-teal-50/80 text-teal-800 hover:bg-teal-100"
+                                title="Cetak Kartu Monitoring Perbaikan (Gantung di Barang)"
+                                aria-label={`Kartu Servis ${item.name}`}
+                              >
+                                <ClipboardList className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onShowQR(item)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                              title="Label QR"
+                              aria-label={`Label QR ${item.name}`}
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onSelectItem(item)}
+                              className="inline-flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                            >
+                              Detail
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Pagination & Limit Controls */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+              <span>
+                Menampilkan{' '}
+                <strong className="font-mono-tabular text-slate-900 dark:text-slate-100">
+                  {startIdx + 1}–{endIdx}
+                </strong>{' '}
+                dari{' '}
+                <strong className="font-mono-tabular text-slate-900 dark:text-slate-100">
+                  {filteredItems.length}
+                </strong>{' '}
+                aset
+              </span>
+              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-slate-500 dark:text-slate-400">Batas tampilan:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  aria-label="Batas jumlah tampilan aset"
+                  className="min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value={10}>10 data</option>
+                  <option value={20}>20 data</option>
+                  <option value={50}>50 data</option>
+                  <option value={0}>Semua ({filteredItems.length})</option>
+                </select>
+              </label>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-45"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Prev</span>
+                </button>
+
+                <span className="px-2 font-mono-tabular text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Hal {safePage} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-45"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Sticky Batch Action Bar */}
+      {bulkMode && selectedIds.size > 0 && (
+        <div
+          role="region"
+          aria-label="Aksi Edit dan Hapus Massal"
+          className="sticky bottom-16 lg:bottom-4 z-30 rounded-2xl border-2 border-indigo-400 bg-white/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-7 items-center rounded-lg bg-indigo-600 px-2.5 font-mono-tabular text-xs font-bold text-white">
+                {selectedIds.size} aset dipilih
+              </span>
+              <span className="text-xs font-semibold text-slate-700">
+                Ubah lokasi, merek/tipe, kondisi, atau hapus aset terpilih sekaligus:
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Batalkan pilihan
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+            <div>
+              <label
+                htmlFor="bulk-location-select"
+                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1"
+              >
+                <MapPin className="h-3.5 w-3.5 text-amber-600" />
+                <span>Lokasi Ruangan Baru</span>
+              </label>
+              <select
+                id="bulk-location-select"
+                value={bulkLocationId}
+                onChange={(e) => setBulkLocationId(e.target.value)}
+                disabled={applyingBulk}
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value={UNCHANGED_VALUE}>— Tidak ubah lokasi —</option>
+                <option value="">Tanpa Ruangan (Kosongkan Lokasi)</option>
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name} ({loc.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="bulk-condition-select"
+                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1"
+              >
+                <Wrench className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Status Kondisi Baru</span>
+              </label>
+              <select
+                id="bulk-condition-select"
+                value={bulkCondition}
+                onChange={(e) => setBulkCondition(e.target.value)}
+                disabled={applyingBulk}
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value={UNCHANGED_VALUE}>— Tidak ubah kondisi —</option>
+                {CONDITION_OPTIONS.map((cond) => (
+                  <option key={cond} value={cond}>
+                    {cond}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={applyBulkBrand}
+                  onChange={(e) => setApplyBulkBrand(e.target.checked)}
+                  disabled={applyingBulk}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <Tag className="h-3.5 w-3.5 text-teal-600" />
+                <span>Ubah Merek / Tipe</span>
+              </label>
+              <input
+                type="text"
+                value={bulkBrandModel}
+                onChange={(e) => {
+                  setBulkBrandModel(e.target.value);
+                  if (!applyBulkBrand) setApplyBulkBrand(true);
+                }}
+                disabled={applyingBulk}
+                placeholder={applyBulkBrand ? 'Contoh: Daikin / Epson' : 'Centang untuk ubah merek'}
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-indigo-500 focus:outline-none ${
+                  applyBulkBrand
+                    ? 'border-indigo-300 bg-white text-slate-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {onBulkUpdateItems && (
+                <button
+                  type="button"
+                  disabled={!hasBulkChanges || applyingBulk}
+                  onClick={handleApplyBulkUpdate}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors whitespace-nowrap"
+                >
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>
+                    {applyingBulk ? 'Menyimpan...' : `Terapkan (${selectedIds.size})`}
+                  </span>
+                </button>
+              )}
+              {canDelete && onBulkDeleteItems && (
+                <button
+                  type="button"
+                  disabled={applyingBulk}
+                  onClick={() => setConfirmBulkDelete(true)}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Hapus ({selectedIds.size})</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={applyingBulk}
+                onClick={toggleBulkMode}
+                className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {confirmBulkDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
+          onClick={() => !applyingBulk && setConfirmBulkDelete(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-slate-900">
+              Hapus {selectedIds.size} Aset Terpilih?
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Anda akan menghapus <strong>{selectedIds.size} entri aset inventaris</strong> sekaligus beserta riwayat perawatannya. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={applyingBulk}
+                onClick={() => setConfirmBulkDelete(false)}
+                className="min-h-[40px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={applyingBulk}
+                onClick={() => void handleConfirmBulkDelete()}
+                className="min-h-[40px] rounded-xl bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {applyingBulk ? 'Menghapus...' : `Ya, Hapus ${selectedIds.size} Aset`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

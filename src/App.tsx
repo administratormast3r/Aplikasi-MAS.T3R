@@ -1,0 +1,4109 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Bell,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  CloudDownload,
+  CloudUpload,
+  DatabaseBackup,
+  FileSignature,
+  FileSpreadsheet,
+  Home,
+  Info,
+  KeyRound,
+  LogOut,
+  Menu,
+  Moon,
+  Package,
+  PanelLeftClose,
+  PanelLeftOpen,
+  QrCode,
+  Save,
+  Settings,
+  Sheet,
+  Sun,
+  User as UserIcon,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  AppSettings,
+  AssignedRole,
+  FullBackupData,
+  InventoryItem,
+  LocationRoom,
+  MaintenanceLog,
+  StoredUserRecord,
+  TabView,
+  UserRole,
+  UserStatus,
+} from './types/inventory';
+import {
+  APP_EXPANSION,
+  createDefaultReportSignatures,
+  createDefaultSettings,
+} from './data/seedData';
+import {
+  clearAllToZeroDB,
+  deleteItemDB,
+  deleteItemsBatchDB,
+  deleteLocationDB,
+  deleteLocationsBatchDB,
+  deleteUserDB,
+  loadAllData,
+  resetToTemplateDB,
+  restoreFullBackupDB,
+  saveItemDB,
+  saveItemsBatchDB,
+  saveLocationDB,
+  saveLocationsBatchDB,
+  saveMaintenanceLogDB,
+  saveSettingsDB,
+  saveUserDB,
+  saveUsersBatchDB,
+} from './lib/db';
+import {
+  addDaysISO,
+  dedupeById,
+  extractHighestSequentialNumber,
+  formatDateID,
+  generateId,
+  getMaintenanceStatus,
+  normalizeLegacyBrandTitle,
+  todayISO,
+  triggerScheduledMaintenancePushReminders,
+} from './lib/utils';
+import { exportReportToPDF } from './lib/reports';
+import { exportAssetMonitoringCardPDF } from './lib/maintenanceCard';
+import { saveTextFile } from './lib/fileDownload';
+import { BrandLogo } from './components/BrandLogo';
+import { DashboardView } from './components/DashboardView';
+import { ConditionFilter, InventoryView, MaintenanceFilter } from './components/InventoryView';
+import { LocationsView } from './components/LocationsView';
+import { ReportsView } from './components/ReportsView';
+import { BackupRestoreView } from './components/BackupRestoreView';
+import { SettingsView } from './components/SettingsView';
+import { ReportSignaturesEditor } from './components/ReportSignaturesEditor';
+import { AboutView } from './components/AboutView';
+import { UserGuideView } from './components/UserGuideView';
+import { AuthScreen } from './components/AuthScreen';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
+import { UserManagementView } from './components/UserManagementView';
+import { ItemFormModal } from './components/ItemFormModal';
+import { ItemDetailModal } from './components/ItemDetailModal';
+import { RoomFormModal } from './components/RoomFormModal';
+import { RoomFastInputModal } from './components/RoomFastInputModal';
+import { QRLabelModal } from './components/QRLabelModal';
+import { QRScannerModal } from './components/QRScannerModal';
+import { BatchQRPrintModal } from './components/BatchQRPrintModal';
+import { LabelTargetScope } from './lib/batchLabels';
+import { NotificationDrawer } from './components/NotificationDrawer';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { GoogleSheetsView } from './components/GoogleSheetsView';
+import { GlobalSearchBar, SearchFilterField } from './components/GlobalSearchBar';
+import { PullToRefresh } from './components/PullToRefresh';
+import { UserProfileModal } from './components/UserProfileModal';
+import { readDatabaseFromSheet, writeDatabaseToSheet } from './lib/googleSheets';
+import {
+  readPublicSpreadsheetById,
+  readPublicUsersFromSpreadsheet,
+} from './lib/googleSheetsSimple';
+import {
+  isValidAppsScriptUrl,
+  pullDatabaseViaAppsScript,
+  pushDatabaseViaAppsScript,
+} from './lib/appsScriptTemplate';
+import { clearWorkspaceAccessToken, getAccessToken } from './lib/googleAuth';
+import {
+  clearStoredSession,
+  createUserRecord,
+  getStoredSession,
+  getStoredSheetConnection,
+  hashPassword,
+  saveStoredSheetConnection,
+  setStoredSession,
+  verifyPassword,
+} from './lib/authService';
+import { getRolePermissions, ROLE_META } from './lib/roles';
+
+interface QRModalState {
+  title: string;
+  code: string;
+  subtitle: string;
+  typeLabel: 'Aset' | 'Ruangan';
+}
+
+interface ConfirmDeleteState {
+  type: 'item' | 'room';
+  id: string;
+  title: string;
+  description: string;
+}
+
+const NAV_STATE_KEY = 'mastara_nav_state_v1';
+const THEME_STORAGE_KEY = 'mastara_theme';
+const VALID_TABS: TabView[] = [
+  'home',
+  'items',
+  'locations',
+  'reports',
+  'sheets',
+  'backup',
+  'settings',
+  'signatures',
+  'users',
+  'about',
+  'guide',
+];
+
+interface PersistedNavState {
+  activeTab?: TabView;
+  roomFilterId?: string;
+  conditionFilter?: ConditionFilter;
+  maintenanceFilter?: MaintenanceFilter;
+  globalSearchQuery?: string;
+  searchField?: SearchFilterField;
+  scrollY?: number;
+}
+
+function loadPersistedNavState(): PersistedNavState {
+  if (typeof window === 'undefined') return {};
+  try {
+    const hashTab = window.location.hash.replace(/^#/, '') as TabView;
+    const raw = window.localStorage.getItem(NAV_STATE_KEY);
+    const parsed: PersistedNavState = raw ? JSON.parse(raw) : {};
+    const validHash = VALID_TABS.includes(hashTab) ? hashTab : undefined;
+    const validStoredTab =
+      parsed.activeTab && VALID_TABS.includes(parsed.activeTab)
+        ? parsed.activeTab
+        : undefined;
+    return {
+      ...parsed,
+      activeTab: validHash ?? validStoredTab ?? 'home',
+    };
+  } catch {
+    return {};
+  }
+}
+
+function dedupeUsersByUid(list: StoredUserRecord[]): StoredUserRecord[] {
+  const map = new Map<string, StoredUserRecord>();
+  for (const user of list) {
+    if (!user?.uid) continue;
+    map.set(user.uid, user);
+  }
+  return Array.from(map.values());
+}
+
+function mergePulledSettings(
+  base: AppSettings,
+  patch: Partial<AppSettings>
+): AppSettings {
+  const defaults = createDefaultSettings();
+  const defaultSigs = createDefaultReportSignatures();
+  const baseSigs = { ...defaultSigs, ...(base.reportSignatures ?? {}) };
+  const incomingSigs = patch.reportSignatures;
+  const rawAppName = patch.appName ?? base.appName;
+  const rawSubtitle = patch.schoolSubtitle ?? base.schoolSubtitle;
+  const rawLogo = patch.customLogo || base.customLogo || null;
+  const normalizedLogo =
+    !rawLogo ||
+    rawLogo === '/tarakanita-logo.svg' ||
+    rawLogo === '/assets/mas-tara-icon.png' ||
+    rawLogo ===
+      '/assets/aistudio/cff8dc5b-e277-4b94-8e37-f200cbac956c_03c1ab8a.png'
+      ? defaults.customLogo
+      : rawLogo;
+
+  const normalizedSpreadsheetTitle =
+    patch.spreadsheetTitle !== undefined
+      ? patch.spreadsheetTitle
+        ? normalizeLegacyBrandTitle(patch.spreadsheetTitle, 'MAS.T3R')
+        : null
+      : base.spreadsheetTitle
+      ? normalizeLegacyBrandTitle(base.spreadsheetTitle, 'MAS.T3R')
+      : null;
+
+  return {
+    ...base,
+    ...patch,
+    appName: normalizeLegacyBrandTitle(rawAppName, defaults.appName),
+    spreadsheetTitle: normalizedSpreadsheetTitle,
+    schoolSubtitle:
+      !rawSubtitle ||
+      rawSubtitle === 'Jl. Pendidikan No. 45 · Bidang Sarana & Prasarana' ||
+      rawSubtitle === 'Management Aset Sekolah · Bidang Sarana & Prasarana'
+        ? defaults.schoolSubtitle
+        : rawSubtitle,
+    customLogo: normalizedLogo,
+    appsScriptUrl: patch.appsScriptUrl || base.appsScriptUrl || null,
+    reportSignatures: incomingSigs
+      ? {
+          ...baseSigs,
+          ...incomingSigs,
+          principalSignatureImage:
+            incomingSigs.principalSignatureImage ||
+            baseSigs.principalSignatureImage ||
+            null,
+          vicePrincipalSignatureImage:
+            incomingSigs.vicePrincipalSignatureImage ||
+            baseSigs.vicePrincipalSignatureImage ||
+            null,
+          adminSarprasSignatureImage:
+            incomingSigs.adminSarprasSignatureImage ||
+            baseSigs.adminSarprasSignatureImage ||
+            null,
+        }
+      : baseSigs,
+  };
+}
+
+function syncCountersWithData(
+  base: AppSettings,
+  locsList: LocationRoom[],
+  itemsList: InventoryItem[]
+): AppSettings {
+  const highestItemSeq = extractHighestSequentialNumber(
+    itemsList.map((i) => i.code),
+    base.itemCodePrefix
+  );
+  const highestRoomSeq = extractHighestSequentialNumber(
+    locsList.map((l) => l.code),
+    base.roomCodePrefix
+  );
+  const nextItemCounter = Math.max(base.itemCodeCounter ?? 0, highestItemSeq);
+  const nextRoomCounter = Math.max(base.roomCodeCounter ?? 0, highestRoomSeq);
+  if (
+    nextItemCounter === (base.itemCodeCounter ?? 0) &&
+    nextRoomCounter === (base.roomCodeCounter ?? 0)
+  ) {
+    return base;
+  }
+  return {
+    ...base,
+    itemCodeCounter: nextItemCounter,
+    roomCodeCounter: nextRoomCounter,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function recalculateCountersAfterDelete(
+  base: AppSettings,
+  locsList: LocationRoom[],
+  itemsList: InventoryItem[]
+): AppSettings {
+  const nextItemCounter = extractHighestSequentialNumber(
+    itemsList.map((i) => i.code),
+    base.itemCodePrefix
+  );
+  const nextRoomCounter = extractHighestSequentialNumber(
+    locsList.map((l) => l.code),
+    base.roomCodePrefix
+  );
+  if (
+    nextItemCounter === (base.itemCodeCounter ?? 0) &&
+    nextRoomCounter === (base.roomCodeCounter ?? 0)
+  ) {
+    return base;
+  }
+  return {
+    ...base,
+    itemCodeCounter: nextItemCounter,
+    roomCodeCounter: nextRoomCounter,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export default function App() {
+  const initialNav = useMemo(() => loadPersistedNavState(), []);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<TabView>(initialNav.activeTab ?? 'home');
+  const [roomFilterId, setRoomFilterId] = useState<string>(initialNav.roomFilterId ?? 'ALL');
+  const [conditionFilter, setConditionFilter] = useState<ConditionFilter>(
+    initialNav.conditionFilter ?? 'ALL'
+  );
+  const [maintenanceFilter, setMaintenanceFilter] = useState<MaintenanceFilter>(
+    initialNav.maintenanceFilter ?? 'ALL'
+  );
+  const [globalSearchQuery, setGlobalSearchQuery] = useState<string>(
+    initialNav.globalSearchQuery ?? ''
+  );
+  const [searchField, setSearchField] = useState<SearchFilterField>(
+    initialNav.searchField ?? 'all'
+  );
+  const restoredScrollRef = useRef(false);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('mastara_sidebar_open');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('mastara_sidebar_open', String(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  }, []);
+
+  const [settings, setSettings] = useState<AppSettings>(createDefaultSettings);
+  const rawAutoSync = Number(settings.autoSyncMinutes);
+  const autoSyncMinutes = Number.isFinite(rawAutoSync)
+    ? Math.max(0, Math.min(10080, Math.round(rawAutoSync)))
+    : 5;
+  const [locations, setLocations] = useState<LocationRoom[]>([]);
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [recentItemIds, setRecentItemIds] = useState<string[]>([]);
+  const [recentRoomIds, setRecentRoomIds] = useState<string[]>([]);
+  const [maintenanceLogs, setMaintenanceLogs] = useState<MaintenanceLog[]>([]);
+  const [users, setUsers] = useState<StoredUserRecord[]>([]);
+  const [sessionUid, setSessionUid] = useState<string | null>(() => {
+    return getStoredSession()?.uid ?? null;
+  });
+
+  const [itemFormOpen, setItemFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [copyItem, setCopyItem] = useState<InventoryItem | null>(null);
+  const [detailItem, setDetailItem] = useState<InventoryItem | null>(null);
+
+  const [roomFormOpen, setRoomFormOpen] = useState(false);
+  const [editingRoom, setEditingRoom] = useState<LocationRoom | null>(null);
+  const [copyRoom, setCopyRoom] = useState<LocationRoom | null>(null);
+
+  const [fastInputOpen, setFastInputOpen] = useState(false);
+  const [fastInputRoom, setFastInputRoom] = useState<LocationRoom | null>(null);
+
+  const [qrModal, setQrModal] = useState<QRModalState | null>(null);
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [batchQrState, setBatchQrState] = useState<{
+    open: boolean;
+    scope: LabelTargetScope;
+    roomId: string;
+  }>({ open: false, scope: 'items', roomId: 'ALL' });
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [confirmPullSheets, setConfirmPullSheets] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
+
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState<boolean>(() =>
+    ['settings', 'sheets', 'signatures', 'backup', 'users'].includes(initialNav.activeTab ?? 'home')
+  );
+  const [signatureDraft, setSignatureDraft] = useState(settings.reportSignatures);
+  const [savingSignatures, setSavingSignatures] = useState(false);
+  const [sigError, setSigError] = useState<string | null>(null);
+
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [userProfileOpen, setUserProfileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [topSettingsMenuOpen, setTopSettingsMenuOpen] = useState(false);
+  const [syncingSheets, setSyncingSheets] = useState<'push' | 'pull' | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+  const userMenuDropdownRef = useRef<HTMLDivElement | null>(null);
+  const desktopUserTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileUserTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const topSettingsDropdownRef = useRef<HTMLDivElement | null>(null);
+  const desktopSettingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileSettingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const [hasPendingSync, setHasPendingSync] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('mastara_last_backup_at');
+    } catch {
+      return null;
+    }
+  });
+
+  const autoSyncBusyRef = useRef(false);
+
+  useEffect(() => {
+    setSignatureDraft(settings.reportSignatures);
+  }, [settings.reportSignatures]);
+
+  const showToast = useCallback((msg: string, type: 'success' | 'error' | 'info' = 'success') => {
+    setToast({ msg, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage error
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#0f172a' : '#0d9488');
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (!userMenuOpen && !topSettingsMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      const inUserMenu =
+        userMenuDropdownRef.current?.contains(target) ||
+        desktopUserTriggerRef.current?.contains(target) ||
+        mobileUserTriggerRef.current?.contains(target);
+      const inSettingsMenu =
+        topSettingsDropdownRef.current?.contains(target) ||
+        desktopSettingsTriggerRef.current?.contains(target) ||
+        mobileSettingsTriggerRef.current?.contains(target);
+      if (!inUserMenu) {
+        setUserMenuOpen(false);
+      }
+      if (!inSettingsMenu) {
+        setTopSettingsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setUserMenuOpen(false);
+        setTopSettingsMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [userMenuOpen, topSettingsMenuOpen]);
+
+  useEffect(() => {
+    let mounted = true;
+    loadAllData()
+      .then(async (data) => {
+        if (!mounted) return;
+        const storedConn = getStoredSheetConnection();
+        const dedupedLocs = dedupeById(data.locations);
+        const dedupedItems = dedupeById(data.items);
+        const mergedSettings = syncCountersWithData(
+          {
+            ...data.settings,
+            spreadsheetId: data.settings.spreadsheetId ?? storedConn.spreadsheetId ?? null,
+            spreadsheetTitle:
+              data.settings.spreadsheetTitle ?? storedConn.spreadsheetTitle ?? null,
+            appsScriptUrl: data.settings.appsScriptUrl ?? storedConn.appsScriptUrl ?? null,
+          },
+          dedupedLocs,
+          dedupedItems
+        );
+
+        if (
+          mergedSettings.spreadsheetId !== data.settings.spreadsheetId ||
+          mergedSettings.appsScriptUrl !== data.settings.appsScriptUrl ||
+          mergedSettings.itemCodeCounter !== data.settings.itemCodeCounter ||
+          mergedSettings.roomCodeCounter !== data.settings.roomCodeCounter
+        ) {
+          saveSettingsDB(mergedSettings).catch(() => {});
+        }
+
+        saveStoredSheetConnection({
+          spreadsheetId: mergedSettings.spreadsheetId ?? null,
+          spreadsheetTitle: mergedSettings.spreadsheetTitle ?? null,
+          appsScriptUrl: mergedSettings.appsScriptUrl ?? null,
+        });
+
+        setSettings(mergedSettings);
+        setLocations(dedupedLocs);
+        setItems(dedupedItems);
+        setMaintenanceLogs(dedupeById(data.maintenanceLogs));
+        setUsers(dedupeUsersByUid(data.users));
+
+        // Silent startup refresh from linked Spreadsheet if available
+        if (mergedSettings.spreadsheetId || isValidAppsScriptUrl(mergedSettings.appsScriptUrl || '')) {
+          try {
+            if (isValidAppsScriptUrl(mergedSettings.appsScriptUrl || '')) {
+              const pulled = await pullDatabaseViaAppsScript(
+                mergedSettings.appsScriptUrl!,
+                dedupedItems,
+                mergedSettings.spreadsheetId
+              );
+              if (!mounted) return;
+              const pulledHasUsers = pulled.users.length > 0;
+              const pulledHasData =
+                pulled.locations.length > 0 || pulled.items.length > 0 || pulledHasUsers;
+              if (pulledHasData) {
+                const nextLocs = dedupeById(
+                  pulled.locations.length > 0 ? pulled.locations : dedupedLocs
+                );
+                const nextItems = dedupeById(
+                  pulled.items.length > 0 ? pulled.items : dedupedItems
+                );
+                const nextLogs = dedupeById(
+                  pulled.maintenanceLogs.length > 0
+                    ? pulled.maintenanceLogs
+                    : data.maintenanceLogs
+                );
+                const nextUsers = dedupeUsersByUid(pulledHasUsers ? pulled.users : data.users);
+                const merged = mergePulledSettings(mergedSettings, pulled.settingsPatch);
+                const nextSettings = syncCountersWithData(
+                  {
+                    ...merged,
+                    spreadsheetId: pulled.spreadsheetId || merged.spreadsheetId,
+                    spreadsheetTitle: pulled.spreadsheetTitle || merged.spreadsheetTitle,
+                    appsScriptUrl: mergedSettings.appsScriptUrl || merged.appsScriptUrl || null,
+                  },
+                  nextLocs,
+                  nextItems
+                );
+
+                await restoreFullBackupDB({
+                  version: 1,
+                  exportedAt: new Date().toISOString(),
+                  settings: nextSettings,
+                  locations: nextLocs,
+                  items: nextItems,
+                  maintenanceLogs: nextLogs,
+                  users: nextUsers,
+                });
+                if (!mounted) return;
+                setSettings(nextSettings);
+                setLocations(nextLocs);
+                setItems(nextItems);
+                setMaintenanceLogs(nextLogs);
+                setUsers(nextUsers);
+              }
+            } else if (mergedSettings.spreadsheetId && data.users.length === 0) {
+              const pubUsers = await readPublicUsersFromSpreadsheet(mergedSettings.spreadsheetId);
+              if (mounted && pubUsers.length > 0) {
+                const deduped = dedupeUsersByUid(pubUsers);
+                await saveUsersBatchDB(deduped, true);
+                setUsers(deduped);
+              }
+            }
+          } catch {
+            // Non-fatal offline/network startup error; local IndexedDB stays intact
+          }
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const sessionUser = useMemo(
+    () => users.find((u) => u.uid === sessionUid) ?? null,
+    [users, sessionUid]
+  );
+
+  const isAuthenticatedActive = Boolean(
+    sessionUser && sessionUser.status === 'active' && sessionUser.role !== 'pending'
+  );
+
+  const userProfile = isAuthenticatedActive ? sessionUser : null;
+  const pendingUser = sessionUser && !isAuthenticatedActive ? sessionUser : null;
+
+  const perms = useMemo(
+    () => getRolePermissions(userProfile?.role ?? 'pending'),
+    [userProfile?.role]
+  );
+
+  useEffect(() => {
+    if (isAuthenticatedActive && !perms.allowedTabs.includes(activeTab)) {
+      setActiveTab('home');
+    }
+  }, [isAuthenticatedActive, perms.allowedTabs, activeTab]);
+
+  useEffect(() => {
+    try {
+      const existingRaw = window.localStorage.getItem(NAV_STATE_KEY);
+      const existing: PersistedNavState = existingRaw ? JSON.parse(existingRaw) : {};
+      const next: PersistedNavState = {
+        ...existing,
+        activeTab,
+        roomFilterId,
+        conditionFilter,
+        maintenanceFilter,
+        globalSearchQuery,
+        searchField,
+      };
+      window.localStorage.setItem(NAV_STATE_KEY, JSON.stringify(next));
+      if (window.location.hash !== `#${activeTab}`) {
+        window.history.replaceState(null, '', `#${activeTab}`);
+      }
+    } catch {
+      // Ignore storage/history errors
+    }
+  }, [
+    activeTab,
+    roomFilterId,
+    conditionFilter,
+    maintenanceFilter,
+    globalSearchQuery,
+    searchField,
+  ]);
+
+  useEffect(() => {
+    const saveScroll = () => {
+      try {
+        const raw = window.localStorage.getItem(NAV_STATE_KEY);
+        const parsed: PersistedNavState = raw ? JSON.parse(raw) : {};
+        parsed.scrollY = window.scrollY;
+        window.localStorage.setItem(NAV_STATE_KEY, JSON.stringify(parsed));
+      } catch {
+        // Ignore storage error
+      }
+    };
+
+    let timer: number | null = null;
+    const onScroll = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(saveScroll, 250);
+    };
+    const onVisibilityOrHide = () => {
+      if (document.visibilityState === 'hidden') {
+        saveScroll();
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', saveScroll);
+    document.addEventListener('visibilitychange', onVisibilityOrHide);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', saveScroll);
+      document.removeEventListener('visibilitychange', onVisibilityOrHide);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      !restoredScrollRef.current &&
+      !loading &&
+      isAuthenticatedActive &&
+      typeof initialNav.scrollY === 'number' &&
+      initialNav.scrollY > 0
+    ) {
+      restoredScrollRef.current = true;
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: initialNav.scrollY ?? 0, behavior: 'auto' });
+      });
+    }
+  }, [loading, isAuthenticatedActive, initialNav.scrollY]);
+
+  useEffect(() => {
+    document.title = `${settings.appName} — ${settings.schoolName}`;
+  }, [settings.appName, settings.schoolName]);
+
+  const dueMaintenanceItems = useMemo(() => {
+    return items.filter((item) => {
+      const st = getMaintenanceStatus(item, settings.reminderDaysBefore);
+      return st.urgency === 'overdue' || st.urgency === 'due-soon';
+    });
+  }, [items, settings.reminderDaysBefore]);
+
+  const runMaintenancePushCheck = useCallback(
+    (force = false) => {
+      return triggerScheduledMaintenancePushReminders({
+        enabled: settings.enableBrowserNotifications,
+        items,
+        reminderDaysBefore: settings.reminderDaysBefore,
+        force,
+      });
+    },
+    [settings.enableBrowserNotifications, items, settings.reminderDaysBefore]
+  );
+
+  useEffect(() => {
+    if (loading || !isAuthenticatedActive) return;
+    runMaintenancePushCheck(false);
+    const timer = window.setInterval(() => {
+      runMaintenancePushCheck(false);
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [loading, isAuthenticatedActive, runMaintenancePushCheck]);
+
+  const locationMap = useMemo(
+    () => new Map(locations.map((l) => [l.id, l])),
+    [locations]
+  );
+
+  // Keep latest state ref for 5-minute background auto-sync
+  const latestSyncRef = useRef({
+    settings,
+    locations,
+    items,
+    maintenanceLogs,
+    users,
+    hasPendingSync,
+  });
+
+  useEffect(() => {
+    latestSyncRef.current = {
+      settings,
+      locations,
+      items,
+      maintenanceLogs,
+      users,
+      hasPendingSync,
+    };
+  }, [settings, locations, items, maintenanceLogs, users, hasPendingSync]);
+
+  const pushSnapshotToSpreadsheet = useCallback(
+    async (
+      snapshot: {
+        settings: AppSettings;
+        locations: LocationRoom[];
+        items: InventoryItem[];
+        maintenanceLogs: MaintenanceLog[];
+        users: StoredUserRecord[];
+      },
+      options?: { silent?: boolean }
+    ): Promise<boolean> => {
+      const targetSheetId = snapshot.settings.spreadsheetId;
+      const scriptUrl = snapshot.settings.appsScriptUrl ?? '';
+      const hasScript = isValidAppsScriptUrl(scriptUrl);
+      const token = getAccessToken();
+
+      if ((!targetSheetId && !hasScript) || (!hasScript && !token)) {
+        return false;
+      }
+
+      if (hasScript) {
+        const res = await pushDatabaseViaAppsScript(scriptUrl, snapshot);
+        const updatedSettings: AppSettings = {
+          ...snapshot.settings,
+          spreadsheetId: res.spreadsheetId || targetSheetId,
+          spreadsheetTitle: res.spreadsheetTitle || snapshot.settings.spreadsheetTitle,
+          lastSyncedAt: res.syncedAt,
+          updatedAt: new Date().toISOString(),
+        };
+        await saveSettingsDB(updatedSettings);
+        saveStoredSheetConnection({
+          spreadsheetId: updatedSettings.spreadsheetId ?? null,
+          spreadsheetTitle: updatedSettings.spreadsheetTitle ?? null,
+          appsScriptUrl: updatedSettings.appsScriptUrl ?? null,
+        });
+        setSettings(updatedSettings);
+        setHasPendingSync(false);
+        if (!options?.silent) {
+          showToast('Seluruh data berhasil dikirim ke Google Spreadsheet!');
+        }
+        return true;
+      }
+
+      if (token && targetSheetId) {
+        const res = await writeDatabaseToSheet(token, targetSheetId, snapshot);
+        const now = new Date().toISOString();
+        const updatedSettings: AppSettings = {
+          ...snapshot.settings,
+          spreadsheetTitle: res.spreadsheetTitle,
+          driveFolderId: res.driveFolderId,
+          driveLogoFileId: res.driveLogoFileId ?? snapshot.settings.driveLogoFileId,
+          lastSyncedAt: now,
+          updatedAt: now,
+        };
+        const dedupedItems = dedupeById(res.updatedItems);
+        await saveSettingsDB(updatedSettings);
+        await saveItemsBatchDB(dedupedItems);
+        setSettings(updatedSettings);
+        setItems(dedupedItems);
+        setHasPendingSync(false);
+        if (!options?.silent) {
+          showToast('Seluruh data berhasil dikirim ke Google Spreadsheet & Drive!');
+        }
+        return true;
+      }
+
+      return false;
+    },
+    [showToast]
+  );
+
+  // Automatic background save on configurable interval when spreadsheetId or Apps Script URL is linked
+  useEffect(() => {
+    const hasScript = isValidAppsScriptUrl(settings.appsScriptUrl || '');
+    const hasToken = Boolean(getAccessToken());
+    if (!isAuthenticatedActive || autoSyncMinutes <= 0 || (!settings.spreadsheetId && !hasScript)) return;
+    if (!hasScript && !hasToken) return;
+
+    const intervalMs = autoSyncMinutes * 60 * 1000;
+    const timer = window.setInterval(async () => {
+      if (autoSyncBusyRef.current) return;
+      const snap = latestSyncRef.current;
+      const snapHasScript = isValidAppsScriptUrl(snap.settings.appsScriptUrl || '');
+      if (!snap.hasPendingSync || (!snap.settings.spreadsheetId && !snapHasScript)) return;
+      const canWrite = snapHasScript || Boolean(getAccessToken());
+      if (!canWrite) return;
+
+      autoSyncBusyRef.current = true;
+      try {
+        await pushSnapshotToSpreadsheet(
+          {
+            settings: snap.settings,
+            locations: snap.locations,
+            items: snap.items,
+            maintenanceLogs: snap.maintenanceLogs,
+            users: snap.users,
+          },
+          { silent: true }
+        );
+      } catch {
+        // Keep hasPendingSync = true for the next cycle
+      } finally {
+        autoSyncBusyRef.current = false;
+      }
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [
+    isAuthenticatedActive,
+    settings.spreadsheetId,
+    settings.appsScriptUrl,
+    autoSyncMinutes,
+    pushSnapshotToSpreadsheet,
+  ]);
+
+  const markDirtyOrPush = useCallback((targetSettings?: AppSettings) => {
+    const s = targetSettings ?? latestSyncRef.current.settings;
+    if (s.spreadsheetId || isValidAppsScriptUrl(s.appsScriptUrl || '')) {
+      setHasPendingSync(true);
+    }
+  }, []);
+
+  const handleNavigate = (tab: TabView, targetRoomId?: string) => {
+    if (!perms.allowedTabs.includes(tab)) {
+      showToast('Anda tidak memiliki izin akses untuk membuka menu tersebut.', 'error');
+      return;
+    }
+    setTopSettingsMenuOpen(false);
+    setUserMenuOpen(false);
+    if (['settings', 'signatures', 'backup', 'users', 'sheets'].includes(tab)) {
+      setSettingsMenuOpen(true);
+    }
+    if (targetRoomId !== undefined) {
+      setRoomFilterId(targetRoomId);
+    } else if (tab !== 'items') {
+      setRoomFilterId('ALL');
+      setConditionFilter('ALL');
+      setMaintenanceFilter('ALL');
+    }
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+    setUserMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ==================== AUTH & SPREADSHEET CONNECTION HANDLERS ====================
+
+  const handleLoginSuccess = async (user: StoredUserRecord, upgradedHash?: string) => {
+    let targetUser = user;
+    if (upgradedHash) {
+      targetUser = {
+        ...user,
+        passwordHash: upgradedHash,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveUserDB(targetUser);
+      const nextUsers = dedupeUsersByUid(
+        users.map((u) => (u.uid === targetUser.uid ? targetUser : u))
+      );
+      setUsers(nextUsers);
+      try {
+        await pushSnapshotToSpreadsheet(
+          {
+            settings,
+            locations,
+            items,
+            maintenanceLogs,
+            users: nextUsers,
+          },
+          { silent: true }
+        );
+      } catch {
+        markDirtyOrPush();
+      }
+    }
+    setStoredSession(targetUser);
+    setSessionUid(targetUser.uid);
+    if (targetUser.status === 'active' && targetUser.role !== 'pending') {
+      showToast(`Selamat datang kembali, ${targetUser.displayName}.`);
+    }
+  };
+
+  const handleBootstrapAdmin = async (payload: {
+    displayName: string;
+    email: string;
+    password: string;
+    phoneNumber?: string;
+  }) => {
+    const hasExistingAdmin = users.some((u) => u.role === 'admin' && u.status === 'active');
+    if (hasExistingAdmin) {
+      throw new Error('Admin utama sudah terdaftar. Silakan masuk atau minta Admin menambahkan akun.');
+    }
+    const adminRecord = await createUserRecord({
+      displayName: payload.displayName,
+      email: payload.email,
+      password: payload.password,
+      phoneNumber: payload.phoneNumber,
+      role: 'admin',
+      status: 'active',
+    });
+    await saveUserDB(adminRecord);
+    const nextUsers = dedupeUsersByUid([adminRecord, ...users]);
+    setUsers(nextUsers);
+    setStoredSession(adminRecord);
+    setSessionUid(adminRecord.uid);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        {
+          settings,
+          locations,
+          items,
+          maintenanceLogs,
+          users: nextUsers,
+        },
+        { silent: true }
+      );
+      if (!synced && settings.spreadsheetId) setHasPendingSync(true);
+    } catch {
+      markDirtyOrPush();
+    }
+    showToast(`Akun Admin "${adminRecord.displayName}" berhasil dibuat.`);
+  };
+
+  const handleRegisterUser = async (payload: {
+    displayName: string;
+    email: string;
+    password: string;
+    phoneNumber?: string;
+  }): Promise<StoredUserRecord> => {
+    const cleanEmail = payload.email.trim().toLowerCase();
+    if (users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
+      throw new Error('Alamat email tersebut sudah terdaftar di sistem.');
+    }
+    const newUser = await createUserRecord({
+      displayName: payload.displayName,
+      email: cleanEmail,
+      password: payload.password,
+      phoneNumber: payload.phoneNumber,
+      role: 'pending',
+      status: 'pending',
+    });
+    await saveUserDB(newUser);
+    const nextUsers = dedupeUsersByUid([...users, newUser]);
+    setUsers(nextUsers);
+    setStoredSession(newUser);
+    setSessionUid(newUser.uid);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        {
+          settings,
+          locations,
+          items,
+          maintenanceLogs,
+          users: nextUsers,
+        },
+        { silent: true }
+      );
+      if (!synced && settings.spreadsheetId) setHasPendingSync(true);
+    } catch {
+      markDirtyOrPush();
+    }
+    return newUser;
+  };
+
+  const handleConnectSpreadsheetFromAuth = async (payload: {
+    spreadsheetId: string | null;
+    appsScriptUrl: string | null;
+  }): Promise<{ userCount: number }> => {
+    let pulledLocations = locations;
+    let pulledItems = items;
+    let pulledLogs = maintenanceLogs;
+    let pulledUsers = users;
+    let pulledSettingsPatch: Partial<AppSettings> = {};
+    let resolvedId = payload.spreadsheetId;
+    let resolvedTitle = settings.spreadsheetTitle;
+
+    if (payload.appsScriptUrl && isValidAppsScriptUrl(payload.appsScriptUrl)) {
+      const pulled = await pullDatabaseViaAppsScript(
+        payload.appsScriptUrl,
+        items,
+        resolvedId
+      );
+      resolvedId = pulled.spreadsheetId || resolvedId;
+      resolvedTitle = pulled.spreadsheetTitle || resolvedTitle;
+      pulledLocations = dedupeById(pulled.locations);
+      pulledItems = dedupeById(pulled.items);
+      pulledLogs = dedupeById(pulled.maintenanceLogs);
+      pulledUsers = dedupeUsersByUid(pulled.users);
+      pulledSettingsPatch = pulled.settingsPatch;
+    } else if (resolvedId) {
+      const token = getAccessToken();
+      if (token) {
+        const pulled = await readDatabaseFromSheet(
+          token,
+          resolvedId,
+          items,
+          settings.customLogo
+        );
+        resolvedTitle = pulled.spreadsheetTitle;
+        pulledLocations = dedupeById(pulled.locations);
+        pulledItems = dedupeById(pulled.items);
+        pulledLogs = dedupeById(pulled.maintenanceLogs);
+        pulledUsers = dedupeUsersByUid(pulled.users);
+        pulledSettingsPatch = pulled.settingsPatch;
+      } else {
+        const pulled = await readPublicSpreadsheetById(resolvedId, items);
+        resolvedTitle = resolvedTitle || `Spreadsheet (${resolvedId.slice(0, 10)}...)`;
+        pulledLocations = dedupeById(pulled.locations);
+        pulledItems = dedupeById(pulled.items);
+        pulledLogs = dedupeById(pulled.maintenanceLogs);
+        pulledUsers = dedupeUsersByUid(pulled.users);
+        pulledSettingsPatch = pulled.settingsPatch;
+      }
+    }
+
+    const merged = mergePulledSettings(settings, pulledSettingsPatch);
+    const nextSettings = syncCountersWithData(
+      {
+        ...merged,
+        spreadsheetId: resolvedId,
+        spreadsheetTitle: resolvedTitle || null,
+        appsScriptUrl: payload.appsScriptUrl || merged.appsScriptUrl || null,
+        lastSyncedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      pulledLocations,
+      pulledItems
+    );
+
+    const backupPayload: FullBackupData = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: nextSettings,
+      locations: pulledLocations,
+      items: pulledItems,
+      maintenanceLogs: pulledLogs,
+      users: pulledUsers,
+    };
+
+    await restoreFullBackupDB(backupPayload);
+    saveStoredSheetConnection({
+      spreadsheetId: nextSettings.spreadsheetId ?? null,
+      spreadsheetTitle: nextSettings.spreadsheetTitle ?? null,
+      appsScriptUrl: nextSettings.appsScriptUrl ?? null,
+    });
+
+    setSettings(nextSettings);
+    setLocations(pulledLocations);
+    setItems(pulledItems);
+    setMaintenanceLogs(pulledLogs);
+    setUsers(pulledUsers);
+    setHasPendingSync(false);
+
+    return { userCount: pulledUsers.length };
+  };
+
+  const handleDisconnectSpreadsheetFromAuth = async (): Promise<void> => {
+    const nextSettings: AppSettings = {
+      ...settings,
+      spreadsheetId: null,
+      spreadsheetTitle: null,
+      appsScriptUrl: null,
+      driveFolderId: null,
+      lastSyncedAt: null,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveSettingsDB(nextSettings);
+    saveStoredSheetConnection({
+      spreadsheetId: null,
+      spreadsheetTitle: null,
+      appsScriptUrl: null,
+    });
+    setSettings(nextSettings);
+    setHasPendingSync(false);
+  };
+
+  const handleRefreshUsersFromSheet = async (): Promise<StoredUserRecord[]> => {
+    if (settings.appsScriptUrl && isValidAppsScriptUrl(settings.appsScriptUrl)) {
+      const pulled = await pullDatabaseViaAppsScript(
+        settings.appsScriptUrl,
+        items,
+        settings.spreadsheetId
+      );
+      const deduped = dedupeUsersByUid(pulled.users);
+      if (deduped.length > 0) {
+        await saveUsersBatchDB(deduped, true);
+        setUsers(deduped);
+      }
+      return deduped;
+    }
+
+    if (settings.spreadsheetId) {
+      const token = getAccessToken();
+      if (token) {
+        const pulled = await readDatabaseFromSheet(
+          token,
+          settings.spreadsheetId,
+          items,
+          settings.customLogo
+        );
+        const deduped = dedupeUsersByUid(pulled.users);
+        if (deduped.length > 0) {
+          await saveUsersBatchDB(deduped, true);
+          setUsers(deduped);
+        }
+        return deduped;
+      }
+      const pubUsers = await readPublicUsersFromSpreadsheet(settings.spreadsheetId);
+      const deduped = dedupeUsersByUid(pubUsers);
+      if (deduped.length > 0) {
+        await saveUsersBatchDB(deduped, true);
+        setUsers(deduped);
+      }
+      return deduped;
+    }
+
+    return users;
+  };
+
+  const handleLogout = () => {
+    clearStoredSession();
+    clearWorkspaceAccessToken();
+    setSessionUid(null);
+    setUserMenuOpen(false);
+    try {
+      window.localStorage.removeItem(NAV_STATE_KEY);
+      window.history.replaceState(null, '', '#home');
+    } catch {
+      // Ignore storage error
+    }
+    setActiveTab('home');
+    setRoomFilterId('ALL');
+    setConditionFilter('ALL');
+    setMaintenanceFilter('ALL');
+    setGlobalSearchQuery('');
+    showToast('Anda telah keluar dari akun.');
+  };
+
+  // ==================== USER MANAGEMENT HANDLERS ====================
+
+  const handleCreateUser = async (payload: {
+    displayName: string;
+    email: string;
+    password: string;
+    phoneNumber?: string;
+    role: AssignedRole;
+  }) => {
+    const cleanEmail = payload.email.trim().toLowerCase();
+    if (users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
+      throw new Error(`Email ${cleanEmail} sudah terdaftar.`);
+    }
+    const newUser = await createUserRecord({
+      displayName: payload.displayName,
+      email: cleanEmail,
+      password: payload.password,
+      phoneNumber: payload.phoneNumber,
+      role: payload.role,
+      status: 'active',
+    });
+    await saveUserDB(newUser);
+    const nextUsers = dedupeUsersByUid([...users, newUser]);
+    setUsers(nextUsers);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        { settings, locations, items, maintenanceLogs, users: nextUsers },
+        { silent: true }
+      );
+      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
+        setHasPendingSync(true);
+      }
+    } catch {
+      markDirtyOrPush();
+    }
+  };
+
+  const handleUpdateUser = async (
+    uid: string,
+    updates: {
+      displayName?: string;
+      email?: string;
+      phoneNumber?: string;
+      role: UserRole;
+      status: UserStatus;
+    }
+  ) => {
+    if (!perms.canManageUsers) {
+      throw new Error('Hanya Admin yang dapat mengubah data akun pengguna.');
+    }
+    const target = users.find((u) => u.uid === uid);
+    if (!target) throw new Error('Data pengguna tidak ditemukan.');
+
+    const nextDisplayName =
+      updates.displayName !== undefined ? updates.displayName.trim() : target.displayName;
+    if (!nextDisplayName) {
+      throw new Error('Nama lengkap pengguna tidak boleh kosong.');
+    }
+    const nextEmail =
+      updates.email !== undefined ? updates.email.trim().toLowerCase() : target.email;
+    if (!nextEmail || !nextEmail.includes('@')) {
+      throw new Error('Alamat email tidak valid.');
+    }
+    if (
+      users.some(
+        (u) => u.uid !== uid && u.email.trim().toLowerCase() === nextEmail
+      )
+    ) {
+      throw new Error(`Email ${nextEmail} sudah digunakan oleh pengguna lain.`);
+    }
+    const nextPhoneNumber =
+      updates.phoneNumber !== undefined ? updates.phoneNumber.trim() : target.phoneNumber;
+
+    const updatedUser: StoredUserRecord = {
+      ...target,
+      displayName: nextDisplayName,
+      email: nextEmail,
+      phoneNumber: nextPhoneNumber,
+      whatsappNumber: nextPhoneNumber,
+      role: updates.role,
+      status: updates.status,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveUserDB(updatedUser);
+    if (uid === userProfile?.uid) {
+      setStoredSession(updatedUser);
+    }
+    const nextUsers = dedupeUsersByUid(
+      users.map((u) => (u.uid === uid ? updatedUser : u))
+    );
+    setUsers(nextUsers);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        { settings, locations, items, maintenanceLogs, users: nextUsers },
+        { silent: true }
+      );
+      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
+        setHasPendingSync(true);
+      }
+    } catch {
+      markDirtyOrPush();
+    }
+  };
+
+  const handleUpdateOwnProfile = async (updates: {
+    displayName: string;
+    email: string;
+    phoneNumber?: string;
+  }) => {
+    if (!userProfile) throw new Error('Sesi pengguna tidak ditemukan.');
+    const nextDisplayName = updates.displayName.trim();
+    const nextEmail = updates.email.trim().toLowerCase();
+    if (!nextDisplayName) {
+      throw new Error('Nama lengkap tidak boleh kosong.');
+    }
+    if (!nextEmail || !nextEmail.includes('@')) {
+      throw new Error('Alamat email tidak valid.');
+    }
+    if (
+      users.some(
+        (u) => u.uid !== userProfile.uid && u.email.trim().toLowerCase() === nextEmail
+      )
+    ) {
+      throw new Error(`Email ${nextEmail} sudah digunakan oleh pengguna lain.`);
+    }
+    const nextPhoneNumber =
+      updates.phoneNumber !== undefined
+        ? updates.phoneNumber.trim()
+        : userProfile.phoneNumber || userProfile.whatsappNumber || '';
+
+    const updatedUser: StoredUserRecord = {
+      ...userProfile,
+      displayName: nextDisplayName,
+      email: nextEmail,
+      phoneNumber: nextPhoneNumber,
+      whatsappNumber: nextPhoneNumber,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveUserDB(updatedUser);
+    setStoredSession(updatedUser);
+    const nextUsers = dedupeUsersByUid(
+      users.map((u) => (u.uid === userProfile.uid ? updatedUser : u))
+    );
+    setUsers(nextUsers);
+    showToast('Profil Anda berhasil diperbarui.');
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        { settings, locations, items, maintenanceLogs, users: nextUsers },
+        { silent: true }
+      );
+      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
+        setHasPendingSync(true);
+      }
+    } catch {
+      markDirtyOrPush();
+    }
+  };
+
+  const handleResetUserPassword = async (uid: string, newPassword: string) => {
+    if (uid !== userProfile?.uid && !perms.canResetOtherUsersPassword) {
+      throw new Error('Hanya Admin dan WKS yang dapat mereset password pengguna lain.');
+    }
+    const target = users.find((u) => u.uid === uid);
+    if (!target) throw new Error('Data pengguna tidak ditemukan.');
+    if (newPassword.trim().length < 6) {
+      throw new Error('Kata sandi baru minimal 6 karakter.');
+    }
+
+    const newHash = await hashPassword(newPassword);
+    const updatedUser: StoredUserRecord = {
+      ...target,
+      passwordHash: newHash,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveUserDB(updatedUser);
+    const nextUsers = dedupeUsersByUid(
+      users.map((u) => (u.uid === uid ? updatedUser : u))
+    );
+    setUsers(nextUsers);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        { settings, locations, items, maintenanceLogs, users: nextUsers },
+        { silent: true }
+      );
+      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
+        setHasPendingSync(true);
+      }
+    } catch {
+      markDirtyOrPush();
+    }
+  };
+
+  const handleDeleteUser = async (uid: string) => {
+    if (!perms.canManageUsers) {
+      throw new Error('Hanya Admin yang dapat menghapus akun pengguna.');
+    }
+    if (uid === userProfile?.uid) {
+      throw new Error('Anda tidak dapat menghapus akun Anda sendiri.');
+    }
+    await deleteUserDB(uid);
+    const nextUsers = users.filter((u) => u.uid !== uid);
+    setUsers(nextUsers);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        { settings, locations, items, maintenanceLogs, users: nextUsers },
+        { silent: true }
+      );
+      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
+        setHasPendingSync(true);
+      }
+    } catch {
+      markDirtyOrPush();
+    }
+  };
+
+  const handleChangeOwnPassword = async (
+    currentPassword: string,
+    newPassword: string
+  ) => {
+    if (!userProfile) throw new Error('Sesi pengguna tidak ditemukan.');
+    const { valid } = await verifyPassword(currentPassword, userProfile.passwordHash);
+    if (!valid) {
+      throw new Error('Kata sandi saat ini tidak sesuai.');
+    }
+    if (newPassword.trim().length < 6) {
+      throw new Error('Kata sandi baru minimal 6 karakter.');
+    }
+    const newHash = await hashPassword(newPassword);
+    const updatedUser: StoredUserRecord = {
+      ...userProfile,
+      passwordHash: newHash,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveUserDB(updatedUser);
+    const nextUsers = dedupeUsersByUid(
+      users.map((u) => (u.uid === userProfile.uid ? updatedUser : u))
+    );
+    setUsers(nextUsers);
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        { settings, locations, items, maintenanceLogs, users: nextUsers },
+        { silent: true }
+      );
+      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
+        setHasPendingSync(true);
+      }
+    } catch {
+      markDirtyOrPush();
+    }
+  };
+
+  const handleSyncUsersToSheet = async () => {
+    if (!settings.spreadsheetId && !isValidAppsScriptUrl(settings.appsScriptUrl || '')) {
+      throw new Error('Link Google Spreadsheet atau URL Apps Script belum dihubungkan.');
+    }
+    const pushed = await pushSnapshotToSpreadsheet(
+      { settings, locations, items, maintenanceLogs, users },
+      { silent: true }
+    );
+    if (!pushed) {
+      throw new Error(
+        'Untuk menulis ke Spreadsheet, isi URL Google Apps Script Web App atau hubungkan izin Google Sheets di menu Google Sheets.'
+      );
+    }
+  };
+
+  // ==================== INVENTORY, ROOMS, SETTINGS & REPORTS ====================
+
+  const handleSaveSettings = async (updated: AppSettings) => {
+    await saveSettingsDB(updated);
+    latestSyncRef.current.settings = updated;
+    setSettings(updated);
+    saveStoredSheetConnection({
+      spreadsheetId: updated.spreadsheetId ?? null,
+      spreadsheetTitle: updated.spreadsheetTitle ?? null,
+      appsScriptUrl: updated.appsScriptUrl ?? null,
+    });
+    markDirtyOrPush(updated);
+    showToast('Pengaturan aplikasi berhasil diperbarui.');
+  };
+
+  const persistItemCodeCounterIfHigher = async (nextCounter?: number) => {
+    const base = latestSyncRef.current.settings;
+    if (
+      typeof nextCounter === 'number' &&
+      nextCounter > (base.itemCodeCounter ?? 0)
+    ) {
+      const updatedSettings: AppSettings = {
+        ...base,
+        itemCodeCounter: nextCounter,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveSettingsDB(updatedSettings);
+      latestSyncRef.current.settings = updatedSettings;
+      setSettings(updatedSettings);
+      markDirtyOrPush(updatedSettings);
+    }
+  };
+
+  const persistRoomCodeCounterIfHigher = async (nextCounter?: number) => {
+    const base = latestSyncRef.current.settings;
+    if (
+      typeof nextCounter === 'number' &&
+      nextCounter > (base.roomCodeCounter ?? 0)
+    ) {
+      const updatedSettings: AppSettings = {
+        ...base,
+        roomCodeCounter: nextCounter,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveSettingsDB(updatedSettings);
+      latestSyncRef.current.settings = updatedSettings;
+      setSettings(updatedSettings);
+      markDirtyOrPush(updatedSettings);
+    }
+  };
+
+  const handleSaveItem = async (item: InventoryItem, nextCounter?: number) => {
+    if (!userProfile) return;
+    const isNew = !items.some((i) => i.id === item.id);
+    await saveItemDB(item);
+    setItems((prev) => {
+      const exists = prev.some((i) => i.id === item.id);
+      const next = exists ? prev.map((i) => (i.id === item.id ? item : i)) : [item, ...prev];
+      return dedupeById(next);
+    });
+    if (isNew) {
+      setRecentItemIds((prev) => [item.id, ...prev.filter((id) => id !== item.id)].slice(0, 50));
+    }
+    if (detailItem?.id === item.id) {
+      setDetailItem(item);
+    }
+    await persistItemCodeCounterIfHigher(nextCounter);
+    markDirtyOrPush();
+    showToast(`Aset "${item.name}" berhasil disimpan.`);
+  };
+
+  const handleFastRoomSaveItem = async (
+    item: InventoryItem,
+    nextCounter: number
+  ) => {
+    if (!userProfile || !perms.canWriteAssets) return;
+    await saveItemDB(item);
+    setItems((prev) => dedupeById([item, ...prev]));
+    setRecentItemIds((prev) => [item.id, ...prev.filter((id) => id !== item.id)].slice(0, 50));
+    await persistItemCodeCounterIfHigher(nextCounter);
+    markDirtyOrPush();
+  };
+
+  const handleBulkUpdateItems = async (
+    itemIds: string[],
+    updates: {
+      locationId?: string;
+      condition?: InventoryItem['condition'];
+      brandModel?: string;
+    }
+  ) => {
+    if (!userProfile || !perms.canWriteAssets || itemIds.length === 0) return;
+    const idSet = new Set(itemIds);
+    const nowIso = new Date().toISOString();
+    const updatedList: InventoryItem[] = [];
+
+    const nextItems = dedupeById(
+      items.map((item) => {
+        if (!idSet.has(item.id)) return item;
+        const nextItem: InventoryItem = {
+          ...item,
+          locationId:
+            updates.locationId !== undefined ? updates.locationId : item.locationId,
+          condition:
+            updates.condition !== undefined ? updates.condition : item.condition,
+          brandModel:
+            updates.brandModel !== undefined ? updates.brandModel : item.brandModel,
+          updatedAt: nowIso,
+        };
+        updatedList.push(nextItem);
+        return nextItem;
+      })
+    );
+
+    if (updatedList.length === 0) return;
+
+    await saveItemsBatchDB(updatedList);
+    setItems(nextItems);
+    if (detailItem && idSet.has(detailItem.id)) {
+      const updatedDetail = updatedList.find((u) => u.id === detailItem.id);
+      if (updatedDetail) setDetailItem(updatedDetail);
+    }
+
+    markDirtyOrPush();
+    const changedParts: string[] = [];
+    if (updates.locationId !== undefined) {
+      const roomName = updates.locationId
+        ? locationMap.get(updates.locationId)?.name ?? 'Lokasi baru'
+        : 'Tanpa Ruangan';
+      changedParts.push(`lokasi → ${roomName}`);
+    }
+    if (updates.condition !== undefined) {
+      changedParts.push(`kondisi → ${updates.condition}`);
+    }
+    if (updates.brandModel !== undefined) {
+      changedParts.push(`merek → ${updates.brandModel || '(kosong)'}`);
+    }
+    showToast(
+      `${updatedList.length} aset berhasil diperbarui (${changedParts.join(', ')}).`
+    );
+  };
+
+  const handleBulkDeleteItems = async (itemIds: string[]) => {
+    if (!userProfile || !perms.canDeleteAssets || itemIds.length === 0) return;
+    await deleteItemsBatchDB(itemIds);
+    const idSet = new Set(itemIds);
+    const remainingItems = items.filter((i) => !idSet.has(i.id));
+    setItems(remainingItems);
+    if (detailItem && idSet.has(detailItem.id)) {
+      setDetailItem(null);
+    }
+    const nextSettings = recalculateCountersAfterDelete(
+      latestSyncRef.current.settings,
+      locations,
+      remainingItems
+    );
+    if (nextSettings !== latestSyncRef.current.settings) {
+      await saveSettingsDB(nextSettings);
+      latestSyncRef.current.settings = nextSettings;
+      setSettings(nextSettings);
+    }
+    markDirtyOrPush(nextSettings);
+    showToast(`${itemIds.length} aset berhasil dihapus.`);
+  };
+
+  const handlePrintMaintenanceCard = async (item: InventoryItem) => {
+    try {
+      const itemLogs = maintenanceLogs.filter((l) => l.itemId === item.id);
+      const filename = await exportAssetMonitoringCardPDF(
+        item,
+        locationMap.get(item.locationId),
+        itemLogs,
+        settings
+      );
+      showToast(`Kartu monitoring servis dibuat: ${filename}`);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal membuat kartu monitoring servis.',
+        'error'
+      );
+    }
+  };
+
+  const handleUpdateItemPhoto = async (
+    item: InventoryItem,
+    photoDataUrl: string | null
+  ) => {
+    if (!userProfile) return;
+    const updatedItem: InventoryItem = {
+      ...item,
+      photoDataUrl,
+      drivePhotoFileId: null,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveItemDB(updatedItem);
+    setItems((prev) =>
+      dedupeById(prev.map((i) => (i.id === updatedItem.id ? updatedItem : i)))
+    );
+    if (detailItem?.id === updatedItem.id) {
+      setDetailItem(updatedItem);
+    }
+    markDirtyOrPush();
+    showToast(photoDataUrl ? 'Foto aset berhasil disimpan.' : 'Foto aset dihapus.');
+  };
+
+  const handleAddRoomCategory = async (newCategory: string) => {
+    if (!userProfile || !perms.canEditSettings) return;
+    const trimmed = newCategory.trim();
+    if (!trimmed) return;
+    const base = latestSyncRef.current.settings;
+    const current = base.roomCategories ?? [];
+    if (current.some((c) => c.toLowerCase() === trimmed.toLowerCase())) return;
+    const updated: AppSettings = {
+      ...base,
+      roomCategories: [...current, trimmed],
+      updatedAt: new Date().toISOString(),
+    };
+    await saveSettingsDB(updated);
+    latestSyncRef.current.settings = updated;
+    setSettings(updated);
+    markDirtyOrPush(updated);
+    showToast(`Kategori ruangan "${trimmed}" ditambahkan.`);
+  };
+
+  const handleAddRoomFloor = async (newFloor: string) => {
+    if (!userProfile || !perms.canEditSettings) return;
+    const trimmed = newFloor.trim();
+    if (!trimmed) return;
+    const base = latestSyncRef.current.settings;
+    const current = base.roomFloors ?? [];
+    if (current.some((f) => f.toLowerCase() === trimmed.toLowerCase())) return;
+    const updated: AppSettings = {
+      ...base,
+      roomFloors: [...current, trimmed],
+      updatedAt: new Date().toISOString(),
+    };
+    await saveSettingsDB(updated);
+    latestSyncRef.current.settings = updated;
+    setSettings(updated);
+    markDirtyOrPush(updated);
+    showToast(`Lantai "${trimmed}" ditambahkan.`);
+  };
+
+  const handleAddItemCategory = async (newCategory: string) => {
+    if (!userProfile || !perms.canEditSettings) return;
+    const trimmed = newCategory.trim();
+    if (!trimmed) return;
+    const base = latestSyncRef.current.settings;
+    const current = base.itemCategories ?? [];
+    if (current.some((c) => c.toLowerCase() === trimmed.toLowerCase())) return;
+    const updated: AppSettings = {
+      ...base,
+      itemCategories: [...current, trimmed],
+      updatedAt: new Date().toISOString(),
+    };
+    await saveSettingsDB(updated);
+    latestSyncRef.current.settings = updated;
+    setSettings(updated);
+    markDirtyOrPush(updated);
+    showToast(`Kategori aset "${trimmed}" ditambahkan.`);
+  };
+
+  const handleRequestDeleteItem = (item: InventoryItem) => {
+    if (!perms.canDeleteAssets) return;
+    setConfirmDelete({
+      type: 'item',
+      id: item.id,
+      title: `Hapus "${item.name}"?`,
+      description: `Data aset berkode ${item.code} akan dihapus permanen dari database.`,
+    });
+  };
+
+  const handleSaveRoom = async (room: LocationRoom, nextCounter?: number) => {
+    if (!userProfile) return;
+    const isNew = !locations.some((l) => l.id === room.id);
+    await saveLocationDB(room);
+    setLocations((prev) => {
+      const exists = prev.some((l) => l.id === room.id);
+      const next = exists ? prev.map((l) => (l.id === room.id ? room : l)) : [room, ...prev];
+      return dedupeById(next);
+    });
+    if (isNew) {
+      setRecentRoomIds((prev) => [room.id, ...prev.filter((id) => id !== room.id)].slice(0, 50));
+    }
+    await persistRoomCodeCounterIfHigher(nextCounter);
+    markDirtyOrPush();
+    showToast(`Ruangan "${room.name}" berhasil disimpan.`);
+  };
+
+  const handleBulkUpdateRooms = async (
+    roomIds: string[],
+    updates: {
+      category?: string;
+      floor?: string;
+      picName?: string;
+    }
+  ) => {
+    if (!userProfile || !perms.canWriteAssets || roomIds.length === 0) return;
+    const idSet = new Set(roomIds);
+    const nowIso = new Date().toISOString();
+    const updatedList: LocationRoom[] = [];
+
+    const nextLocations = dedupeById(
+      locations.map((room) => {
+        if (!idSet.has(room.id)) return room;
+        const nextRoom: LocationRoom = {
+          ...room,
+          category: updates.category !== undefined ? updates.category : room.category,
+          floor: updates.floor !== undefined ? updates.floor : room.floor,
+          picName: updates.picName !== undefined ? updates.picName : room.picName,
+          updatedAt: nowIso,
+        };
+        updatedList.push(nextRoom);
+        return nextRoom;
+      })
+    );
+
+    if (updatedList.length === 0) return;
+
+    await saveLocationsBatchDB(updatedList);
+    setLocations(nextLocations);
+    markDirtyOrPush();
+
+    const changedParts: string[] = [];
+    if (updates.category !== undefined) changedParts.push(`kategori → ${updates.category}`);
+    if (updates.floor !== undefined) changedParts.push(`lantai → ${updates.floor}`);
+    if (updates.picName !== undefined) {
+      changedParts.push(`PIC → ${updates.picName || '(kosong)'}`);
+    }
+    showToast(
+      `${updatedList.length} ruangan berhasil diperbarui (${changedParts.join(', ')}).`
+    );
+  };
+
+  const handleImportItemsBatch = async (
+    importedItems: InventoryItem[],
+    newCategories: string[],
+    nextCounter?: number
+  ) => {
+    if (!userProfile || importedItems.length === 0) return;
+    await saveItemsBatchDB(importedItems);
+    setItems((prev) => dedupeById([...importedItems, ...prev]));
+    const importedIds = importedItems.map((i) => i.id);
+    setRecentItemIds((prev) =>
+      [...importedIds, ...prev.filter((id) => !importedIds.includes(id))].slice(0, 100)
+    );
+
+    const baseSettings = latestSyncRef.current.settings;
+    const currentCategories = baseSettings.itemCategories ?? [];
+    const additions = newCategories.filter(
+      (cat) => !currentCategories.some((c) => c.toLowerCase() === cat.toLowerCase())
+    );
+    const higherCounter = Math.max(
+      baseSettings.itemCodeCounter ?? 0,
+      typeof nextCounter === 'number' ? nextCounter : 0,
+      extractHighestSequentialNumber(
+        importedItems.map((i) => i.code),
+        baseSettings.itemCodePrefix
+      )
+    );
+
+    if (additions.length > 0 || higherCounter !== baseSettings.itemCodeCounter) {
+      const updatedSettings: AppSettings = {
+        ...baseSettings,
+        itemCategories:
+          perms.canEditSettings && additions.length > 0
+            ? [...currentCategories, ...additions]
+            : currentCategories,
+        itemCodeCounter: higherCounter,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveSettingsDB(updatedSettings);
+      latestSyncRef.current.settings = updatedSettings;
+      setSettings(updatedSettings);
+    }
+
+    markDirtyOrPush();
+    showToast(`${importedItems.length} aset berhasil diimpor ke aplikasi.`);
+  };
+
+  const handleImportRoomsBatch = async (
+    importedRooms: LocationRoom[],
+    newCategories: string[],
+    newFloors: string[],
+    nextCounter?: number
+  ) => {
+    if (!userProfile || importedRooms.length === 0) return;
+    await saveLocationsBatchDB(importedRooms);
+    setLocations((prev) => dedupeById([...importedRooms, ...prev]));
+    const importedRoomIds = importedRooms.map((r) => r.id);
+    setRecentRoomIds((prev) =>
+      [...importedRoomIds, ...prev.filter((id) => !importedRoomIds.includes(id))].slice(0, 100)
+    );
+
+    const baseSettings = latestSyncRef.current.settings;
+    const currentCategories = baseSettings.roomCategories ?? [];
+    const currentFloors = baseSettings.roomFloors ?? [];
+    const categoryAdditions = newCategories.filter(
+      (cat) => !currentCategories.some((c) => c.toLowerCase() === cat.toLowerCase())
+    );
+    const floorAdditions = newFloors.filter(
+      (fl) => !currentFloors.some((f) => f.toLowerCase() === fl.toLowerCase())
+    );
+    const higherCounter = Math.max(
+      baseSettings.roomCodeCounter ?? 0,
+      typeof nextCounter === 'number' ? nextCounter : 0,
+      extractHighestSequentialNumber(
+        importedRooms.map((r) => r.code),
+        baseSettings.roomCodePrefix
+      )
+    );
+
+    if (
+      categoryAdditions.length > 0 ||
+      floorAdditions.length > 0 ||
+      higherCounter !== baseSettings.roomCodeCounter
+    ) {
+      const updatedSettings: AppSettings = {
+        ...baseSettings,
+        roomCategories:
+          perms.canEditSettings && categoryAdditions.length > 0
+            ? [...currentCategories, ...categoryAdditions]
+            : currentCategories,
+        roomFloors:
+          perms.canEditSettings && floorAdditions.length > 0
+            ? [...currentFloors, ...floorAdditions]
+            : currentFloors,
+        roomCodeCounter: higherCounter,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveSettingsDB(updatedSettings);
+      latestSyncRef.current.settings = updatedSettings;
+      setSettings(updatedSettings);
+    }
+
+    markDirtyOrPush();
+    showToast(`${importedRooms.length} ruangan berhasil diimpor ke aplikasi.`);
+  };
+
+  const handleBulkDeleteRooms = async (roomIds: string[]) => {
+    if (!userProfile || !perms.canDeleteAssets || roomIds.length === 0) return;
+    await deleteLocationsBatchDB(roomIds);
+    const idSet = new Set(roomIds);
+    const remainingLocations = locations.filter((l) => !idSet.has(l.id));
+    setLocations(remainingLocations);
+
+    const nowIso = new Date().toISOString();
+    const affectedItems: InventoryItem[] = [];
+    const nextItems = items.map((item) => {
+      if (!idSet.has(item.locationId)) return item;
+      const updated: InventoryItem = { ...item, locationId: '', updatedAt: nowIso };
+      affectedItems.push(updated);
+      return updated;
+    });
+    if (affectedItems.length > 0) {
+      await saveItemsBatchDB(affectedItems);
+      setItems(nextItems);
+      if (detailItem && idSet.has(detailItem.locationId)) {
+        setDetailItem({ ...detailItem, locationId: '', updatedAt: nowIso });
+      }
+    }
+
+    const nextSettings = recalculateCountersAfterDelete(
+      latestSyncRef.current.settings,
+      remainingLocations,
+      affectedItems.length > 0 ? nextItems : items
+    );
+    if (nextSettings !== latestSyncRef.current.settings) {
+      await saveSettingsDB(nextSettings);
+      latestSyncRef.current.settings = nextSettings;
+      setSettings(nextSettings);
+    }
+
+    markDirtyOrPush(nextSettings);
+    showToast(`${roomIds.length} ruangan berhasil dihapus.`);
+  };
+
+  const handleRequestDeleteRoom = (room: LocationRoom) => {
+    if (!perms.canDeleteAssets) return;
+    const count = items.filter((i) => i.locationId === room.id).length;
+    setConfirmDelete({
+      type: 'room',
+      id: room.id,
+      title: `Hapus ruangan "${room.name}"?`,
+      description:
+        count > 0
+          ? `Perhatian: masih ada ${count} aset di ruangan ini. Hapus ruangan tidak menghapus aset, namun lokasi aset perlu diatur ulang.`
+          : `Ruangan ${room.code} akan dihapus permanen dari database.`,
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDelete || !perms.canDeleteAssets) return;
+    try {
+      let nextSettings = latestSyncRef.current.settings;
+      if (confirmDelete.type === 'item') {
+        await deleteItemDB(confirmDelete.id);
+        const remainingItems = items.filter((i) => i.id !== confirmDelete.id);
+        setItems(remainingItems);
+        if (detailItem?.id === confirmDelete.id) {
+          setDetailItem(null);
+        }
+        nextSettings = recalculateCountersAfterDelete(
+          latestSyncRef.current.settings,
+          locations,
+          remainingItems
+        );
+        if (nextSettings !== latestSyncRef.current.settings) {
+          await saveSettingsDB(nextSettings);
+          latestSyncRef.current.settings = nextSettings;
+          setSettings(nextSettings);
+        }
+        showToast('Aset berhasil dihapus.');
+      } else {
+        const deletedRoomId = confirmDelete.id;
+        await deleteLocationDB(deletedRoomId);
+        const remainingLocations = locations.filter((l) => l.id !== deletedRoomId);
+        setLocations(remainingLocations);
+
+        const nowIso = new Date().toISOString();
+        const affectedItems: InventoryItem[] = [];
+        const nextItems = items.map((item) => {
+          if (item.locationId !== deletedRoomId) return item;
+          const updated: InventoryItem = { ...item, locationId: '', updatedAt: nowIso };
+          affectedItems.push(updated);
+          return updated;
+        });
+        if (affectedItems.length > 0) {
+          await saveItemsBatchDB(affectedItems);
+          setItems(nextItems);
+          if (detailItem && detailItem.locationId === deletedRoomId) {
+            setDetailItem({ ...detailItem, locationId: '', updatedAt: nowIso });
+          }
+        }
+        nextSettings = recalculateCountersAfterDelete(
+          latestSyncRef.current.settings,
+          remainingLocations,
+          affectedItems.length > 0 ? nextItems : items
+        );
+        if (nextSettings !== latestSyncRef.current.settings) {
+          await saveSettingsDB(nextSettings);
+          latestSyncRef.current.settings = nextSettings;
+          setSettings(nextSettings);
+        }
+        showToast('Ruangan berhasil dihapus.');
+      }
+      markDirtyOrPush(nextSettings);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus data.', 'error');
+    } finally {
+      setConfirmDelete(null);
+    }
+  };
+
+  const handleRecordMaintenance = async (
+    log: MaintenanceLog,
+    updatedItem: InventoryItem
+  ) => {
+    if (!userProfile) return;
+    await saveMaintenanceLogDB(log);
+    await saveItemDB(updatedItem);
+    setMaintenanceLogs((prev) => dedupeById([log, ...prev]));
+    setItems((prev) =>
+      dedupeById(prev.map((i) => (i.id === updatedItem.id ? updatedItem : i)))
+    );
+    setDetailItem(updatedItem);
+    markDirtyOrPush();
+    showToast(`Perawatan "${updatedItem.name}" dicatat & jadwal diperbarui.`);
+  };
+
+  const handleQuickCompleteMaintenance = async (item: InventoryItem) => {
+    const today = todayISO();
+    const log: MaintenanceLog = {
+      id: generateId('log'),
+      itemId: item.id,
+      date: today,
+      type: 'Rutin',
+      technician: userProfile?.displayName || 'Petugas Sarpras',
+      cost: 0,
+      resultCondition: 'Baik',
+      notes: 'Perawatan rutin diselesaikan melalui pusat pengingat.',
+      createdAt: new Date().toISOString(),
+    };
+    const nextDate =
+      item.maintenanceIntervalDays > 0
+        ? addDaysISO(today, item.maintenanceIntervalDays)
+        : null;
+    const updatedItem: InventoryItem = {
+      ...item,
+      condition: 'Baik',
+      lastMaintenanceDate: today,
+      nextMaintenanceDate: nextDate,
+      updatedAt: new Date().toISOString(),
+    };
+    await handleRecordMaintenance(log, updatedItem);
+  };
+
+  const handleExportBackup = () => {
+    const exportedAt = new Date().toISOString();
+    const payload: FullBackupData = {
+      version: 1,
+      exportedAt,
+      settings,
+      locations,
+      items,
+      maintenanceLogs,
+      users,
+    };
+    saveTextFile(
+      JSON.stringify(payload, null, 2),
+      `cadangan-inventaris-${todayISO()}.json`,
+      'application/json'
+    );
+    setLastBackupAt(exportedAt);
+    try {
+      localStorage.setItem('mastara_last_backup_at', exportedAt);
+    } catch {
+      // Ignore storage quota errors
+    }
+    showToast('File cadangan JSON berhasil disimpan.');
+  };
+
+  const handleImportBackup = async (
+    data: FullBackupData,
+    mode: 'replace' | 'merge' = 'replace'
+  ) => {
+    if (!userProfile) return;
+    const defaults = createDefaultSettings();
+
+    if (mode === 'merge') {
+      const existingLocIds = new Set(locations.map((l) => l.id));
+      const existingLocCodes = new Set(locations.map((l) => l.code.toLowerCase()));
+      const incomingLocs = (data.locations ?? []).filter(
+        (l) => !existingLocIds.has(l.id) && !existingLocCodes.has(l.code.toLowerCase())
+      );
+
+      const existingItemIds = new Set(items.map((i) => i.id));
+      const existingItemCodes = new Set(items.map((i) => i.code.toLowerCase()));
+      const incomingItems = (data.items ?? []).filter(
+        (i) => !existingItemIds.has(i.id) && !existingItemCodes.has(i.code.toLowerCase())
+      );
+
+      const existingLogIds = new Set(maintenanceLogs.map((m) => m.id));
+      const incomingLogs = (data.maintenanceLogs ?? []).filter(
+        (m) => !existingLogIds.has(m.id)
+      );
+
+      const mergedLocations = dedupeById([...locations, ...incomingLocs]);
+      const mergedItems = dedupeById([...incomingItems, ...items]);
+      const mergedLogs = dedupeById([...incomingLogs, ...maintenanceLogs]);
+      const syncedMergedSettings = syncCountersWithData(
+        settings,
+        mergedLocations,
+        mergedItems
+      );
+      const payload: FullBackupData = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings: syncedMergedSettings,
+        locations: mergedLocations,
+        items: mergedItems,
+        maintenanceLogs: mergedLogs,
+        users,
+      };
+
+      await restoreFullBackupDB(payload);
+      setSettings(syncedMergedSettings);
+      setLocations(mergedLocations);
+      setItems(mergedItems);
+      setMaintenanceLogs(mergedLogs);
+      markDirtyOrPush(syncedMergedSettings);
+      showToast(
+        `Gabung data selesai: +${incomingLocs.length} ruangan, +${incomingItems.length} aset.`
+      );
+      return;
+    }
+
+    const nextLocs = dedupeById(data.locations ?? []);
+    const nextItems = dedupeById(data.items ?? []);
+    const nextLogs = dedupeById(data.maintenanceLogs ?? []);
+    const nextUsers =
+      Array.isArray(data.users) && data.users.length > 0
+        ? dedupeUsersByUid(data.users)
+        : users;
+
+    const restoredSettings = syncCountersWithData(
+      {
+        ...defaults,
+        ...(data.settings ?? {}),
+        roomCategories:
+          data.settings?.roomCategories?.length > 0
+            ? data.settings.roomCategories
+            : defaults.roomCategories,
+        roomFloors:
+          data.settings?.roomFloors?.length > 0
+            ? data.settings.roomFloors
+            : defaults.roomFloors,
+        itemCategories:
+          data.settings?.itemCategories?.length > 0
+            ? data.settings.itemCategories
+            : defaults.itemCategories,
+        reportSignatures: {
+          ...defaults.reportSignatures,
+          ...(data.settings?.reportSignatures ?? {}),
+        },
+      },
+      nextLocs,
+      nextItems
+    );
+
+    const payload: FullBackupData = {
+      ...data,
+      settings: restoredSettings,
+      locations: nextLocs,
+      items: nextItems,
+      maintenanceLogs: nextLogs,
+      users: nextUsers,
+    };
+    await restoreFullBackupDB(payload);
+    setSettings(restoredSettings);
+    setLocations(nextLocs);
+    setItems(nextItems);
+    setMaintenanceLogs(nextLogs);
+    setUsers(nextUsers);
+    markDirtyOrPush(restoredSettings);
+    showToast('Seluruh data dari file cadangan berhasil dipulihkan.');
+  };
+
+  const handleClearAllToZero = async () => {
+    if (!userProfile) return;
+    const data = await clearAllToZeroDB();
+    const preservedSettings: AppSettings = {
+      ...data.settings,
+      spreadsheetId: settings.spreadsheetId ?? null,
+      spreadsheetTitle: settings.spreadsheetTitle ?? null,
+      appsScriptUrl: settings.appsScriptUrl ?? null,
+    };
+    await saveSettingsDB(preservedSettings);
+    setSettings(preservedSettings);
+    setLocations(data.locations);
+    setItems(data.items);
+    setMaintenanceLogs(data.maintenanceLogs);
+    markDirtyOrPush(preservedSettings);
+    showToast('Seluruh data inventaris berhasil dikosongkan ke 0.');
+  };
+
+  const handleResetTemplate = async () => {
+    if (!userProfile) return;
+    const data = await resetToTemplateDB();
+    const preservedSettings: AppSettings = {
+      ...data.settings,
+      spreadsheetId: settings.spreadsheetId ?? null,
+      spreadsheetTitle: settings.spreadsheetTitle ?? null,
+      appsScriptUrl: settings.appsScriptUrl ?? null,
+    };
+    await saveSettingsDB(preservedSettings);
+    setSettings(preservedSettings);
+    setLocations(dedupeById(data.locations));
+    setItems(dedupeById(data.items));
+    setMaintenanceLogs(dedupeById(data.maintenanceLogs));
+    markDirtyOrPush(preservedSettings);
+    showToast('Contoh data awal sekolah berhasil dimuat.');
+  };
+
+  const handleDownloadRoomPDF = async (roomId: string) => {
+    try {
+      const filename = await exportReportToPDF({
+        mode: 'by-room',
+        settings,
+        locations,
+        items,
+        selectedLocationId: roomId,
+      });
+      showToast(`Laporan PDF ruangan dibuat: ${filename}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membuat PDF ruangan.', 'error');
+    }
+  };
+
+  const handleApplyDriveSyncResult = async (payload: {
+    spreadsheetId: string | null;
+    spreadsheetTitle: string | null;
+    appsScriptUrl?: string | null;
+    driveFolderId: string | null;
+    driveLogoFileId?: string | null;
+    updatedItems?: InventoryItem[];
+    syncedAt?: string | null;
+  }) => {
+    if (!userProfile) return;
+    const updated: AppSettings = {
+      ...settings,
+      spreadsheetId: payload.spreadsheetId,
+      spreadsheetTitle: payload.spreadsheetTitle,
+      appsScriptUrl:
+        payload.appsScriptUrl !== undefined
+          ? payload.appsScriptUrl
+          : settings.appsScriptUrl,
+      driveFolderId: payload.driveFolderId,
+      driveLogoFileId:
+        payload.driveLogoFileId !== undefined
+          ? payload.driveLogoFileId
+          : settings.driveLogoFileId,
+      lastSyncedAt:
+        payload.syncedAt !== undefined ? payload.syncedAt : settings.lastSyncedAt,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveSettingsDB(updated);
+    saveStoredSheetConnection({
+      spreadsheetId: updated.spreadsheetId ?? null,
+      spreadsheetTitle: updated.spreadsheetTitle ?? null,
+      appsScriptUrl: updated.appsScriptUrl ?? null,
+    });
+    setSettings(updated);
+
+    if (payload.updatedItems) {
+      const deduped = dedupeById(payload.updatedItems);
+      await saveItemsBatchDB(deduped);
+      setItems(deduped);
+    }
+
+    if (!payload.spreadsheetId || payload.syncedAt) {
+      setHasPendingSync(false);
+    }
+  };
+
+  const handleReplaceAllFromSheet = async (data: {
+    spreadsheetId: string;
+    locations: LocationRoom[];
+    items: InventoryItem[];
+    maintenanceLogs: MaintenanceLog[];
+    settingsPatch: Partial<AppSettings>;
+    users?: StoredUserRecord[];
+    spreadsheetTitle: string;
+    syncedAt: string;
+  }) => {
+    if (!userProfile) return;
+    const nextLocations = dedupeById(data.locations);
+    const nextItems = dedupeById(data.items);
+    const nextLogs = dedupeById(data.maintenanceLogs);
+    const nextUsers =
+      data.users && data.users.length > 0 ? dedupeUsersByUid(data.users) : users;
+
+    const merged = mergePulledSettings(settings, data.settingsPatch);
+    const mergedSettings = syncCountersWithData(
+      {
+        ...merged,
+        spreadsheetId: data.spreadsheetId,
+        spreadsheetTitle: data.spreadsheetTitle,
+        lastSyncedAt: data.syncedAt,
+        updatedAt: new Date().toISOString(),
+      },
+      nextLocations,
+      nextItems
+    );
+
+    const payload: FullBackupData = {
+      version: 1,
+      exportedAt: data.syncedAt,
+      settings: mergedSettings,
+      locations: nextLocations,
+      items: nextItems,
+      maintenanceLogs: nextLogs,
+      users: nextUsers,
+    };
+
+    await restoreFullBackupDB(payload);
+    saveStoredSheetConnection({
+      spreadsheetId: mergedSettings.spreadsheetId ?? null,
+      spreadsheetTitle: mergedSettings.spreadsheetTitle ?? null,
+      appsScriptUrl: mergedSettings.appsScriptUrl ?? null,
+    });
+
+    setSettings(mergedSettings);
+    setLocations(nextLocations);
+    setItems(nextItems);
+    setMaintenanceLogs(nextLogs);
+    setUsers(nextUsers);
+    setHasPendingSync(false);
+    showToast('Data terbaru berhasil ditarik dari Google Spreadsheet.');
+  };
+
+  const handleHeaderPushSheets = async () => {
+    setUserMenuOpen(false);
+    const hasScript = isValidAppsScriptUrl(settings.appsScriptUrl || '');
+    if (!settings.spreadsheetId && !hasScript) {
+      showToast('Hubungkan Google Spreadsheet atau URL Apps Script terlebih dahulu.', 'error');
+      handleNavigate('sheets');
+      return;
+    }
+    const canWrite = hasScript || Boolean(getAccessToken());
+    if (!canWrite) {
+      handleNavigate('sheets');
+      showToast(
+        'Tempel URL Apps Script Web App atau berikan izin Google Sheets untuk mengirim data.',
+        'error'
+      );
+      return;
+    }
+    if (syncingSheets) return;
+    setSyncingSheets('push');
+    try {
+      await pushSnapshotToSpreadsheet({
+        settings,
+        locations,
+        items,
+        maintenanceLogs,
+        users,
+      });
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengirim data ke Spreadsheet.',
+        'error'
+      );
+    } finally {
+      setSyncingSheets(null);
+    }
+  };
+
+  const handleHeaderPullSheets = () => {
+    setUserMenuOpen(false);
+    if (!settings.spreadsheetId && !isValidAppsScriptUrl(settings.appsScriptUrl || '')) {
+      showToast('Hubungkan link Google Spreadsheet terlebih dahulu.', 'error');
+      handleNavigate('sheets');
+      return;
+    }
+    if (syncingSheets) return;
+    setConfirmPullSheets(true);
+  };
+
+  const executeHeaderPullSheets = async () => {
+    setConfirmPullSheets(false);
+    if (!settings.spreadsheetId && !isValidAppsScriptUrl(settings.appsScriptUrl || '')) {
+      return;
+    }
+    if (syncingSheets) return;
+    setSyncingSheets('pull');
+    try {
+      const now = new Date().toISOString();
+      if (settings.appsScriptUrl && isValidAppsScriptUrl(settings.appsScriptUrl)) {
+        const pulled = await pullDatabaseViaAppsScript(
+          settings.appsScriptUrl,
+          items,
+          settings.spreadsheetId
+        );
+        await handleReplaceAllFromSheet({
+          spreadsheetId:
+            pulled.spreadsheetId || settings.spreadsheetId || 'apps-script',
+          locations: pulled.locations,
+          items: pulled.items,
+          maintenanceLogs: pulled.maintenanceLogs,
+          settingsPatch: pulled.settingsPatch,
+          users: pulled.users,
+          spreadsheetTitle:
+            pulled.spreadsheetTitle || settings.spreadsheetTitle || 'Google Spreadsheet Sekolah',
+          syncedAt: now,
+        });
+      } else if (settings.spreadsheetId) {
+        const token = getAccessToken();
+        if (token) {
+          const pulled = await readDatabaseFromSheet(
+            token,
+            settings.spreadsheetId,
+            items,
+            settings.customLogo
+          );
+          await handleReplaceAllFromSheet({
+            spreadsheetId: settings.spreadsheetId,
+            locations: pulled.locations,
+            items: pulled.items,
+            maintenanceLogs: pulled.maintenanceLogs,
+            settingsPatch: pulled.settingsPatch,
+            users: pulled.users,
+            spreadsheetTitle: pulled.spreadsheetTitle,
+            syncedAt: now,
+          });
+        } else {
+          const pulled = await readPublicSpreadsheetById(settings.spreadsheetId, items);
+          await handleReplaceAllFromSheet({
+            spreadsheetId: settings.spreadsheetId,
+            locations: pulled.locations,
+            items: pulled.items,
+            maintenanceLogs: pulled.maintenanceLogs,
+            settingsPatch: pulled.settingsPatch,
+            users: pulled.users,
+            spreadsheetTitle:
+              settings.spreadsheetTitle ||
+              `Google Spreadsheet (${settings.spreadsheetId.slice(0, 10)}...)`,
+            syncedAt: now,
+          });
+        }
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal menarik data dari Google Sheets.',
+        'error'
+      );
+    } finally {
+      setSyncingSheets(null);
+    }
+  };
+
+  const TAB_THEME: Record<
+    TabView,
+    {
+      activeNav: string;
+      activeIcon: string;
+      idleIcon: string;
+      mobileActive: string;
+      pageBg: string;
+    }
+  > = {
+    home: {
+      activeNav: 'bg-teal-50 text-teal-800 border border-teal-200',
+      activeIcon: 'text-teal-600',
+      idleIcon: 'text-teal-500/80',
+      mobileActive: 'text-teal-700 bg-teal-50/80',
+      pageBg: 'bg-teal-50/30',
+    },
+    items: {
+      activeNav: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
+      activeIcon: 'text-indigo-600',
+      idleIcon: 'text-indigo-500/80',
+      mobileActive: 'text-indigo-700 bg-indigo-50/80',
+      pageBg: 'bg-indigo-50/30',
+    },
+    locations: {
+      activeNav: 'bg-amber-50 text-amber-800 border border-amber-200',
+      activeIcon: 'text-amber-600',
+      idleIcon: 'text-amber-500/80',
+      mobileActive: 'text-amber-700 bg-amber-50/80',
+      pageBg: 'bg-amber-50/30',
+    },
+    reports: {
+      activeNav: 'bg-violet-50 text-violet-800 border border-violet-200',
+      activeIcon: 'text-violet-600',
+      idleIcon: 'text-violet-500/80',
+      mobileActive: 'text-violet-700 bg-violet-50/80',
+      pageBg: 'bg-violet-50/30',
+    },
+    backup: {
+      activeNav: 'bg-sky-50 text-sky-800 border border-sky-200',
+      activeIcon: 'text-sky-600',
+      idleIcon: 'text-sky-500/80',
+      mobileActive: 'text-sky-700 bg-sky-50/80',
+      pageBg: 'bg-sky-50/30',
+    },
+    sheets: {
+      activeNav: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+      activeIcon: 'text-emerald-600',
+      idleIcon: 'text-emerald-500/80',
+      mobileActive: 'text-emerald-700 bg-emerald-50/80',
+      pageBg: 'bg-emerald-50/30',
+    },
+    settings: {
+      activeNav: 'bg-rose-50 text-rose-800 border border-rose-200',
+      activeIcon: 'text-rose-600',
+      idleIcon: 'text-rose-500/80',
+      mobileActive: 'text-rose-700 bg-rose-50/80',
+      pageBg: 'bg-rose-50/25',
+    },
+    signatures: {
+      activeNav: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
+      activeIcon: 'text-indigo-600',
+      idleIcon: 'text-indigo-500/80',
+      mobileActive: 'text-indigo-700 bg-indigo-50/80',
+      pageBg: 'bg-indigo-50/25',
+    },
+    users: {
+      activeNav: 'bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200',
+      activeIcon: 'text-fuchsia-600',
+      idleIcon: 'text-fuchsia-500/80',
+      mobileActive: 'text-fuchsia-700 bg-fuchsia-50/80',
+      pageBg: 'bg-fuchsia-50/25',
+    },
+    guide: {
+      activeNav: 'bg-cyan-50 text-cyan-800 border border-cyan-200',
+      activeIcon: 'text-cyan-600',
+      idleIcon: 'text-cyan-500/80',
+      mobileActive: 'text-cyan-700 bg-cyan-50/80',
+      pageBg: 'bg-cyan-50/30',
+    },
+    about: {
+      activeNav: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+      activeIcon: 'text-emerald-600',
+      idleIcon: 'text-emerald-500/80',
+      mobileActive: 'text-emerald-700 bg-emerald-50/80',
+      pageBg: 'bg-emerald-50/30',
+    },
+  };
+
+  const navItems: {
+    id: TabView;
+    label: string;
+    mobileLabel?: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'home', label: 'Beranda', icon: Home },
+    { id: 'items', label: 'Aset', icon: Package },
+    { id: 'locations', label: 'Lokasi', icon: Building2 },
+    { id: 'reports', label: 'Laporan', icon: FileSpreadsheet },
+  ];
+
+  const settingsSubItems: {
+    id: TabView;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'settings', label: 'Pengaturan Umum', icon: Settings },
+    { id: 'signatures', label: 'Pejabat & TTD Laporan', icon: FileSignature },
+    { id: 'users', label: 'Pengguna & Role', icon: Users },
+    { id: 'sheets', label: 'Kelola Database', icon: Sheet },
+    { id: 'backup', label: 'Backup & Restore', icon: DatabaseBackup },
+  ];
+
+  const visibleSettingsSubItems = settingsSubItems.filter((item) =>
+    perms.allowedTabs.includes(item.id)
+  );
+  const isSettingsSubActive = ['settings', 'sheets', 'signatures', 'backup', 'users'].includes(
+    activeTab
+  );
+
+  const visibleNavItems = navItems.filter((n) => perms.allowedTabs.includes(n.id));
+  const mobileGridClass =
+    visibleNavItems.length <= 2
+      ? 'grid-cols-2'
+      : visibleNavItems.length === 3
+      ? 'grid-cols-3'
+      : 'grid-cols-4';
+
+  const handlePullRefresh = useCallback(async () => {
+    try {
+      const raw = window.localStorage.getItem(NAV_STATE_KEY);
+      const parsed: PersistedNavState = raw ? JSON.parse(raw) : {};
+      parsed.scrollY = 0;
+      window.localStorage.setItem(NAV_STATE_KEY, JSON.stringify(parsed));
+    } catch {
+      // Ignore storage error
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 250));
+    window.location.reload();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-6">
+        <div className="text-center space-y-3">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-3 border-teal-600 border-t-transparent" />
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Memuat aplikasi &amp; database Spreadsheet...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticatedActive || !userProfile) {
+    return (
+      <PullToRefresh onRefresh={handlePullRefresh}>
+        <AuthScreen
+          settings={settings}
+          users={users}
+          pendingUser={pendingUser}
+          onLoginSuccess={handleLoginSuccess}
+          onBootstrapAdmin={handleBootstrapAdmin}
+          onRegisterUser={handleRegisterUser}
+          onConnectSpreadsheet={handleConnectSpreadsheetFromAuth}
+          onDisconnectSpreadsheet={handleDisconnectSpreadsheetFromAuth}
+          onRefreshUsersFromSheet={handleRefreshUsersFromSheet}
+          onLogoutPending={handleLogout}
+        />
+      </PullToRefresh>
+    );
+  }
+
+  const currentRoleMeta = ROLE_META[userProfile.role];
+  const isAnyModalOpen =
+    itemFormOpen ||
+    Boolean(detailItem) ||
+    roomFormOpen ||
+    fastInputOpen ||
+    Boolean(qrModal) ||
+    qrScannerOpen ||
+    batchQrState.open ||
+    notifOpen ||
+    activeTab === 'sheets' ||
+    confirmPullSheets ||
+    changePasswordOpen ||
+    userProfileOpen ||
+    userMenuOpen ||
+    topSettingsMenuOpen ||
+    Boolean(confirmDelete) ||
+    mobileMenuOpen;
+
+  const isSheetConnected =
+    Boolean(settings.spreadsheetId) || isValidAppsScriptUrl(settings.appsScriptUrl || '');
+  const canAutoSync =
+    isSheetConnected &&
+    (isValidAppsScriptUrl(settings.appsScriptUrl || '') || Boolean(getAccessToken()));
+
+  return (
+    <PullToRefresh onRefresh={handlePullRefresh} disabled={isAnyModalOpen}>
+      <div
+        className={`min-h-screen ${TAB_THEME[activeTab].pageBg} dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 lg:pb-0 transition-colors duration-200`}
+      >
+        {/* Mobile Slide-Over Backdrop */}
+        {mobileMenuOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-xs lg:hidden no-print"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Desktop Left Sidebar + Main Wrapper */}
+        <div className={`lg:flex lg:min-h-screen ${batchQrState.open ? 'no-print' : ''}`}>
+          <aside
+            aria-label="Menu samping"
+            className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white shadow-xl lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:shadow-none lg:translate-x-0 transition-[transform,width,opacity] duration-200 ease-out no-print ${
+              mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+            } ${
+              sidebarOpen
+                ? 'lg:w-64 lg:opacity-100'
+                : 'lg:w-0 lg:overflow-hidden lg:border-r-0 lg:opacity-0 lg:pointer-events-none'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-4">
+              <button
+                type="button"
+                onClick={() => handleNavigate('home')}
+                className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-xl p-1 -m-1 hover:bg-slate-50 transition-colors"
+                title="Kembali ke Dashboard"
+              >
+                <BrandLogo
+                  logoDataUrl={settings.customLogo}
+                  appName={settings.appName}
+                  size="md"
+                />
+                <span className="min-w-0 flex-1 flex flex-col">
+                  <span className="text-base font-extrabold text-slate-900 leading-tight whitespace-normal break-words">
+                    {settings.appName}
+                  </span>
+                  <span className="text-[10px] font-medium text-teal-700 leading-snug whitespace-normal break-words">
+                    {APP_EXPANSION}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleDesktopSidebar}
+                className="hidden lg:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                aria-label="Tutup menu samping"
+                title="Tutup Menu Samping"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex lg:hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                aria-label="Tutup menu samping"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {perms.allowedTabs.includes('items') && (
+              <div className="p-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQrScannerOpen(true);
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50/80 px-4 text-xs font-semibold text-purple-800 hover:bg-purple-100/80 transition-colors"
+                >
+                  <QrCode className="h-4 w-4 text-purple-600" />
+                  <span>Pindai QR</span>
+                </button>
+              </div>
+            )}
+
+            <nav
+              className={`flex-1 space-y-1 px-3 pb-4 overflow-y-auto ${
+                !perms.allowedTabs.includes('items') ? 'pt-3' : ''
+              }`}
+            >
+              {visibleNavItems.map((nav) => {
+                const Icon = nav.icon;
+                const active = activeTab === nav.id;
+                const style = TAB_THEME[nav.id];
+                return (
+                  <button
+                    key={nav.id}
+                    type="button"
+                    onClick={() => handleNavigate(nav.id)}
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                      active
+                        ? style.activeNav
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? style.activeIcon : style.idleIcon
+                      }`}
+                    />
+                    <span className="min-w-0 leading-snug">{nav.label}</span>
+                  </button>
+                );
+              })}
+
+              {visibleSettingsSubItems.length > 0 && (
+                <div className="space-y-1 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSettingsMenuOpen((prev) => !prev)}
+                    aria-expanded={settingsMenuOpen}
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                      isSettingsSubActive
+                        ? 'bg-rose-50/90 text-rose-800 border border-rose-200'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Settings
+                        className={`h-4 w-4 shrink-0 ${
+                          isSettingsSubActive ? 'text-rose-600' : 'text-rose-500/80'
+                        }`}
+                      />
+                      <span className="min-w-0 leading-snug">Pengaturan</span>
+                    </span>
+                    {settingsMenuOpen ? (
+                      <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                    )}
+                  </button>
+
+                  {settingsMenuOpen && (
+                    <div className="ml-3 pl-2.5 border-l border-slate-200 space-y-1">
+                      {visibleSettingsSubItems.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const active = activeTab === sub.id;
+                        const style = TAB_THEME[sub.id];
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => handleNavigate(sub.id)}
+                            className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
+                              active
+                                ? style.activeNav
+                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
+                          >
+                            <SubIcon
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                active ? style.activeIcon : style.idleIcon
+                              }`}
+                            />
+                            <span className="min-w-0 leading-snug">{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {perms.allowedTabs.includes('guide') && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('guide')}
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                    activeTab === 'guide'
+                      ? TAB_THEME.guide.activeNav
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <BookOpen
+                    className={`h-4 w-4 shrink-0 ${
+                      activeTab === 'guide'
+                        ? TAB_THEME.guide.activeIcon
+                        : TAB_THEME.guide.idleIcon
+                    }`}
+                  />
+                  <span className="min-w-0 leading-snug">Buku Panduan</span>
+                </button>
+              )}
+
+            </nav>
+
+            {perms.allowedTabs.includes('about') && (
+              <div className="border-t border-slate-100 p-3">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('about')}
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                    activeTab === 'about'
+                      ? TAB_THEME.about.activeNav
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <Info
+                    className={`h-4 w-4 shrink-0 ${
+                      activeTab === 'about'
+                        ? TAB_THEME.about.activeIcon
+                        : TAB_THEME.about.idleIcon
+                    }`}
+                  />
+                  <span className="min-w-0 leading-snug">Tentang Aplikasi</span>
+                </button>
+              </div>
+            )}
+          </aside>
+
+          {/* Clickable Top-Right User Account Dropdown */}
+          {userMenuOpen && (
+            <div
+              ref={userMenuDropdownRef}
+              role="menu"
+              aria-label="Informasi pengguna dan akun"
+              className="fixed top-[58px] right-3 lg:top-[68px] lg:right-8 z-50 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl space-y-3 no-print"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setUserProfileOpen(true);
+                }}
+                className="flex w-full items-start justify-between gap-2 border-b border-slate-100 pb-3 text-left rounded-xl hover:bg-slate-50 p-1.5 -m-1.5 transition-colors"
+                title="Buka Profil Pengguna"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 font-bold text-sm">
+                    {(userProfile.displayName || userProfile.email || 'U')
+                      .slice(0, 1)
+                      .toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {userProfile.displayName}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {userProfile.email}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${currentRoleMeta.badgeClass}`}
+                >
+                  {currentRoleMeta.shortLabel}
+                </span>
+              </button>
+
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setUserProfileOpen(true);
+                  }}
+                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-teal-200 bg-teal-50/60 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100/70 transition-colors"
+                >
+                  <UserCheck className="h-4 w-4 text-teal-600 shrink-0" />
+                  <span>Profil Pengguna</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+                    setUserMenuOpen(false);
+                  }}
+                  className="flex min-h-[40px] w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {theme === 'dark' ? (
+                      <Sun className="h-4 w-4 text-amber-500 shrink-0" />
+                    ) : (
+                      <Moon className="h-4 w-4 text-indigo-600 shrink-0" />
+                    )}
+                    <span>Tema: {theme === 'dark' ? 'Gelap' : 'Terang (Putih)'}</span>
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                    Ganti
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setChangePasswordOpen(true);
+                  }}
+                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <KeyRound className="h-4 w-4 text-indigo-600 shrink-0" />
+                  <span>Ubah Password</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleLogout}
+                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50/50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100/70 transition-colors"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>Keluar Akun</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Clickable Top-Right Settings Dropdown */}
+          {topSettingsMenuOpen && visibleSettingsSubItems.length > 0 && (
+            <div
+              ref={topSettingsDropdownRef}
+              role="menu"
+              aria-label="Menu Pengaturan"
+              className="fixed top-[58px] right-3 lg:top-[68px] lg:right-20 z-50 w-64 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1 no-print"
+            >
+              <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800 mb-1">
+                <Settings className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Menu Pengaturan
+                </span>
+              </div>
+              {visibleSettingsSubItems.map((sub) => {
+                const SubIcon = sub.icon;
+                const active = activeTab === sub.id;
+                const style = TAB_THEME[sub.id];
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleNavigate(sub.id)}
+                    className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
+                      active
+                        ? style.activeNav
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <SubIcon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? style.activeIcon : style.idleIcon
+                      }`}
+                    />
+                    <span className="min-w-0 leading-snug">{sub.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Main Content Area */}
+          <div className="flex-1 min-w-0 overflow-x-clip lg:h-screen lg:overflow-y-auto flex flex-col">
+            {/* Mobile Compact Sticky Top Header */}
+            <header className="sticky top-0 z-30 flex min-h-[52px] pt-safe items-center justify-between gap-1.5 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-2 backdrop-blur-md shadow-2xs lg:hidden no-print">
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setTopSettingsMenuOpen(false);
+                    setMobileMenuOpen((prev) => !prev);
+                  }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100"
+                  aria-label="Buka atau tutup menu samping"
+                  title="Menu Samping"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('home')}
+                  className="flex items-center gap-1.5 min-w-0 text-left rounded-xl px-1 py-0.5 hover:bg-slate-100 transition-colors"
+                  title="Kembali ke Dashboard"
+                >
+                  <BrandLogo
+                    logoDataUrl={settings.customLogo}
+                    appName={settings.appName}
+                    size="sm"
+                  />
+                  <span className="min-w-0 flex flex-col leading-tight">
+                    <span className="text-sm font-extrabold text-slate-900 dark:text-slate-100 whitespace-normal break-words leading-tight">
+                      {settings.appName}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-normal break-words leading-tight">
+                      {settings.schoolName}
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                {perms.canManageGoogleSheets && isSheetConnected && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={Boolean(syncingSheets)}
+                      onClick={handleHeaderPushSheets}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-teal-700 hover:bg-teal-50 disabled:opacity-60"
+                      aria-label="Kirim ke Spreadsheet"
+                      title="Kirim ke Spreadsheet"
+                    >
+                      <CloudUpload
+                        className={`h-4 w-4 ${syncingSheets === 'push' ? 'animate-pulse' : ''}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(syncingSheets)}
+                      onClick={handleHeaderPullSheets}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
+                      aria-label="Tarik dari Spreadsheet"
+                      title="Tarik dari Spreadsheet"
+                    >
+                      <CloudDownload
+                        className={`h-4 w-4 ${syncingSheets === 'pull' ? 'animate-bounce' : ''}`}
+                      />
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setTopSettingsMenuOpen(false);
+                    setNotifOpen(true);
+                  }}
+                  className="relative flex h-9 w-9 items-center justify-center rounded-xl text-amber-700 hover:bg-amber-50"
+                  aria-label="Notifikasi Servis"
+                  title="Notifikasi Servis"
+                >
+                  <Bell className="h-4 w-4" />
+                  {dueMaintenanceItems.length > 0 && (
+                    <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 font-mono-tabular text-[10px] font-bold text-white">
+                      {dueMaintenanceItems.length}
+                    </span>
+                  )}
+                </button>
+
+                {visibleSettingsSubItems.length > 0 && (
+                  <button
+                    ref={mobileSettingsTriggerRef}
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setTopSettingsMenuOpen((prev) => !prev);
+                    }}
+                    aria-expanded={topSettingsMenuOpen}
+                    aria-label="Menu Pengaturan"
+                    title="Pengaturan"
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors shrink-0 ${
+                      topSettingsMenuOpen || isSettingsSubActive
+                        ? 'border-rose-300 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Settings className="h-4 w-4" />
+                  </button>
+                )}
+
+                <button
+                  ref={mobileUserTriggerRef}
+                  type="button"
+                  onClick={() => {
+                    setTopSettingsMenuOpen(false);
+                    setUserMenuOpen((prev) => !prev);
+                  }}
+                  aria-expanded={userMenuOpen}
+                  aria-label="Informasi Pengguna"
+                  title={`${userProfile.displayName} (${currentRoleMeta.label})`}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-teal-700 hover:bg-slate-100 shrink-0"
+                >
+                  <UserIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </header>
+
+            {/* Desktop Sticky Top Bar */}
+            <header className="sticky top-0 z-30 hidden lg:flex h-16 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-6 xl:px-8 backdrop-blur-md shadow-2xs no-print">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setTopSettingsMenuOpen(false);
+                    toggleDesktopSidebar();
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0"
+                  aria-label={sidebarOpen ? 'Tutup menu samping' : 'Buka menu samping'}
+                  title={sidebarOpen ? 'Tutup Menu Samping' : 'Buka Menu Samping'}
+                >
+                  {sidebarOpen ? (
+                    <PanelLeftClose className="h-4 w-4 text-slate-600" />
+                  ) : (
+                    <>
+                      <PanelLeftOpen className="h-4 w-4 text-teal-600" />
+                      <span>Menu</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('home')}
+                  className="flex items-center gap-2 min-w-0 rounded-xl px-2 py-1 -mx-2 hover:bg-slate-100 transition-colors text-left"
+                  title="Kembali ke Dashboard"
+                >
+                  {!sidebarOpen && (
+                    <>
+                      <BrandLogo
+                        logoDataUrl={settings.customLogo}
+                        appName={settings.appName}
+                        size="sm"
+                      />
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-slate-100 whitespace-normal break-words leading-tight">
+                        {settings.appName}
+                      </span>
+                      <span className="text-slate-300 shrink-0">·</span>
+                    </>
+                  )}
+                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-normal break-words leading-tight">
+                    {settings.schoolName}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {perms.canManageGoogleSheets && isSheetConnected && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={Boolean(syncingSheets)}
+                      onClick={handleHeaderPushSheets}
+                      title="Kirim seluruh data aplikasi ke Google Spreadsheet"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-600 px-2.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <CloudUpload className="h-3.5 w-3.5" />
+                      <span className="hidden xl:inline">
+                        {syncingSheets === 'push' ? 'Mengirim...' : 'Kirim ke Sheets'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(syncingSheets)}
+                      onClick={handleHeaderPullSheets}
+                      title="Tarik data terbaru dari Google Spreadsheet"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <CloudDownload className="h-3.5 w-3.5" />
+                      <span className="hidden xl:inline">
+                        {syncingSheets === 'pull' ? 'Menarik...' : 'Tarik dari Sheets'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setTopSettingsMenuOpen(false);
+                    setNotifOpen(true);
+                  }}
+                  title="Notifikasi Servis"
+                  aria-label="Notifikasi Servis"
+                  className="relative inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-amber-200 bg-amber-50/70 text-amber-700 hover:bg-amber-100/70 transition-colors shrink-0"
+                >
+                  <Bell className="h-4 w-4 text-amber-600" />
+                  {dueMaintenanceItems.length > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 font-mono-tabular text-[10px] font-bold text-white">
+                      {dueMaintenanceItems.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setTopSettingsMenuOpen(false);
+                    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+                  }}
+                  title={
+                    theme === 'dark'
+                      ? 'Ubah ke Tema Terang (Putih)'
+                      : 'Ubah ke Tema Gelap (Dark)'
+                  }
+                  aria-label="Ganti tema tampilan"
+                  className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+                >
+                  {theme === 'dark' ? (
+                    <Sun className="h-4 w-4 text-amber-400" />
+                  ) : (
+                    <Moon className="h-4 w-4 text-indigo-600" />
+                  )}
+                </button>
+
+                {visibleSettingsSubItems.length > 0 && (
+                  <button
+                    ref={desktopSettingsTriggerRef}
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setTopSettingsMenuOpen((prev) => !prev);
+                    }}
+                    aria-expanded={topSettingsMenuOpen}
+                    aria-label="Menu Pengaturan"
+                    title="Menu Pengaturan"
+                    className={`inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-colors shrink-0 ${
+                      topSettingsMenuOpen || isSettingsSubActive
+                        ? 'border-rose-300 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Settings className="h-4 w-4" />
+                  </button>
+                )}
+
+                <button
+                  ref={desktopUserTriggerRef}
+                  type="button"
+                  onClick={() => {
+                    setTopSettingsMenuOpen(false);
+                    setUserMenuOpen((prev) => !prev);
+                  }}
+                  aria-expanded={userMenuOpen}
+                  aria-label="Informasi Pengguna"
+                  title={`${userProfile.displayName} (${currentRoleMeta.label})`}
+                  className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-teal-700 hover:bg-slate-100 transition-colors shrink-0"
+                >
+                  <UserIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </header>
+
+            {/* Active Page View */}
+            <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+              {/* Global Sync & Date Status Card (hidden on Pengaturan Umum & Kelola Database) */}
+              {activeTab !== 'settings' && activeTab !== 'sheets' && (
+              <div className="mb-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs no-print">
+                <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300 min-w-0">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800 shrink-0">
+                    <Clock className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-medium">
+                        Hari Ini:{' '}
+                        <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                          {formatDateID(todayISO())}
+                        </strong>
+                      </span>
+                      <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
+                      <span>
+                        Sinkronisasi Spreadsheet:{' '}
+                        <strong className="font-medium text-slate-900 dark:text-slate-100">
+                          {settings.lastSyncedAt
+                            ? new Date(settings.lastSyncedAt).toLocaleString('id-ID', {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              })
+                            : 'Belum pernah sinkron'}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
+                      isSheetConnected
+                        ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800'
+                        : 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800'
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isSheetConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span>
+                      {isSheetConnected
+                        ? canAutoSync
+                          ? autoSyncMinutes > 0
+                            ? `Auto-Sync ${autoSyncMinutes >= 60 && autoSyncMinutes % 60 === 0 ? `${autoSyncMinutes / 60}j` : `${autoSyncMinutes}m`}`
+                            : 'Sync Manual'
+                          : 'Sheets Terhubung'
+                        : 'Sheets Belum Terhubung'}
+                    </span>
+                  </span>
+                  {perms.canManageGoogleSheets && (
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('sheets')}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-3 py-1.5 text-xs font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900 transition-colors"
+                    >
+                      <Sheet className="h-3.5 w-3.5" />
+                      <span>Kelola Link Sheet</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              )}
+
+              {(perms.canManageGoogleSheets || perms.canWriteAssets) &&
+                isSheetConnected &&
+                hasPendingSync && (
+                  <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 no-print">
+                    <span>
+                      Ada perubahan data terbaru yang menunggu dikirim ke Google Spreadsheet{' '}
+                      <strong>{settings.spreadsheetTitle || ''}</strong>
+                      {canAutoSync && autoSyncMinutes > 0
+                        ? ` (otomatis disimpan setiap ${autoSyncMinutes} menit).`
+                        : '.'}
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {canAutoSync && (
+                        <button
+                          type="button"
+                          disabled={Boolean(syncingSheets)}
+                          onClick={handleHeaderPushSheets}
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60 whitespace-nowrap"
+                        >
+                          <CloudUpload className="h-3.5 w-3.5" />
+                          <span>{syncingSheets === 'push' ? 'Mengirim...' : 'Kirim Sekarang'}</span>
+                        </button>
+                      )}
+                      {perms.canManageGoogleSheets && (
+                        <button
+                          type="button"
+                          onClick={() => handleNavigate('sheets')}
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap"
+                        >
+                          <Sheet className="h-3.5 w-3.5" />
+                          <span>Pengaturan Sheets</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+              {activeTab === 'home' && (
+                <DashboardView
+                  settings={settings}
+                  locations={locations}
+                  items={items}
+                  onNavigate={handleNavigate}
+                  onSelectItem={(item) => setDetailItem(item)}
+                  onOpenNotifications={() => setNotifOpen(true)}
+                  onViewDamagedItems={() => {
+                    if (!perms.allowedTabs.includes('items')) {
+                      handleNavigate('reports');
+                      return;
+                    }
+                    setRoomFilterId('ALL');
+                    setConditionFilter('DAMAGED');
+                    setMaintenanceFilter('ALL');
+                    handleNavigate('items');
+                  }}
+                  onViewMaintenanceStatus={(status) => {
+                    if (!perms.allowedTabs.includes('items')) {
+                      handleNavigate('reports');
+                      return;
+                    }
+                    setRoomFilterId('ALL');
+                    setConditionFilter('ALL');
+                    setMaintenanceFilter(status);
+                    handleNavigate('items');
+                  }}
+                  onViewCondition={(condition) => {
+                    if (!perms.allowedTabs.includes('items')) {
+                      handleNavigate('reports');
+                      return;
+                    }
+                    setRoomFilterId('ALL');
+                    setConditionFilter(condition);
+                    setMaintenanceFilter('ALL');
+                    handleNavigate('items');
+                  }}
+                  canOpenAssets={perms.allowedTabs.includes('items')}
+                  userRoleLabel={currentRoleMeta.label}
+                />
+              )}
+
+              {activeTab === 'items' && perms.allowedTabs.includes('items') && (
+                <>
+                  <GlobalSearchBar
+                    query={globalSearchQuery}
+                    onQueryChange={setGlobalSearchQuery}
+                    searchField={searchField}
+                    onSearchFieldChange={setSearchField}
+                    items={items}
+                    locations={locations}
+                    activeTab={activeTab}
+                    onJumpToInventory={() => handleNavigate('items')}
+                    onSelectItem={(item) => setDetailItem(item)}
+                    onOpenQRScanner={() => setQrScannerOpen(true)}
+                  />
+                  <InventoryView
+                    items={items}
+                    locations={locations}
+                    itemCategories={settings.itemCategories}
+                    reminderDaysBefore={settings.reminderDaysBefore}
+                    searchQuery={globalSearchQuery}
+                    searchField={searchField}
+                    onSearchQueryChange={setGlobalSearchQuery}
+                    roomFilterId={roomFilterId}
+                    onRoomFilterChange={setRoomFilterId}
+                    conditionFilter={conditionFilter}
+                    onConditionFilterChange={setConditionFilter}
+                    maintenanceFilter={maintenanceFilter}
+                    onMaintenanceFilterChange={setMaintenanceFilter}
+                    onAddItem={() => {
+                      setEditingItem(null);
+                      setCopyItem(null);
+                      setItemFormOpen(true);
+                    }}
+                    onOpenFastRoomInput={
+                      perms.canWriteAssets
+                        ? () => {
+                            const selectedRoom =
+                              roomFilterId !== 'ALL'
+                                ? locationMap.get(roomFilterId) ?? null
+                                : null;
+                            setFastInputRoom(selectedRoom);
+                            setFastInputOpen(true);
+                          }
+                        : undefined
+                    }
+                    onSelectItem={(item) => setDetailItem(item)}
+                    onCopyItem={(item) => {
+                      setEditingItem(null);
+                      setCopyItem(item);
+                      setItemFormOpen(true);
+                    }}
+                    onShowQR={(item) => {
+                      const room = locationMap.get(item.locationId);
+                      setQrModal({
+                        title: item.name,
+                        code: item.code,
+                        subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
+                        typeLabel: 'Aset',
+                      });
+                    }}
+                    onPrintMaintenanceCard={handlePrintMaintenanceCard}
+                    onOpenBatchQR={() =>
+                      setBatchQrState({
+                        open: true,
+                        scope: 'items',
+                        roomId: roomFilterId,
+                      })
+                    }
+                    canDelete={perms.canDeleteAssets}
+                    canBulkEdit={perms.canWriteAssets}
+                    onBulkUpdateItems={handleBulkUpdateItems}
+                    onBulkDeleteItems={handleBulkDeleteItems}
+                    recentItemIds={recentItemIds}
+                  />
+                </>
+              )}
+
+              {activeTab === 'locations' && perms.allowedTabs.includes('locations') && (
+                <LocationsView
+                  locations={locations}
+                  items={items}
+                  roomCategories={settings.roomCategories}
+                  roomFloors={settings.roomFloors}
+                  onAddRoom={() => {
+                    setEditingRoom(null);
+                    setCopyRoom(null);
+                    setRoomFormOpen(true);
+                  }}
+                  onEditRoom={(room) => {
+                    setCopyRoom(null);
+                    setEditingRoom(room);
+                    setRoomFormOpen(true);
+                  }}
+                  onCopyRoom={(room) => {
+                    setEditingRoom(null);
+                    setCopyRoom(room);
+                    setRoomFormOpen(true);
+                  }}
+                  onDeleteRoom={handleRequestDeleteRoom}
+                  onViewRoomItems={(roomId) => handleNavigate('items', roomId)}
+                  onShowRoomQR={(room) => {
+                    setQrModal({
+                      title: room.name,
+                      code: room.code,
+                      subtitle: `${room.category} · ${room.floor}`,
+                      typeLabel: 'Ruangan',
+                    });
+                  }}
+                  onDownloadRoomPDF={handleDownloadRoomPDF}
+                  onOpenQRScanner={() => setQrScannerOpen(true)}
+                  onOpenBatchQR={() =>
+                    setBatchQrState({
+                      open: true,
+                      scope: 'rooms',
+                      roomId: 'ALL',
+                    })
+                  }
+                  canDelete={perms.canDeleteAssets}
+                  canBulkEdit={perms.canWriteAssets}
+                  onBulkUpdateRooms={handleBulkUpdateRooms}
+                  onBulkDeleteRooms={handleBulkDeleteRooms}
+                  recentRoomIds={recentRoomIds}
+                />
+              )}
+
+              {activeTab === 'reports' && perms.allowedTabs.includes('reports') && (
+                <ReportsView
+                  settings={settings}
+                  locations={locations}
+                  items={items}
+                  onSaveSettings={handleSaveSettings}
+                  onOpenBatchQR={() =>
+                    setBatchQrState({
+                      open: true,
+                      scope: 'both',
+                      roomId: 'ALL',
+                    })
+                  }
+                  canEditSignatures={perms.canEditReportSignatures}
+                  currentUser={userProfile}
+                  users={users}
+                  onOpenSheetsSettings={
+                    perms.allowedTabs.includes('sheets')
+                      ? () => handleNavigate('sheets')
+                      : undefined
+                  }
+                  onNotify={(msg, type) => showToast(msg, type ?? 'success')}
+                />
+              )}
+
+              {activeTab === 'sheets' && perms.allowedTabs.includes('sheets') && (
+                <GoogleSheetsView
+                  settings={settings}
+                  locations={locations}
+                  items={items}
+                  maintenanceLogs={maintenanceLogs}
+                  users={users}
+                  onApplyDriveSyncResult={handleApplyDriveSyncResult}
+                  onReplaceAllFromSheet={handleReplaceAllFromSheet}
+                  onNotify={(msg, type) => showToast(msg, type ?? 'success')}
+                  onUpdateSettings={async (patch) => {
+                    await handleSaveSettings({
+                      ...settings,
+                      ...patch,
+                      updatedAt: new Date().toISOString(),
+                    });
+                  }}
+                />
+              )}
+
+              {activeTab === 'backup' && perms.allowedTabs.includes('backup') && (
+                <BackupRestoreView
+                  settings={settings}
+                  locations={locations}
+                  items={items}
+                  maintenanceLogs={maintenanceLogs}
+                  users={users}
+                  lastBackupAt={lastBackupAt}
+                  onExportBackup={handleExportBackup}
+                  onImportBackup={handleImportBackup}
+                  onClearAllToZero={handleClearAllToZero}
+                  onResetTemplate={handleResetTemplate}
+                  onOpenGoogleSheets={() => handleNavigate('sheets')}
+                />
+              )}
+
+              {activeTab === 'settings' && perms.allowedTabs.includes('settings') && (
+                <SettingsView
+                  settings={settings}
+                  itemCodes={items.map((i) => i.code)}
+                  roomCodes={locations.map((l) => l.code)}
+                  onSaveSettings={handleSaveSettings}
+                  dueMaintenanceCount={dueMaintenanceItems.length}
+                  onRunMaintenancePushCheck={() => runMaintenancePushCheck(true)}
+                  onOpenAbout={() => handleNavigate('about')}
+                  onOpenGuide={() => handleNavigate('guide')}
+                  theme={theme}
+                  onChangeTheme={setTheme}
+                />
+              )}
+
+              {activeTab === 'signatures' && perms.allowedTabs.includes('signatures') && (
+                <section className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h1 className="text-xl font-bold text-slate-900">
+                        Pejabat Penandatangan &amp; Tanda Tangan Laporan
+                      </h1>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Atur pejabat sekolah beserta stempel QR atau gambar tanda tangan untuk seluruh laporan PDF resmi.
+                      </p>
+                    </div>
+                  </div>
+
+                  {sigError && (
+                    <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                      <span>{sigError}</span>
+                    </div>
+                  )}
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+                    <ReportSignaturesEditor
+                      value={signatureDraft}
+                      schoolName={settings.schoolName}
+                      onChange={(next) => {
+                        setSigError(null);
+                        setSignatureDraft(next);
+                      }}
+                      onError={(msg) => setSigError(msg)}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSigError(null);
+                          setSignatureDraft(settings.reportSignatures);
+                        }}
+                        className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Reset Perubahan
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingSignatures}
+                        onClick={async () => {
+                          setSavingSignatures(true);
+                          setSigError(null);
+                          try {
+                            await handleSaveSettings({
+                              ...settings,
+                              reportSignatures: signatureDraft,
+                              updatedAt: new Date().toISOString(),
+                            });
+                          } catch (err) {
+                            setSigError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Gagal menyimpan pengaturan tanda tangan.'
+                            );
+                          } finally {
+                            setSavingSignatures(false);
+                          }
+                        }}
+                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                      >
+                        <Save className="h-4 w-4" />
+                        <span>
+                          {savingSignatures
+                            ? 'Menyimpan...'
+                            : 'Simpan Pejabat & Tanda Tangan'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {activeTab === 'users' && perms.allowedTabs.includes('users') && (
+                <UserManagementView
+                  currentUser={userProfile}
+                  users={users}
+                  spreadsheetId={settings.spreadsheetId}
+                  appsScriptUrl={settings.appsScriptUrl}
+                  canManageUsers={perms.canManageUsers}
+                  canResetOtherUsersPassword={perms.canResetOtherUsersPassword}
+                  onCreateUser={handleCreateUser}
+                  onUpdateUser={handleUpdateUser}
+                  onResetUserPassword={handleResetUserPassword}
+                  onDeleteUser={handleDeleteUser}
+                  onSyncUsersToSheet={
+                    isSheetConnected ? handleSyncUsersToSheet : undefined
+                  }
+                  onNotify={showToast}
+                />
+              )}
+
+              {activeTab === 'guide' && perms.allowedTabs.includes('guide') && (
+                <UserGuideView settings={settings} />
+              )}
+
+              {activeTab === 'about' && perms.allowedTabs.includes('about') && (
+                <AboutView
+                  settings={settings}
+                  onOpenGuide={() => handleNavigate('guide')}
+                />
+              )}
+            </main>
+          </div>
+        </div>
+
+        {/* Mobile Bottom Tab Navigation */}
+        <nav
+          aria-label="Navigasi utama"
+          className={`fixed bottom-0 left-0 right-0 z-40 grid min-h-[56px] py-1 pb-safe ${mobileGridClass} border-t border-slate-200 bg-white/95 backdrop-blur-md lg:hidden no-print`}
+        >
+          {visibleNavItems.map((nav) => {
+            const Icon = nav.icon;
+            const active = activeTab === nav.id;
+            const style = TAB_THEME[nav.id];
+            return (
+              <button
+                key={nav.id}
+                type="button"
+                onClick={() => handleNavigate(nav.id)}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-lg mx-0.5 transition-colors ${
+                  active ? style.mobileActive : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? style.activeIcon : style.idleIcon}`} />
+                <span className="max-w-full truncate px-0.5 text-[10px] font-semibold tracking-tight whitespace-nowrap">
+                  {nav.mobileLabel ?? nav.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Modals & Drawers */}
+        {perms.canWriteAssets && (
+          <ItemFormModal
+            isOpen={itemFormOpen}
+            onClose={() => {
+              setItemFormOpen(false);
+              setEditingItem(null);
+              setCopyItem(null);
+            }}
+            onSave={handleSaveItem}
+            onImportItems={handleImportItemsBatch}
+            initialItem={editingItem}
+            copyFromItem={copyItem}
+            locations={locations}
+            existingCodes={items.map((i) => i.code)}
+            existingItems={items}
+            defaultLocationId={roomFilterId !== 'ALL' ? roomFilterId : undefined}
+            itemCategories={settings.itemCategories}
+            itemCodePrefix={settings.itemCodePrefix ?? 'INV-SKL'}
+            itemCodeCounter={settings.itemCodeCounter ?? 0}
+            onAddItemCategory={perms.canEditSettings ? handleAddItemCategory : undefined}
+          />
+        )}
+
+        {perms.canWriteAssets && (
+          <RoomFastInputModal
+            isOpen={fastInputOpen}
+            onClose={() => {
+              setFastInputOpen(false);
+              setFastInputRoom(null);
+            }}
+            initialRoom={fastInputRoom}
+            locations={locations}
+            existingCodes={items.map((i) => i.code)}
+            itemCategories={settings.itemCategories}
+            itemCodePrefix={settings.itemCodePrefix ?? 'INV-SKL'}
+            itemCodeCounter={settings.itemCodeCounter ?? 0}
+            onSaveSingleItem={handleFastRoomSaveItem}
+            onAddItemCategory={perms.canEditSettings ? handleAddItemCategory : undefined}
+          />
+        )}
+
+        <ItemDetailModal
+          item={detailItem}
+          room={detailItem ? locationMap.get(detailItem.locationId) : undefined}
+          logs={maintenanceLogs}
+          reminderDaysBefore={settings.reminderDaysBefore}
+          onClose={() => setDetailItem(null)}
+          onEdit={(item) => {
+            setCopyItem(null);
+            setEditingItem(item);
+            setItemFormOpen(true);
+          }}
+          onCopy={(item) => {
+            setEditingItem(null);
+            setCopyItem(item);
+            setItemFormOpen(true);
+          }}
+          onDelete={handleRequestDeleteItem}
+          onShowQR={(item) => {
+            const room = locationMap.get(item.locationId);
+            setQrModal({
+              title: item.name,
+              code: item.code,
+              subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
+              typeLabel: 'Aset',
+            });
+          }}
+          onPrintMaintenanceCard={handlePrintMaintenanceCard}
+          onUpdateItemPhoto={handleUpdateItemPhoto}
+          onRecordMaintenance={handleRecordMaintenance}
+          canEdit={perms.canWriteAssets}
+          canDelete={perms.canDeleteAssets}
+        />
+
+        {perms.canWriteAssets && (
+          <RoomFormModal
+            isOpen={roomFormOpen}
+            onClose={() => {
+              setRoomFormOpen(false);
+              setEditingRoom(null);
+              setCopyRoom(null);
+            }}
+            onSave={handleSaveRoom}
+            onImportRooms={handleImportRoomsBatch}
+            initialRoom={editingRoom}
+            copyFromRoom={copyRoom}
+            existingCodes={locations.map((l) => l.code)}
+            existingLocations={locations}
+            roomCategories={settings.roomCategories}
+            roomFloors={settings.roomFloors}
+            existingFloors={locations.map((l) => l.floor)}
+            roomCodePrefix={settings.roomCodePrefix ?? 'R'}
+            roomCodeCounter={settings.roomCodeCounter ?? 0}
+            onAddRoomCategory={perms.canEditSettings ? handleAddRoomCategory : undefined}
+            onAddRoomFloor={perms.canEditSettings ? handleAddRoomFloor : undefined}
+          />
+        )}
+
+        <QRLabelModal
+          isOpen={!!qrModal}
+          onClose={() => setQrModal(null)}
+          title={qrModal?.title ?? ''}
+          code={qrModal?.code ?? ''}
+          subtitle={qrModal?.subtitle ?? ''}
+          schoolName={settings.schoolName}
+          typeLabel={qrModal?.typeLabel ?? 'Aset'}
+        />
+
+        <QRScannerModal
+          isOpen={qrScannerOpen}
+          onClose={() => setQrScannerOpen(false)}
+          items={items}
+          locations={locations}
+          onFoundItem={(item) => {
+            setDetailItem(item);
+            showToast(`Aset ditemukan: ${item.name} (${item.code})`);
+          }}
+          onFoundRoom={(room) => {
+            setGlobalSearchQuery('');
+            handleNavigate('items', room.id);
+            showToast(`Menampilkan aset di ruangan ${room.name} (${room.code})`);
+          }}
+          onFallbackSearch={(codeQuery) => {
+            setSearchField('all');
+            setGlobalSearchQuery(codeQuery);
+            handleNavigate('items');
+          }}
+        />
+
+        <BatchQRPrintModal
+          isOpen={batchQrState.open}
+          onClose={() => setBatchQrState((prev) => ({ ...prev, open: false }))}
+          initialScope={batchQrState.scope}
+          initialRoomFilterId={batchQrState.roomId}
+          items={items}
+          locations={locations}
+          settings={settings}
+        />
+
+        <NotificationDrawer
+          isOpen={notifOpen}
+          onClose={() => setNotifOpen(false)}
+          items={items}
+          locations={locations}
+          reminderDaysBefore={settings.reminderDaysBefore}
+          onSelectItem={(item) => setDetailItem(item)}
+          onQuickCompleteMaintenance={handleQuickCompleteMaintenance}
+          canQuickComplete={perms.canWriteAssets}
+        />
+
+
+
+        <ChangePasswordModal
+          isOpen={changePasswordOpen}
+          onClose={() => setChangePasswordOpen(false)}
+          currentUser={userProfile}
+          onChangePassword={handleChangeOwnPassword}
+          onNotify={showToast}
+        />
+
+        <UserProfileModal
+          isOpen={userProfileOpen}
+          onClose={() => setUserProfileOpen(false)}
+          userProfile={userProfile}
+          settings={settings}
+          onOpenChangePassword={() => setChangePasswordOpen(true)}
+          onUpdateOwnProfile={handleUpdateOwnProfile}
+        />
+
+        {/* Pull From Spreadsheet Confirmation Modal */}
+        {confirmPullSheets && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+            onClick={() => setConfirmPullSheets(false)}
+          >
+            <div
+              className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
+                    <CloudDownload className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Tarik Data dari Spreadsheet?
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmPullSheets(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Data ruangan, aset, riwayat perawatan, pengaturan, dan daftar pengguna di perangkat ini akan{' '}
+                <strong>diganti dengan versi terbaru</strong> dari Google Spreadsheet{' '}
+                <strong>{settings.spreadsheetTitle || ''}</strong>.
+                {hasPendingSync
+                  ? ' Perubahan lokal yang belum dikirim akan tertimpa jika Anda melanjutkan.'
+                  : ''}
+              </p>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmPullSheets(false)}
+                  className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={executeHeaderPullSheets}
+                  className="min-h-[42px] rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  Ya, Tarik Data
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {confirmDelete && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+            onClick={() => setConfirmDelete(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-base font-bold text-slate-900">
+                  {confirmDelete.title}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {confirmDelete.description}
+              </p>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(null)}
+                  className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  className="min-h-[42px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  Ya, Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Toast Feedback */}
+        {toast && (
+          <div
+            role="status"
+            className={`no-print fixed top-20 lg:top-5 right-4 z-50 flex max-w-sm items-center gap-2 rounded-xl border bg-white px-4 py-3 text-xs font-semibold text-slate-900 shadow-lg ${
+              toast.type === 'error'
+                ? 'border-rose-200'
+                : toast.type === 'info'
+                  ? 'border-sky-200'
+                  : 'border-emerald-200'
+            }`}
+          >
+            {toast.type === 'error' ? (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            ) : toast.type === 'info' ? (
+              <Info className="h-4 w-4 shrink-0 text-sky-600" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            )}
+            <span>{toast.msg}</span>
+          </div>
+        )}
+
+        <OfflineIndicator />
+      </div>
+    </PullToRefresh>
+  );
+}

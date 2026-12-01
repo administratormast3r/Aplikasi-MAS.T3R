@@ -1050,7 +1050,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Horizontal Bar Chart: Asset Distribution */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800 mt-0.5">
@@ -1068,12 +1068,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
-              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+            <div className="flex flex-col sm:items-end gap-1.5 w-full sm:w-auto shrink-0">
+              <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
                   onClick={() => setChartGroupBy('category')}
-                  className={`rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] sm:min-h-[30px] rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
                     chartGroupBy === 'category'
                       ? 'bg-teal-600 text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1084,7 +1084,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setChartGroupBy('room')}
-                  className={`rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] sm:min-h-[30px] rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
                     chartGroupBy === 'room'
                       ? 'bg-teal-600 text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1094,11 +1094,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
               </div>
 
-              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+              <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
                   onClick={() => setChartMetric('value')}
-                  className={`rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] sm:min-h-[30px] rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
                     chartMetric === 'value'
                       ? 'bg-indigo-600 text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1109,7 +1109,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setChartMetric('units')}
-                  className={`rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  className={`min-h-[38px] sm:min-h-[30px] rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
                     chartMetric === 'units'
                       ? 'bg-indigo-600 text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1189,32 +1189,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Actionable Operational Split: Alerts & Top Room Valuations */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Prioritas Perhatian: Servis & Aset Rusak */}
-        <section className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <section className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-            <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 text-xs font-bold">
+            <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 text-xs font-bold w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setAlertTab('maintenance')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors whitespace-nowrap ${
+                className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 transition-colors whitespace-nowrap ${
                   alertTab === 'maintenance'
                     ? 'bg-amber-500 text-white'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
                 <Wrench className="h-3.5 w-3.5 shrink-0" />
-                <span>Jadwal Servis ({dueItems.length})</span>
+                <span className="truncate">Jadwal Servis ({dueItems.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setAlertTab('damaged')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors whitespace-nowrap ${
+                className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 transition-colors whitespace-nowrap ${
                   alertTab === 'damaged'
                     ? 'bg-rose-600 text-white'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
               >
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                <span>Aset Rusak ({damagedCount})</span>
+                <span className="truncate">Aset Rusak ({damagedCount})</span>
               </button>
             </div>
 
@@ -1222,7 +1222,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={alertTab === 'maintenance' ? onOpenNotifications : onViewDamagedItems}
-                className="inline-flex min-h-[34px] items-center gap-1 self-start sm:self-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+                className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 self-start sm:self-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
               >
                 <span>Kelola Semua</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1569,7 +1569,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   setMaintenanceTableFilter(btn.id);
                   setShowAllMaintenanceRows(false);
                 }}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                className={`inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                   isSelected ? btn.active : btn.inactive
                 }`}
               >

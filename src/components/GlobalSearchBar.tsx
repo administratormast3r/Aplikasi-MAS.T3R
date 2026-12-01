@@ -105,7 +105,13 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
             placeholder={placeholderText}
             aria-label="Input pencarian aset global"
             className={`min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 ${
-              onOpenQRScanner ? 'pr-36 sm:pr-52' : 'pr-24'
+              onOpenQRScanner
+                ? query
+                  ? 'pr-36 sm:pr-52'
+                  : 'pr-14 sm:pr-32'
+                : query
+                ? 'pr-24'
+                : 'pr-4'
             } text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20`}
           />
 
@@ -152,7 +158,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => onSearchFieldChange(opt.id)}
-                  className={`min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[38px] sm:min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-teal-600 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'

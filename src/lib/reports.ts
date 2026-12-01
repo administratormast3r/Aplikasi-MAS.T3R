@@ -310,6 +310,7 @@ async function loadImageForPdf(src: string): Promise<LoadedImageInfo | null> {
 async function resolveSignatureAssetForPdf(
   mode: SignatureMode,
   imageDataUrl: string | null,
+  qrImageDataUrl: string | null,
   roleLabel: string,
   personName: string,
   personNip: string,
@@ -321,6 +322,10 @@ async function resolveSignatureAssetForPdf(
     if (loaded) return { kind: 'image', info: loaded };
   }
   if (mode === 'qr') {
+    if (qrImageDataUrl) {
+      const loadedCustomQr = await loadImageForPdf(qrImageDataUrl);
+      if (loadedCustomQr) return { kind: 'qr', info: loadedCustomQr };
+    }
     const payload = [
       'PENGESAHAN LAPORAN INVENTARIS',
       `Jabatan: ${roleLabel}`,
@@ -976,6 +981,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
     resolveSignatureAssetForPdf(
       sigConfig.principalSignatureMode,
       sigConfig.principalSignatureImage,
+      sigConfig.principalQrImage ?? null,
       'Kepala Sekolah',
       sigConfig.principalName,
       sigConfig.principalNip,
@@ -985,6 +991,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
     resolveSignatureAssetForPdf(
       sigConfig.vicePrincipalSignatureMode,
       sigConfig.vicePrincipalSignatureImage,
+      sigConfig.vicePrincipalQrImage ?? null,
       'Wakil Kepala Sekolah Bidang Sarana Prasarana',
       sigConfig.vicePrincipalSarprasName,
       sigConfig.vicePrincipalNip,
@@ -994,6 +1001,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
     resolveSignatureAssetForPdf(
       sigConfig.adminSarprasSignatureMode,
       sigConfig.adminSarprasSignatureImage,
+      sigConfig.adminSarprasQrImage ?? null,
       'Admin Input Sarana Prasarana',
       sigConfig.adminSarprasName,
       sigConfig.adminSarprasNip,
@@ -1031,14 +1039,22 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
 
     if (asset.info) {
       if (asset.kind === 'qr') {
-        const qrSize = useCompactBottom ? 11.5 : 17;
+        const maxQrH = useCompactBottom ? 11.5 : 16.5;
+        const maxQrW = useCompactBottom ? 26 : 32;
+        const ratio = asset.info.width / Math.max(1, asset.info.height);
+        let drawW = maxQrH * ratio;
+        let drawH = maxQrH;
+        if (drawW > maxQrW) {
+          drawW = maxQrW;
+          drawH = drawW / ratio;
+        }
         doc.addImage(
           asset.info.dataUrl,
           asset.info.format,
-          centerX - qrSize / 2,
-          areaTop + 0.3,
-          qrSize,
-          qrSize
+          centerX - drawW / 2,
+          areaTop + Math.max(0.2, (maxQrH - drawH) / 2),
+          drawW,
+          drawH
         );
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(useCompactBottom ? 5.5 : 6.2);

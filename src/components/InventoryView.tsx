@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Clock,
   Copy,
+  Eye,
   ListChecks,
   MapPin,
   Package,
@@ -29,6 +30,7 @@ import {
 } from '../types/inventory';
 import { formatDateID, formatRupiah, getMaintenanceStatus } from '../lib/utils';
 import { matchesInventorySearch, SearchFilterField } from './GlobalSearchBar';
+import { RowActionItem, RowActionMenu } from './RowActionMenu';
 
 export type ConditionFilter = 'ALL' | ItemCondition | 'DUE_MAINTENANCE' | 'DAMAGED';
 export type MaintenanceFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'AMAN';
@@ -565,51 +567,53 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 2xl:shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 2xl:shrink-0">
             {(canBulkEdit && (onBulkUpdateItems || (canDelete && onBulkDeleteItems))) && (
               <button
                 type="button"
                 onClick={toggleBulkMode}
                 aria-pressed={bulkMode}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                   bulkMode
                     ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
                     : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
                 }`}
               >
                 {bulkMode ? (
-                  <X className="h-4 w-4 text-amber-700" />
+                  <X className="h-4 w-4 text-amber-700 shrink-0" />
                 ) : (
-                  <ListChecks className="h-4 w-4 text-indigo-600" />
+                  <ListChecks className="h-4 w-4 text-indigo-600 shrink-0" />
                 )}
-                <span>{bulkMode ? 'Selesai Pilih Massal' : 'Edit / Hapus Massal'}</span>
+                <span className="truncate">{bulkMode ? 'Selesai Pilih' : 'Edit Massal'}</span>
               </button>
             )}
             <button
               type="button"
               onClick={onOpenBatchQR}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-indigo-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-indigo-800 hover:bg-indigo-50 whitespace-nowrap"
             >
-              <Printer className="h-4 w-4 text-indigo-600" />
-              <span>Cetak Barcode (T&amp;J 121)</span>
+              <Printer className="h-4 w-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Cetak Barcode</span>
             </button>
             {onOpenFastRoomInput && (
               <button
                 type="button"
                 onClick={onOpenFastRoomInput}
                 disabled={locations.length === 0}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
               >
-                <MapPin className="h-4 w-4 text-amber-600" />
-                <span>Input Cepat per Ruang</span>
+                <MapPin className="h-4 w-4 text-amber-600 shrink-0" />
+                <span className="truncate">Input Cepat Ruang</span>
               </button>
             )}
             <button
               type="button"
               onClick={onAddItem}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 whitespace-nowrap"
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-indigo-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 whitespace-nowrap ${
+                !onOpenFastRoomInput ? 'col-span-2 sm:col-span-1' : ''
+              }`}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               <span>Tambah Aset</span>
             </button>
           </div>
@@ -721,7 +725,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   key={btn.id}
                   type="button"
                   onClick={() => setConditionFilter(btn.id)}
-                  className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-indigo-600 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-800'
@@ -746,7 +750,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   key={btn.id}
                   type="button"
                   onClick={() => setMaintenanceFilter(btn.id)}
-                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                     active ? btn.activeClass : btn.inactiveClass
                   }`}
                 >
@@ -987,43 +991,45 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </div>
 
                   {!bulkMode && (
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => onSelectItem(item)}
-                        className="inline-flex min-h-[36px] flex-1 items-center justify-center rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 whitespace-nowrap"
-                      >
-                        Detail
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onCopyItem(item)}
-                        className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 whitespace-nowrap"
-                        aria-label={`Salin ${item.name}`}
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Salin</span>
-                      </button>
-                      {onPrintMaintenanceCard && (
-                        <button
-                          type="button"
-                          onClick={() => onPrintMaintenanceCard(item)}
-                          className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-teal-200 bg-teal-50/70 px-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
-                          aria-label={`Kartu Servis ${item.name}`}
-                        >
-                          <ClipboardList className="h-3.5 w-3.5" />
-                          <span>Kartu Servis</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onShowQR(item)}
-                        className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-                        aria-label={`Tampilkan QR ${item.name}`}
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        <span>QR</span>
-                      </button>
+                    <div className="flex items-center justify-end border-t border-slate-100 pt-2.5">
+                      <RowActionMenu
+                        accent="indigo"
+                        fullWidth
+                        ariaLabel={`Aksi untuk ${item.name}`}
+                        items={[
+                          {
+                            id: 'detail',
+                            label: 'Detail Aset',
+                            icon: Eye,
+                            tone: 'primary',
+                            onClick: () => onSelectItem(item),
+                          },
+                          {
+                            id: 'copy',
+                            label: 'Salin / Duplikat Aset',
+                            icon: Copy,
+                            tone: 'indigo',
+                            onClick: () => onCopyItem(item),
+                          },
+                          ...(onPrintMaintenanceCard
+                            ? [
+                                {
+                                  id: 'card',
+                                  label: 'Cetak Kartu Servis',
+                                  icon: ClipboardList,
+                                  tone: 'teal' as const,
+                                  onClick: () => onPrintMaintenanceCard(item),
+                                },
+                              ]
+                            : []),
+                          {
+                            id: 'qr',
+                            label: 'Label QR Aset',
+                            icon: QrCode,
+                            onClick: () => onShowQR(item),
+                          },
+                        ] satisfies RowActionItem[]}
+                      />
                     </div>
                   )}
                 </div>
@@ -1228,43 +1234,44 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           )}
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top text-right">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1 max-w-[155px] xl:max-w-none">
-                            <button
-                              type="button"
-                              onClick={() => onCopyItem(item)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100"
-                              title="Salin / Duplikat Aset"
-                              aria-label={`Salin ${item.name}`}
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </button>
-                            {onPrintMaintenanceCard && (
-                              <button
-                                type="button"
-                                onClick={() => onPrintMaintenanceCard(item)}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-teal-200 bg-teal-50/80 text-teal-800 hover:bg-teal-100"
-                                title="Cetak Kartu Monitoring Perbaikan (Gantung di Barang)"
-                                aria-label={`Kartu Servis ${item.name}`}
-                              >
-                                <ClipboardList className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onShowQR(item)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
-                              title="Label QR"
-                              aria-label={`Label QR ${item.name}`}
-                            >
-                              <QrCode className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onSelectItem(item)}
-                              className="inline-flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
-                            >
-                              Detail
-                            </button>
+                          <div className="inline-flex justify-end">
+                            <RowActionMenu
+                              accent="indigo"
+                              ariaLabel={`Aksi untuk ${item.name}`}
+                              items={[
+                                {
+                                  id: 'detail',
+                                  label: 'Detail Aset',
+                                  icon: Eye,
+                                  tone: 'primary',
+                                  onClick: () => onSelectItem(item),
+                                },
+                                {
+                                  id: 'copy',
+                                  label: 'Salin / Duplikat Aset',
+                                  icon: Copy,
+                                  tone: 'indigo',
+                                  onClick: () => onCopyItem(item),
+                                },
+                                ...(onPrintMaintenanceCard
+                                  ? [
+                                      {
+                                        id: 'card',
+                                        label: 'Cetak Kartu Servis',
+                                        icon: ClipboardList,
+                                        tone: 'teal' as const,
+                                        onClick: () => onPrintMaintenanceCard(item),
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  id: 'qr',
+                                  label: 'Label QR Aset',
+                                  icon: QrCode,
+                                  onClick: () => onShowQR(item),
+                                },
+                              ] satisfies RowActionItem[]}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -1296,7 +1303,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   value={pageSize}
                   onChange={(e) => setPageSize(Number(e.target.value))}
                   aria-label="Batas jumlah tampilan aset"
-                  className="min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[42px] sm:min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
                 >
                   <option value={10}>10 data</option>
                   <option value={20}>20 data</option>
@@ -1312,7 +1319,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-45"
+                  className="inline-flex min-h-[42px] sm:min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 sm:px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-45"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Prev</span>
@@ -1326,7 +1333,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-45"
+                  className="inline-flex min-h-[42px] sm:min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 sm:px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-45"
                 >
                   <span>Next</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -1342,7 +1349,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div
           role="region"
           aria-label="Aksi Edit dan Hapus Massal"
-          className="sticky bottom-16 lg:bottom-4 z-30 rounded-2xl border-2 border-indigo-400 bg-white/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
+          className="sticky bottom-[68px] lg:bottom-4 z-30 rounded-2xl border-2 border-indigo-400 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1482,25 +1489,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {/* Bulk Delete Confirmation Modal */}
       {confirmBulkDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
           onClick={() => !applyingBulk && setConfirmBulkDelete(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-slate-900">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Hapus {selectedIds.size} Aset Terpilih?
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Anda akan menghapus <strong>{selectedIds.size} entri aset inventaris</strong> sekaligus beserta riwayat perawatannya. Tindakan ini tidak dapat dibatalkan.
             </p>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={applyingBulk}
                 onClick={() => setConfirmBulkDelete(false)}
-                className="min-h-[40px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
               >
                 Batal
               </button>
@@ -1508,7 +1516,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 type="button"
                 disabled={applyingBulk}
                 onClick={() => void handleConfirmBulkDelete()}
-                className="min-h-[40px] rounded-xl bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
               >
                 {applyingBulk ? 'Menghapus...' : `Ya, Hapus ${selectedIds.size} Aset`}
               </button>

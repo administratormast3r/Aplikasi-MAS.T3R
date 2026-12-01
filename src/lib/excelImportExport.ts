@@ -13,7 +13,6 @@ import { TAB_NAMES } from './googleSheets';
 import { saveBytesFile } from './fileDownload';
 import {
   addDaysISO,
-  formatSequentialCode,
   generateId,
   generateNextItemCode,
   generateNextRoomCode,
@@ -35,6 +34,31 @@ function normalizeHeader(h: unknown): string {
     .replace(/\(.*?\)/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+function normalizeMatchText(raw: unknown): string {
+  return String(raw ?? '')
+    .toLowerCase()
+    .replace(/[\\/?*\[\]:]/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function findHeaderRowIndex(
+  rawRows: unknown[][],
+  requiredHeaderTokens: string[]
+): number {
+  const limit = Math.min(rawRows.length, 8);
+  for (let r = 0; r < limit; r++) {
+    const headers = (rawRows[r] ?? []).map(normalizeHeader);
+    if (
+      headers.some((h) => requiredHeaderTokens.some((tok) => h.includes(tok)))
+    ) {
+      return r;
+    }
+  }
+  return 0;
 }
 
 function normalizeCondition(raw: unknown): ItemCondition {
@@ -79,9 +103,21 @@ function parseExcelDateToISO(raw: unknown, fallbackISO: string): string {
 
 function parseNumericCell(raw: unknown, fallback = 0): number {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
-  const cleaned = String(raw ?? '')
+  const stripped = String(raw ?? '')
     .replace(/rp/gi, '')
     .replace(/\s+/g, '')
+    .replace(/(?:,-|\.-|-)$/g, '')
+    .trim();
+  if (!stripped) return fallback;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(stripped)) {
+    const num = Number(stripped.replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(num) ? num : fallback;
+  }
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(stripped)) {
+    const num = Number(stripped.replace(/,/g, ''));
+    return Number.isFinite(num) ? num : fallback;
+  }
+  const cleaned = stripped
     .replace(/\.(?=\d{3}(?:\D|$))/g, '')
     .replace(/,/g, '.');
   const num = Number(cleaned);
@@ -305,11 +341,14 @@ export async function parseItemsFromExcelFile(
     defaultCategories: string[];
     itemCodePrefix?: string;
     itemCodeCounter?: number;
+    allowDuplicates?: boolean;
+    fallbackLocationId?: string;
   }
 ): Promise<{
   items: InventoryItem[];
   skippedRows: { rowNumber: number; reason: string }[];
   duplicateCount: number;
+  unmatchedRoomCount: number;
   newCategories: string[];
   nextItemCodeCounter: number;
 }> {
@@ -321,10 +360,14 @@ export async function parseItemsFromExcelFile(
 
   const sheetPairs = buildRoomSheetNames(options.locations);
   const sheetToRoomMap = new Map<string, LocationRoom>();
+  const normTextToRoomMap = new Map<string, LocationRoom>();
   for (const { room, sheetName } of sheetPairs) {
     sheetToRoomMap.set(sheetName.trim().toLowerCase(), room);
     sheetToRoomMap.set(room.name.trim().toLowerCase(), room);
     sheetToRoomMap.set(room.code.trim().toLowerCase(), room);
+    normTextToRoomMap.set(normalizeMatchText(sheetName), room);
+    normTextToRoomMap.set(normalizeMatchText(room.name), room);
+    normTextToRoomMap.set(normalizeMatchText(room.code), room);
   }
 
   const locByCode = new Map(
@@ -334,6 +377,52 @@ export async function parseItemsFromExcelFile(
     options.locations.map((l) => [l.name.trim().toLowerCase(), l])
   );
   const locById = new Map(options.locations.map((l) => [l.id, l]));
+  const fallbackRoom =
+    (options.fallbackLocationId && locById.get(options.fallbackLocationId)) ||
+    undefined;
+
+  const resolveRoomFromText = (rawText: string): LocationRoom | undefined => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return undefined;
+    const lower = trimmed.toLowerCase();
+    const direct =
+      locById.get(trimmed) ||
+      locByCode.get(lower) ||
+      locByName.get(lower) ||
+      sheetToRoomMap.get(lower);
+    if (direct) return direct;
+
+    const norm = normalizeMatchText(trimmed);
+    if (norm && normTextToRoomMap.has(norm)) {
+      return normTextToRoomMap.get(norm);
+    }
+
+    // Handle formats like "Lab Komputer (R-0001)" or "R-0001 - Lab Komputer"
+    const parenMatch = trimmed.match(/\(([^)]+)\)/);
+    if (parenMatch) {
+      const inner = parenMatch[1].trim().toLowerCase();
+      const byInner =
+        locByCode.get(inner) ||
+        locByName.get(inner) ||
+        normTextToRoomMap.get(normalizeMatchText(inner));
+      if (byInner) return byInner;
+      const beforeParen = trimmed.replace(/\(.*?\)/g, '').trim();
+      const byBefore =
+        locByName.get(beforeParen.toLowerCase()) ||
+        normTextToRoomMap.get(normalizeMatchText(beforeParen));
+      if (byBefore) return byBefore;
+    }
+
+    // Match room code token embedded anywhere in text (e.g., "R-0001 - Lab")
+    for (const loc of options.locations) {
+      const codeNorm = loc.code.trim().toLowerCase();
+      if (codeNorm && lower.includes(codeNorm)) {
+        return loc;
+      }
+    }
+
+    return undefined;
+  };
 
   const skipSheetNames = new Set([
     'referensi_input',
@@ -347,18 +436,19 @@ export async function parseItemsFromExcelFile(
   ]);
 
   const usedCodes = [...options.existingCodes];
-  const existingCodeSetLower = new Set(options.existingCodes.map((c) => c.trim().toLowerCase()));
+  const existingDbCodeSetLower = new Set(
+    options.existingCodes.map((c) => c.trim().toLowerCase())
+  );
   const usedCodesLower = new Set(usedCodes.map((c) => c.trim().toLowerCase()));
 
-  // Build deduplication keys from existing database items + items already added in current upload batch
-  const existingItemSignatureSet = new Set<string>();
-  const existingItemNameRoomSet = new Set<string>();
+  // Build deduplication keys ONLY from items already saved in the database
+  // (never reject distinct rows within the same uploaded Excel sheet)
+  const existingDbSignatureSet = new Set<string>();
   for (const ex of options.existingItems ?? []) {
     const loc = ex.locationId.trim().toLowerCase();
-    const nm = ex.name.trim().toLowerCase();
-    const br = (ex.brandModel || '').trim().toLowerCase();
-    existingItemSignatureSet.add(`${loc}::${nm}::${br}`);
-    existingItemNameRoomSet.add(`${loc}::${nm}`);
+    const nm = normalizeMatchText(ex.name);
+    const br = normalizeMatchText(ex.brandModel || '');
+    existingDbSignatureSet.add(`${loc}::${nm}::${br}`);
   }
 
   const knownCatLower = new Set(
@@ -369,6 +459,7 @@ export async function parseItemsFromExcelFile(
   const items: InventoryItem[] = [];
   const skippedRows: { rowNumber: number; reason: string }[] = [];
   let duplicateCount = 0;
+  let unmatchedRoomCount = 0;
   const newCategories: string[] = [];
 
   const today = todayISO();
@@ -387,30 +478,55 @@ export async function parseItemsFromExcelFile(
     });
     if (rawRows.length < 2) continue;
 
-    const headers = rawRows[0].map(normalizeHeader);
-    const findCol = (candidates: string[]) =>
-      headers.findIndex((h) => candidates.some((c) => h.includes(c)));
+    const headerRowIdx = findHeaderRowIndex(rawRows, [
+      'nama aset',
+      'nama barang',
+      'nama item',
+    ]);
+    const headerSource =
+      headerRowIdx >= 0 && rawRows[headerRowIdx] ? rawRows[headerRowIdx] : rawRows[0];
+    const headers = headerSource.map(normalizeHeader);
+    const findCol = (candidates: string[], exclude: string[] = []) => {
+      for (const candidate of candidates) {
+        const idx = headers.findIndex((h) => h === candidate);
+        if (idx !== -1) return idx;
+      }
+      for (const candidate of candidates) {
+        const idx = headers.findIndex(
+          (h) => h.includes(candidate) && !exclude.some((ex) => h.includes(ex))
+        );
+        if (idx !== -1) return idx;
+      }
+      return -1;
+    };
 
     const colCode = findCol(['kode aset', 'kode barang', 'kode']);
-    const colName = findCol(['nama aset', 'nama barang', 'nama']);
+    const colName = findCol(['nama aset', 'nama barang', 'nama item', 'nama']);
     const colBrand = findCol(['merek', 'tipe', 'merk', 'brand']);
     const colCat = findCol(['kategori']);
-    const colRoom = findCol(['ruangan', 'lokasi', 'id ruangan']);
+    const colRoomName = findCol(['nama ruangan', 'ruangan', 'lokasi'], ['id ', 'id_', 'kode ']);
+    const colRoomCode = findCol(['kode ruangan', 'kode lokasi']);
+    const colRoomId = findCol(['id ruangan', 'id_ruangan']);
     const colQty = findCol(['jumlah', 'qty']);
     const colUnit = findCol(['satuan', 'unit']);
     const colCond = findCol(['kondisi']);
     const colLegacy = findCol(['aset lama', 'barang lama', 'legacy']);
     const colPrice = findCol(['harga', 'nilai']);
     const colAcqDate = findCol(['tanggal perolehan', 'tgl perolehan', 'tanggal']);
-    const colInterval = findCol(['interval', 'servis']);
+    const colInterval = findCol(['interval servis', 'interval', 'siklus servis', 'siklus']);
+    const colLastMaint = findCol(['servis terakhir', 'terakhir servis', 'last maintenance']);
+    const colNextMaint = findCol(['jadwal servis', 'servis berikutnya', 'next maintenance']);
     const colNotes = findCol(['catatan', 'keterangan']);
 
     if (colName === -1) continue;
     parsedAnyAssetSheet = true;
 
-    const sheetMatchedRoom = sheetToRoomMap.get(normalizedSheet);
+    const sheetMatchedRoom =
+      sheetToRoomMap.get(normalizedSheet) ||
+      normTextToRoomMap.get(normalizeMatchText(sheetName)) ||
+      resolveRoomFromText(sheetName);
 
-    for (let i = 1; i < rawRows.length; i++) {
+    for (let i = headerRowIdx + 1; i < rawRows.length; i++) {
       const row = rawRows[i];
       if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
 
@@ -419,22 +535,33 @@ export async function parseItemsFromExcelFile(
       if (!name) {
         skippedRows.push({
           rowNumber,
-          reason: `[${sheetName}] Nama aset kosong`,
+          reason: `[${sheetName}] Baris ${rowNumber}: Nama aset kosong`,
         });
         continue;
       }
 
-      const rawRoom = colRoom !== -1 ? String(row[colRoom] ?? '').trim() : '';
-      const roomKey = rawRoom.toLowerCase();
-      const rowMatchedRoom = rawRoom
-        ? locById.get(rawRoom) || locByCode.get(roomKey) || locByName.get(roomKey)
-        : undefined;
+      const rawRoomName = colRoomName !== -1 ? String(row[colRoomName] ?? '').trim() : '';
+      const rawRoomCode = colRoomCode !== -1 ? String(row[colRoomCode] ?? '').trim() : '';
+      const rawRoomId = colRoomId !== -1 ? String(row[colRoomId] ?? '').trim() : '';
 
-      const targetRoom = sheetMatchedRoom || rowMatchedRoom;
+      const rowMatchedRoom =
+        resolveRoomFromText(rawRoomName) ||
+        resolveRoomFromText(rawRoomCode) ||
+        resolveRoomFromText(rawRoomId);
+
+      const singleRoomAutoFallback =
+        !rawRoomName && !rawRoomCode && !rawRoomId && options.locations.length === 1
+          ? options.locations[0]
+          : undefined;
+
+      const targetRoom =
+        sheetMatchedRoom || rowMatchedRoom || fallbackRoom || singleRoomAutoFallback;
       if (!targetRoom) {
+        unmatchedRoomCount += 1;
+        const roomHint = rawRoomName || rawRoomCode || rawRoomId || sheetName;
         skippedRows.push({
           rowNumber,
-          reason: `[${sheetName}] Sheet atau kolom ruangan "${rawRoom || sheetName}" tidak cocok dengan ruangan terdaftar`,
+          reason: `[${sheetName}] Baris ${rowNumber}: Ruangan "${roomHint}" tidak cocok dengan daftar ruangan aktif`,
         });
         continue;
       }
@@ -443,29 +570,34 @@ export async function parseItemsFromExcelFile(
       const rawExplicitCode =
         colCode !== -1 ? String(row[colCode] ?? '').trim().toUpperCase() : '';
 
-      // Deduplication check 1: explicit code already exists in database or earlier in this batch
-      if (rawExplicitCode && existingCodeSetLower.has(rawExplicitCode.toLowerCase())) {
-        duplicateCount += 1;
-        skippedRows.push({
-          rowNumber,
-          reason: `[${sheetName}] Dilewati (sudah ada): Kode aset "${rawExplicitCode}" sudah terdaftar`,
-        });
-        continue;
-      }
+      if (!options.allowDuplicates) {
+        // Deduplication check 1: explicit code already exists in active database
+        if (
+          rawExplicitCode &&
+          existingDbCodeSetLower.has(rawExplicitCode.toLowerCase())
+        ) {
+          duplicateCount += 1;
+          skippedRows.push({
+            rowNumber,
+            reason: `[${sheetName}] Baris ${rowNumber}: Kode aset "${rawExplicitCode}" sudah terdaftar`,
+          });
+          continue;
+        }
 
-      // Deduplication check 2: same room + item name (+ brand when provided) already exists in database
-      const sigFull = `${targetRoom.id.trim().toLowerCase()}::${name.toLowerCase()}::${brandModel.toLowerCase()}`;
-      const sigNameRoom = `${targetRoom.id.trim().toLowerCase()}::${name.toLowerCase()}`;
-      if (
-        existingItemSignatureSet.has(sigFull) ||
-        (!brandModel && existingItemNameRoomSet.has(sigNameRoom))
-      ) {
-        duplicateCount += 1;
-        skippedRows.push({
-          rowNumber,
-          reason: `[${sheetName}] Dilewati (sudah ada): "${name}"${brandModel ? ` (${brandModel})` : ''} sudah ada di ${targetRoom.name}`,
-        });
-        continue;
+        // Deduplication check 2: same room + item name + brand already in active database
+        const sigFull = `${targetRoom.id.trim().toLowerCase()}::${normalizeMatchText(
+          name
+        )}::${normalizeMatchText(brandModel)}`;
+        if (existingDbSignatureSet.has(sigFull)) {
+          duplicateCount += 1;
+          skippedRows.push({
+            rowNumber,
+            reason: `[${sheetName}] Baris ${rowNumber}: "${name}"${
+              brandModel ? ` (${brandModel})` : ''
+            } sudah ada di ${targetRoom.name}`,
+          });
+          continue;
+        }
       }
 
       const rawCat = colCat !== -1 ? String(row[colCat] ?? '').trim() : '';
@@ -480,12 +612,14 @@ export async function parseItemsFromExcelFile(
         const gen = generateNextItemCode(usedCodes, options.itemCodePrefix, counter);
         resolvedCode = gen.code;
         counter = gen.nextCounter;
+      } else {
+        counter = Math.max(
+          counter,
+          extractCounterFromCode(resolvedCode, options.itemCodePrefix)
+        );
       }
       usedCodes.push(resolvedCode);
       usedCodesLower.add(resolvedCode.toLowerCase());
-      existingCodeSetLower.add(resolvedCode.toLowerCase());
-      existingItemSignatureSet.add(sigFull);
-      existingItemNameRoomSet.add(sigNameRoom);
 
       const quantity = Math.max(
         1,
@@ -507,10 +641,19 @@ export async function parseItemsFromExcelFile(
         0,
         Math.round(colInterval !== -1 ? parseNumericCell(row[colInterval], 0) : 0)
       );
-      const nextMaintenanceDate =
-        maintenanceIntervalDays > 0
-          ? addDaysISO(today, maintenanceIntervalDays)
+      const lastMaintenanceDate =
+        colLastMaint !== -1 && row[colLastMaint]
+          ? parseExcelDateToISO(row[colLastMaint], '') || null
           : null;
+      const rawNextMaint =
+        colNextMaint !== -1 && row[colNextMaint]
+          ? parseExcelDateToISO(row[colNextMaint], '')
+          : '';
+      const nextMaintenanceDate =
+        rawNextMaint ||
+        (maintenanceIntervalDays > 0
+          ? addDaysISO(lastMaintenanceDate || today, maintenanceIntervalDays)
+          : null);
 
       items.push({
         id: generateId('itm'),
@@ -527,7 +670,7 @@ export async function parseItemsFromExcelFile(
         isLegacyAsset,
         photoDataUrl: null,
         maintenanceIntervalDays,
-        lastMaintenanceDate: null,
+        lastMaintenanceDate,
         nextMaintenanceDate,
         notes: colNotes !== -1 ? String(row[colNotes] ?? '').trim() : '',
         createdAt: nowIso,
@@ -546,9 +689,18 @@ export async function parseItemsFromExcelFile(
     items,
     skippedRows,
     duplicateCount,
+    unmatchedRoomCount,
     newCategories,
     nextItemCodeCounter: counter,
   };
+}
+
+function extractCounterFromCode(code: string, prefix?: string): number {
+  const cleanPrefix = (prefix || '').trim().toUpperCase();
+  const upper = code.trim().toUpperCase();
+  if (cleanPrefix && !upper.startsWith(`${cleanPrefix}-`)) return 0;
+  const m = upper.match(/(\d+)\s*$/);
+  return m ? Number.parseInt(m[1], 10) || 0 : 0;
 }
 
 export async function downloadRoomImportTemplate(
@@ -628,6 +780,7 @@ export async function parseRoomsFromExcelFile(
     defaultFloors: string[];
     roomCodePrefix?: string;
     roomCodeCounter?: number;
+    allowDuplicates?: boolean;
   }
 ): Promise<{
   rooms: LocationRoom[];
@@ -639,10 +792,16 @@ export async function parseRoomsFromExcelFile(
 }> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
+  const skipRoomSheets = new Set(['referensi_input', 'referensi', 'pengaturan', 'settings']);
+  const candidateSheets = wb.SheetNames.filter(
+    (n) => !skipRoomSheets.has(n.trim().toLowerCase())
+  );
   const sheetName =
-    wb.SheetNames.find(
+    candidateSheets.find(
       (n) => n.toLowerCase().includes('ruang') || n.toLowerCase().includes('lokasi')
-    ) || wb.SheetNames[0];
+    ) ||
+    candidateSheets[0] ||
+    wb.SheetNames[0];
   if (!sheetName) {
     throw new Error('File Excel tidak memiliki sheet yang dapat dibaca.');
   }
@@ -657,12 +816,24 @@ export async function parseRoomsFromExcelFile(
     throw new Error('File Excel kosong atau belum memiliki baris data di bawah header.');
   }
 
-  const headers = rawRows[0].map(normalizeHeader);
-  const findCol = (candidates: string[]) =>
-    headers.findIndex((h) => candidates.some((c) => h.includes(c)));
+  const headerRowIdx = findHeaderRowIndex(rawRows, ['nama ruangan', 'nama lokasi']);
+  const headerSource =
+    headerRowIdx >= 0 && rawRows[headerRowIdx] ? rawRows[headerRowIdx] : rawRows[0];
+  const headers = headerSource.map(normalizeHeader);
+  const findCol = (candidates: string[]) => {
+    for (const candidate of candidates) {
+      const idx = headers.findIndex((h) => h === candidate);
+      if (idx !== -1) return idx;
+    }
+    for (const candidate of candidates) {
+      const idx = headers.findIndex((h) => h.includes(candidate));
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
 
   const colCode = findCol(['kode ruangan', 'kode']);
-  const colName = findCol(['nama ruangan', 'nama']);
+  const colName = findCol(['nama ruangan', 'nama lokasi', 'nama']);
   const colCat = findCol(['kategori']);
   const colFloor = findCol(['lantai']);
   const colPic = findCol(['pic', 'penanggung jawab', 'pj']);
@@ -675,15 +846,16 @@ export async function parseRoomsFromExcelFile(
   }
 
   const usedCodes = [...options.existingCodes];
-  const existingCodeSetLower = new Set(options.existingCodes.map((c) => c.trim().toLowerCase()));
+  const existingDbCodeSetLower = new Set(
+    options.existingCodes.map((c) => c.trim().toLowerCase())
+  );
   const usedCodesLower = new Set(usedCodes.map((c) => c.trim().toLowerCase()));
 
-  const existingRoomNameSet = new Set<string>();
+  // Check duplicates ONLY against active rooms currently saved in the database
   const existingRoomNameFloorSet = new Set<string>();
   for (const loc of options.existingLocations ?? []) {
-    const nm = loc.name.trim().toLowerCase();
-    const fl = (loc.floor || '').trim().toLowerCase();
-    existingRoomNameSet.add(nm);
+    const nm = normalizeMatchText(loc.name);
+    const fl = normalizeMatchText(loc.floor || '');
     existingRoomNameFloorSet.add(`${nm}::${fl}`);
   }
 
@@ -703,14 +875,17 @@ export async function parseRoomsFromExcelFile(
 
   const nowIso = new Date().toISOString();
 
-  for (let i = 1; i < rawRows.length; i++) {
+  for (let i = headerRowIdx + 1; i < rawRows.length; i++) {
     const row = rawRows[i];
     if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
 
     const rowNumber = i + 1;
     const name = String(row[colName] ?? '').trim();
     if (!name) {
-      skippedRows.push({ rowNumber, reason: 'Nama ruangan kosong' });
+      skippedRows.push({
+        rowNumber,
+        reason: `Baris ${rowNumber}: Nama ruangan kosong`,
+      });
       continue;
     }
 
@@ -719,27 +894,28 @@ export async function parseRoomsFromExcelFile(
     const rawExplicitCode =
       colCode !== -1 ? String(row[colCode] ?? '').trim().toUpperCase() : '';
 
-    if (rawExplicitCode && existingCodeSetLower.has(rawExplicitCode.toLowerCase())) {
-      duplicateCount += 1;
-      skippedRows.push({
-        rowNumber,
-        reason: `Dilewati (sudah ada): Kode ruangan "${rawExplicitCode}" sudah terdaftar`,
-      });
-      continue;
-    }
+    if (!options.allowDuplicates) {
+      if (
+        rawExplicitCode &&
+        existingDbCodeSetLower.has(rawExplicitCode.toLowerCase())
+      ) {
+        duplicateCount += 1;
+        skippedRows.push({
+          rowNumber,
+          reason: `Baris ${rowNumber}: Kode ruangan "${rawExplicitCode}" sudah terdaftar`,
+        });
+        continue;
+      }
 
-    const nameKey = name.toLowerCase();
-    const nameFloorKey = `${nameKey}::${floor.trim().toLowerCase()}`;
-    if (
-      existingRoomNameFloorSet.has(nameFloorKey) ||
-      (!rawFloor && existingRoomNameSet.has(nameKey))
-    ) {
-      duplicateCount += 1;
-      skippedRows.push({
-        rowNumber,
-        reason: `Dilewati (sudah ada): Ruangan "${name}" (${floor}) sudah terdaftar`,
-      });
-      continue;
+      const nameFloorKey = `${normalizeMatchText(name)}::${normalizeMatchText(floor)}`;
+      if (existingRoomNameFloorSet.has(nameFloorKey)) {
+        duplicateCount += 1;
+        skippedRows.push({
+          rowNumber,
+          reason: `Baris ${rowNumber}: Ruangan "${name}" (${floor}) sudah terdaftar`,
+        });
+        continue;
+      }
     }
 
     let code = rawExplicitCode;
@@ -747,12 +923,14 @@ export async function parseRoomsFromExcelFile(
       const gen = generateNextRoomCode(usedCodes, options.roomCodePrefix, counter);
       code = gen.code;
       counter = gen.nextCounter;
+    } else {
+      counter = Math.max(
+        counter,
+        extractCounterFromCode(code, options.roomCodePrefix)
+      );
     }
     usedCodes.push(code);
     usedCodesLower.add(code.toLowerCase());
-    existingCodeSetLower.add(code.toLowerCase());
-    existingRoomNameSet.add(nameKey);
-    existingRoomNameFloorSet.add(nameFloorKey);
 
     const rawCat = colCat !== -1 ? String(row[colCat] ?? '').trim() : '';
     const category = rawCat || options.defaultCategories[0] || 'Kelas';
@@ -896,121 +1074,27 @@ export function exportDatabaseSpreadsheetExcel(payload: {
 }
 
 export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings): string {
-  const roomPrefix = settings.roomCodePrefix || 'R';
-  const itemPrefix = settings.itemCodePrefix || 'INV-SKL';
-  const roomCat1 = settings.roomCategories?.[0] || 'Kelas';
-  const roomCat2 = settings.roomCategories?.[1] || 'Laboratorium';
-  const itemCat1 = settings.itemCategories?.[0] || 'Elektronik & TI';
-  const itemCat2 = settings.itemCategories?.[1] || 'Furnitur & Mebel';
+  const cleanSettings: AppSettings = {
+    ...settings,
+    itemCodeCounter: 0,
+    roomCodeCounter: 0,
+    spreadsheetId: null,
+    spreadsheetTitle: null,
+    appsScriptUrl: null,
+    driveFolderId: null,
+    driveLogoFileId: null,
+    customLogo: null,
+    lastSyncedAt: null,
+    updatedAt: todayISO(),
+  };
 
-  const sampleLocations: LocationRoom[] = [
-    {
-      id: 'loc-001',
-      code: formatSequentialCode(roomPrefix, 1, 4),
-      name: 'Ruang Kelas VII-A',
-      category: roomCat1,
-      building: '',
-      floor: settings.roomFloors?.[0] || 'Lantai 1',
-      picName: 'Dra. Endang Sulastri',
-      notes: 'Ruang kelas teori',
-      createdAt: todayISO(),
-      updatedAt: todayISO(),
-    },
-    {
-      id: 'loc-002',
-      code: formatSequentialCode(roomPrefix, 2, 4),
-      name: 'Laboratorium Komputer',
-      category: roomCat2,
-      building: '',
-      floor: settings.roomFloors?.[0] || 'Lantai 1',
-      picName: 'Budi Santoso, S.Kom',
-      notes: 'Lab multimedia & TIK',
-      createdAt: todayISO(),
-      updatedAt: todayISO(),
-    },
-  ];
-
-  const sampleItems: InventoryItem[] = [
-    {
-      id: 'itm-001',
-      code: formatSequentialCode(itemPrefix, 1, 4),
-      name: 'Air Conditioner Split 1.5 PK',
-      brandModel: 'Daikin FTKQ35UVM4',
-      category: itemCat1,
-      locationId: 'loc-001',
-      quantity: 1,
-      unit: 'Unit',
-      condition: 'Baik',
-      acquiredDate: todayISO(),
-      unitPrice: 5800000,
-      isLegacyAsset: false,
-      maintenanceIntervalDays: 90,
-      lastMaintenanceDate: todayISO(),
-      nextMaintenanceDate: addDaysISO(todayISO(), 90),
-      notes: 'Terpasang di dinding barat',
-      photoDataUrl: null,
-      createdAt: todayISO(),
-      updatedAt: todayISO(),
-    },
-    {
-      id: 'itm-002',
-      code: formatSequentialCode(itemPrefix, 2, 4),
-      name: 'Meja Siswa Kayu Jati',
-      brandModel: 'Standar Sekolah',
-      category: itemCat2,
-      locationId: 'loc-001',
-      quantity: 32,
-      unit: 'Unit',
-      condition: 'Baik',
-      acquiredDate: '2020-01-15',
-      unitPrice: 0,
-      isLegacyAsset: true,
-      maintenanceIntervalDays: 365,
-      lastMaintenanceDate: null,
-      nextMaintenanceDate: null,
-      notes: 'Aset lama pengadaan sekolah',
-      photoDataUrl: null,
-      createdAt: todayISO(),
-      updatedAt: todayISO(),
-    },
-  ];
-
-  const sampleLogs: MaintenanceLog[] = [
-    {
-      id: 'log-001',
-      itemId: 'itm-001',
-      date: todayISO(),
-      type: 'Rutin',
-      technician: 'CV Sejuk Mandiri',
-      cost: 150000,
-      resultCondition: 'Baik',
-      notes: 'Cuci filter dan penambahan freon',
-      createdAt: todayISO(),
-    },
-  ];
-
-  const sampleUsers: StoredUserRecord[] = [
-    {
-      uid: 'usr-admin-01',
-      email: 'admin@sekolah.sch.id',
-      displayName: 'Administrator Sarpras',
-      phoneNumber: '081234567890',
-      whatsappNumber: '081234567890',
-      role: 'admin',
-      status: 'active',
-      passwordHash: '',
-      createdAt: todayISO(),
-      updatedAt: todayISO(),
-    },
-  ];
-
-  const filename = `template-database-spreadsheet-MAS.T3R-${todayISO()}.xlsx`;
+  const filename = `database-kosongan-MAS.T3R-${todayISO()}.xlsx`;
   const { roomRows, itemRows, logRows, settingsRows, userRows } = buildSpreadsheetRows({
-    settings,
-    locations: sampleLocations,
-    items: sampleItems,
-    maintenanceLogs: sampleLogs,
-    users: sampleUsers,
+    settings: cleanSettings,
+    locations: [],
+    items: [],
+    maintenanceLogs: [],
+    users: [],
   });
 
   const wb = XLSX.utils.book_new();
@@ -1019,32 +1103,36 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
   const wsLogs = XLSX.utils.aoa_to_sheet(logRows);
   const wsSettings = XLSX.utils.aoa_to_sheet(settingsRows);
   const wsUsers = XLSX.utils.aoa_to_sheet(userRows);
-  for (let r = 1; r < userRows.length; r++) {
+
+  // Pre-format kolom Nomor WhatsApp (kolom D / c=3) pada tab Pengguna sebagai Teks ('@')
+  // agar angka 0 di depan tidak terhapus saat admin mengetik nomor HP secara manual di Excel.
+  for (let r = 1; r <= 200; r++) {
     const addr = XLSX.utils.encode_cell({ r, c: 3 });
-    const rawPhone = String(userRows[r]?.[3] ?? '').trim();
-    const safePhone = /^8\d{7,13}$/.test(rawPhone) ? `0${rawPhone}` : rawPhone;
-    wsUsers[addr] = { t: 's', v: safePhone, z: '@' };
+    wsUsers[addr] = { t: 's', v: '', z: '@' };
   }
+  const existingUsersRef = XLSX.utils.decode_range(wsUsers['!ref'] || 'A1:I1');
+  existingUsersRef.e.r = Math.max(existingUsersRef.e.r, 200);
+  wsUsers['!ref'] = XLSX.utils.encode_range(existingUsersRef);
 
   wsItems['!cols'] = [
     { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 20 },
     { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 16 },
     { wch: 15 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 26 },
     { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 22 }, { wch: 24 },
-    { wch: 14 }
+    { wch: 14 },
   ];
   wsRooms['!cols'] = [
     { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 14 },
-    { wch: 24 }, { wch: 28 }, { wch: 22 }, { wch: 22 }
+    { wch: 24 }, { wch: 28 }, { wch: 22 }, { wch: 22 },
   ];
   wsLogs['!cols'] = [
     { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 16 }, { wch: 20 },
-    { wch: 14 }, { wch: 16 }, { wch: 28 }, { wch: 22 }
+    { wch: 14 }, { wch: 16 }, { wch: 28 }, { wch: 22 },
   ];
   wsSettings['!cols'] = [{ wch: 24 }, { wch: 48 }];
   wsUsers['!cols'] = [
     { wch: 18 }, { wch: 28 }, { wch: 24 }, { wch: 20 }, { wch: 18 },
-    { wch: 14 }, { wch: 30 }, { wch: 22 }, { wch: 22 }
+    { wch: 14 }, { wch: 30 }, { wch: 22 }, { wch: 22 },
   ];
 
   XLSX.utils.book_append_sheet(wb, wsItems, TAB_NAMES.ITEMS);
@@ -1076,17 +1164,30 @@ export async function parseFullDatabaseFromExcelFile(
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array' });
 
-  const getSheetRows = (name: string): string[][] => {
-    const sheet = wb.Sheets[name];
-    if (!sheet) return [];
-    return XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '' }) as string[][];
+  const sheetNameLookup = new Map<string, string>(
+    wb.SheetNames.map((n) => [n.trim().toLowerCase(), n])
+  );
+  const getSheetRows = (...names: string[]): string[][] => {
+    for (const name of names) {
+      const resolved =
+        wb.Sheets[name]
+          ? name
+          : sheetNameLookup.get(name.trim().toLowerCase());
+      if (resolved && wb.Sheets[resolved]) {
+        return XLSX.utils.sheet_to_json<string[]>(wb.Sheets[resolved], {
+          header: 1,
+          defval: '',
+        }) as string[][];
+      }
+    }
+    return [];
   };
 
-  const itemRows = getSheetRows(TAB_NAMES.ITEMS);
+  const itemRows = getSheetRows(TAB_NAMES.ITEMS, 'Barang');
   const roomRows = getSheetRows(TAB_NAMES.ROOMS);
   const logRows = getSheetRows(TAB_NAMES.LOGS);
   const settingsRows = getSheetRows(TAB_NAMES.SETTINGS);
-  const userRows = getSheetRows(TAB_NAMES.USERS);
+  const userRows = getSheetRows(TAB_NAMES.USERS, 'Users');
 
   if (itemRows.length === 0 && roomRows.length === 0) {
     throw new Error('File Excel tidak memiliki sheet "Aset" atau "Ruangan" yang sesuai format database.');

@@ -51,14 +51,17 @@ export function createDefaultReportSignatures(): ReportSignatorySettings {
     principalNip: '',
     principalSignatureMode: 'blank',
     principalSignatureImage: null,
+    principalQrImage: null,
     vicePrincipalSarprasName: '',
     vicePrincipalNip: '',
     vicePrincipalSignatureMode: 'blank',
     vicePrincipalSignatureImage: null,
+    vicePrincipalQrImage: null,
     adminSarprasName: '',
     adminSarprasNip: '',
     adminSarprasSignatureMode: 'blank',
     adminSarprasSignatureImage: null,
+    adminSarprasQrImage: null,
   };
 }
 

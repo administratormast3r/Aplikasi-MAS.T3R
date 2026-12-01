@@ -10,6 +10,7 @@ import {
   Search,
   Sheet,
   ShieldCheck,
+  Smartphone,
   UserCheck,
   Wrench,
 } from 'lucide-react';
@@ -29,44 +30,50 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Aset Lama, Input Cepat, Salin & Counter Otomatis Saat Hapus',
-      desc: 'Pilihan Aset Lama (tanpa wajib harga beli), Input Cepat berjadwal s.d. 3 tahun, Salin kode berurutan, serta nomor urut counter kode aset & ruangan yang otomatis menyesuaikan kembali setiap kali data dihapus.',
+      title: 'Daftar Aset (Action ▾), Interval 3 Tahun & Impor Excel Rupiah Akurat',
+      desc: 'Semua aksi per baris/kartu Aset dirangkum ke dalam 1 tombol Action ▾. Mendukung Aset Lama, Input Cepat hingga 3 tahun, pembacaan format Rupiah (Rp 1.500.000,-), serta impor ulang Excel bersih pasca hapus data dengan detail alasan skip & Ruangan Cadangan.',
       badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200',
     },
     {
       icon: Building2,
-      title: 'Lokasi, Tombol Pengaturan Header, Aksi Massal & Impor Validasi',
-      desc: 'Tabel desktop penuh & daftar HP rapi, header kolom klik-urut, tombol Pengaturan dropdown langsung di bilah atas sebelah Pengguna, Aksi Massal (Bulk Edit & Bulk Delete), dan impor Excel anti-duplikat bervalidasi.',
+      title: 'Lokasi & Ruangan (Action ▾), Aksi Massal & Impor Ruangan Tervalidasi',
+      desc: 'Seluruh tombol aksi ruangan terintegrasi rapi dalam 1 tombol Action ▾. Mendukung tabel desktop penuh, daftar kartu HP vertikal, Aksi Massal, serta impor ulang Excel ruangan akurat dengan opsi abaikan cek duplikat.',
       badgeClass: 'bg-amber-100 text-amber-700 border-amber-200',
     },
     {
+      icon: Smartphone,
+      title: 'Tampilan Mobile Ergonomis: Navigasi 5-Tombol & Dialog Laci Bawah',
+      desc: 'Bilah navigasi bawah 5-tombol (termasuk tombol Menu pembuka laci samping), bilah cari adaptif, tombol aksi 2-kolom, dialog laci bawah (bottom-sheet) ramah sentuhan 44px, dan pengunduhan PDF/Excel yang stabil di browser HP.',
+      badgeClass: 'bg-teal-100 text-teal-700 border-teal-200',
+    },
+    {
       icon: Wrench,
-      title: 'Jadwal Servis Hingga 3 Tahun, Kartu Gantung & Push PWA',
-      desc: 'Interval perawatan rutin fleksibel hingga 3 tahun (1095 hari), cetak PDF Kartu Monitoring Perbaikan/Servis siap gantung, serta pengingat notifikasi push Service Worker PWA berkala.',
+      title: 'Sidebar Logo Proporsional, Kartu Sinkronisasi & Pejabat Barcode TTD',
+      desc: 'Logo bilah samping sejajar batas teks MAS.T3R, info sinkronisasi Sheet terpusat di atas Pindai QR, serta Pejabat & TTD Laporan mendukung upload gambar Barcode TTD kustom (PNG/JPG) atau QR otomatis.',
       badgeClass: 'bg-rose-100 text-rose-700 border-rose-200',
     },
     {
       icon: QrCode,
-      title: 'Pindai QR Kamera & Stiker Barcode Tom & Jerry No. 121 / A4',
-      desc: 'Pemindaian stiker QR langsung dari kamera perangkat atau gambar galeri untuk membuka detail aset/ruangan, serta cetak massal label QR di kertas stiker T&J No. 121 maupun A4.',
+      title: 'Pindai QR Kamera/Galeri & Stiker Barcode Tom & Jerry No. 121 / A4',
+      desc: 'Pemindaian stiker QR langsung lewat kamera perangkat maupun unggah gambar galeri dengan deteksi error jelas, serta cetak massal label QR di kertas stiker T&J No. 121 maupun A4.',
       badgeClass: 'bg-purple-100 text-purple-700 border-purple-200',
     },
     {
       icon: Search,
-      title: 'Pencarian Global & Filter Tanggal/Nilai Perolehan',
-      desc: 'Pencarian instan lintas ruangan serta penyaringan detail berdasarkan rentang tanggal perolehan, nilai perolehan, kondisi aset, dan status jadwal perawatan.',
+      title: 'Login Auto-Hide Tab, WA Gateway HTTPS Aman & Hapus Akun 1 Klik',
+      desc: 'Tab Link Sheet & WA Gateway di layar Login otomatis menutup saat terhubung/aktif (bisa dibuka ulang dari Status), dilengkapi tata cara, validasi proxy server HTTPS WA Gateway, dan hapus akun 1 klik.',
       badgeClass: 'bg-sky-100 text-sky-700 border-sky-200',
     },
     {
       icon: FileSpreadsheet,
-      title: 'Laporan A4 (Normal / 1 Lembar), Kirim Email & WhatsApp',
-      desc: 'Laporan PDF A4 Portrait (Normal atau 1 Lembar siap bingkai), Nama & Merek terpisah, TTD 3 Pejabat, serta kirim langsung via Email (PDF) atau WhatsApp (62... + Drive PDF) dengan modal otomatis tertutup setelah terkirim.',
+      title: 'Laporan A4 (2 Baris Tombol Kanan), Konfirmasi Cetak & Kirim Email/WA',
+      desc: 'Laporan PDF A4 Portrait (Normal / 1 Lembar), 2 baris tombol di kanan anti-terpotong, Barcode TTD upload, serta dialog konfirmasi cetak/kirim sebelum proses Unduh PDF, Unduh Excel, Kirim Email & WhatsApp.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet MAS.T3R 5-Tab, Apps Script v2.2, Cek Password & WA 08',
-      desc: 'Sinkron Google Spreadsheet MAS.T3R via Apps Script v2.2, hasil Cek Koneksi tepat di bawah tombol, kolom No. WhatsApp tersimpan sebagai teks menjaga angka 0 di depan, serta cek penulisan password di Daftar Akun & Manajemen Pengguna.',
+      title: 'Spreadsheet Apps Script v2.3, Excel Kosongan & Restore 5-Tab',
+      desc: 'Kirim database ke Google Spreadsheet via Apps Script v2.3 (stempel waktu sync & format teks @ pada Kode, Tanggal, No. WA 08), Unduh Excel Kosongan 5-tab, serta Restore .json/.xlsx fleksibel.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
@@ -101,7 +108,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-cyan-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan kartu monitoring servis hingga interval 3 tahun, stiker QR T&amp;J 121, dan integrasi Google Spreadsheet / AppSheet No-Code.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), menu Action ringkas, Login auto-hide tab saat terhubung, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, konfirmasi cetak/kirim Laporan A4, serta sinkronisasi Google Spreadsheet Apps Script v2.3.
             </p>
           </div>
         </div>
@@ -125,12 +132,12 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Panduan 10 bab interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, lengkap dengan tangkapan layar terbaru dan ekspor PDF.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+          <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">
             {onOpenGuide && (
               <button
                 type="button"
                 onClick={onOpenGuide}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-cyan-600 bg-white px-4 text-xs font-bold text-cyan-800 hover:bg-cyan-50 transition-colors shadow-xs whitespace-nowrap"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-cyan-600 bg-white px-4 text-xs font-bold text-cyan-800 hover:bg-cyan-50 transition-colors shadow-xs whitespace-nowrap"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>Buka Buku Panduan</span>
@@ -147,7 +154,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
                   setDownloadingGuide(false);
                 }
               }}
-              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs whitespace-nowrap"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs whitespace-nowrap"
             >
               <Download className="h-4 w-4" />
               <span>{downloadingGuide ? 'Menyiapkan PDF...' : 'Unduh Buku Panduan PDF'}</span>
@@ -225,7 +232,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Responsif Web &amp; Handphone (PWA Service Worker &amp; Cloud No-Code)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh agar nyaman dibuka melalui browser Web Desktop (tampilan tabel lengkap &amp; klik-urut tanpa terpotong) maupun Handphone (tampilan daftar vertikal rapi, navigasi bawah, dan modal sheet), serta dilengkapi Service Worker cache offline &amp; pengingat notifikasi push jadwal perawatan. Seluruh data, foto ringan, log servis, akun pengguna, dan pengaturan otomatis disinkronkan ke Google Spreadsheet / AppSheet melalui Apps Script sesuai interval waktu pilihan Anda.
+            {settings.appName} dirancang responsif penuh agar nyaman dibuka melalui browser Web Desktop (tabel lengkap &amp; klik-urut tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, bilah cari adaptif, dialog laci bawah sentuh 44px, serta pengunduhan file biner PDF/Excel yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi, &amp; notifikasi push jadwal perawatan. Seluruh data, foto ringan, log servis, akun pengguna, dan pengaturan disinkronkan ke Google Spreadsheet / AppSheet melalui Apps Script.
           </p>
         </div>
       </section>

@@ -19,6 +19,7 @@ interface RoleBlockProps {
   nipValue: string;
   mode: SignatureMode;
   imageDataUrl: string | null;
+  qrImageDataUrl: string | null;
   qrPreviewUrl: string;
   namePlaceholder: string;
   onNameChange: (val: string) => void;
@@ -26,6 +27,8 @@ interface RoleBlockProps {
   onModeChange: (mode: SignatureMode) => void;
   onUploadImage: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onClearImage: () => void;
+  onUploadQrImage: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onClearQrImage: () => void;
 }
 
 const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
@@ -36,6 +39,7 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
   nipValue,
   mode,
   imageDataUrl,
+  qrImageDataUrl,
   qrPreviewUrl,
   namePlaceholder,
   onNameChange,
@@ -43,6 +47,8 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
   onModeChange,
   onUploadImage,
   onClearImage,
+  onUploadQrImage,
+  onClearQrImage,
 }) => {
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
@@ -87,7 +93,7 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('blank')}
-            className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold border transition-colors ${
+            className={`min-h-[40px] rounded-xl px-3 text-xs font-semibold border transition-colors ${
               mode === 'blank'
                 ? 'border-teal-600 bg-teal-600 text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -98,7 +104,7 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('image')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold border transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold border transition-colors ${
               mode === 'image'
                 ? 'border-teal-600 bg-teal-600 text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -110,7 +116,7 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
           <button
             type="button"
             onClick={() => onModeChange('qr')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold border transition-colors ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold border transition-colors ${
               mode === 'qr'
                 ? 'border-teal-600 bg-teal-600 text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -135,7 +141,7 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
               </div>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100">
                 <Upload className="h-3.5 w-3.5 text-teal-600" />
                 <span>{imageDataUrl ? 'Ganti Gambar TTD' : 'Unggah TTD (PNG/JPG)'}</span>
                 <input
@@ -149,7 +155,7 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
                 <button
                   type="button"
                   onClick={onClearImage}
-                  className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Hapus</span>
@@ -160,24 +166,63 @@ const RoleSignatureBlock: React.FC<RoleBlockProps> = ({
         )}
 
         {mode === 'qr' && (
-          <div className="flex items-center gap-3 rounded-xl border border-teal-200 bg-white p-3">
-            {qrPreviewUrl ? (
-              <img
-                src={qrPreviewUrl}
-                alt={`QR TTD ${title}`}
-                className="h-14 w-14 rounded border border-slate-100 shrink-0"
-              />
-            ) : (
-              <div className="h-14 w-14 rounded bg-slate-100 shrink-0" />
-            )}
-            <div className="min-w-0 text-xs text-slate-600">
-              <p className="font-semibold text-teal-800">
-                Barcode QR TTD Digital Aktif
-              </p>
-              <p className="text-[11px] text-slate-500">
-                QR verifikasi otomatis tercetak pada kolom {title} di setiap laporan PDF dengan nama{' '}
-                <strong>{nameValue || '(belum diisi)'}</strong>.
-              </p>
+          <div className="space-y-2.5 rounded-xl border border-teal-200 bg-white p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {qrImageDataUrl ? (
+                <img
+                  src={qrImageDataUrl}
+                  alt={`Barcode TTD ${title}`}
+                  className="h-16 max-w-[140px] object-contain rounded border border-teal-200 bg-white p-1 shrink-0"
+                />
+              ) : qrPreviewUrl ? (
+                <img
+                  src={qrPreviewUrl}
+                  alt={`QR TTD ${title}`}
+                  className="h-16 w-16 rounded border border-slate-100 shrink-0"
+                />
+              ) : (
+                <div className="h-16 w-16 rounded bg-slate-100 shrink-0" />
+              )}
+              <div className="min-w-0 flex-1 text-xs text-slate-600 space-y-1">
+                <p className="font-semibold text-teal-800">
+                  {qrImageDataUrl
+                    ? 'Barcode / QR TTD Kustom (Gambar Diunggah)'
+                    : 'Barcode QR TTD Digital Otomatis Aktif'}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {qrImageDataUrl
+                    ? `Gambar barcode TTD yang Anda unggah akan dicetak di kolom ${title} pada setiap laporan PDF.`
+                    : `QR verifikasi otomatis tercetak pada kolom ${title} di setiap laporan PDF dengan nama `}
+                  {!qrImageDataUrl && <strong>{nameValue || '(belum diisi)'}</strong>}
+                  {!qrImageDataUrl && '.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100">
+                <Upload className="h-3.5 w-3.5 text-teal-600" />
+                <span>
+                  {qrImageDataUrl
+                    ? 'Ganti Gambar Barcode TTD'
+                    : 'Upload Barcode TTD (PNG/JPG)'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={onUploadQrImage}
+                  className="hidden"
+                />
+              </label>
+              {qrImageDataUrl && (
+                <button
+                  type="button"
+                  onClick={onClearQrImage}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                  <span>Pakai QR Otomatis</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -266,6 +311,38 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
       }
     };
 
+  const handleUploadQrForRole =
+    (role: 'principal' | 'vice' | 'admin') =>
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 420, 0.9);
+        if (role === 'principal') {
+          onChange({
+            ...value,
+            principalQrImage: compressed,
+            principalSignatureMode: 'qr',
+          });
+        } else if (role === 'vice') {
+          onChange({
+            ...value,
+            vicePrincipalQrImage: compressed,
+            vicePrincipalSignatureMode: 'qr',
+          });
+        } else {
+          onChange({
+            ...value,
+            adminSarprasQrImage: compressed,
+            adminSarprasSignatureMode: 'qr',
+          });
+        }
+      } catch (err) {
+        onError?.(err instanceof Error ? err.message : 'Gagal memproses gambar barcode TTD.');
+      }
+    };
+
   return (
     <div className="space-y-4">
       <div className="max-w-sm">
@@ -289,6 +366,7 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
         nipValue={value.principalNip}
         mode={value.principalSignatureMode}
         imageDataUrl={value.principalSignatureImage}
+        qrImageDataUrl={value.principalQrImage ?? null}
         qrPreviewUrl={principalQrPreview}
         namePlaceholder="Contoh: Drs. Antonius ..., M.Pd"
         onNameChange={(val) => onChange({ ...value, principalName: val })}
@@ -298,6 +376,8 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
         onClearImage={() =>
           onChange({ ...value, principalSignatureImage: null, principalSignatureMode: 'blank' })
         }
+        onUploadQrImage={handleUploadQrForRole('principal')}
+        onClearQrImage={() => onChange({ ...value, principalQrImage: null })}
       />
 
       <RoleSignatureBlock
@@ -308,6 +388,7 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
         nipValue={value.vicePrincipalNip}
         mode={value.vicePrincipalSignatureMode}
         imageDataUrl={value.vicePrincipalSignatureImage}
+        qrImageDataUrl={value.vicePrincipalQrImage ?? null}
         qrPreviewUrl={viceQrPreview}
         namePlaceholder="Contoh: Maria ..., S.Pd"
         onNameChange={(val) => onChange({ ...value, vicePrincipalSarprasName: val })}
@@ -321,6 +402,8 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
             vicePrincipalSignatureMode: 'blank',
           })
         }
+        onUploadQrImage={handleUploadQrForRole('vice')}
+        onClearQrImage={() => onChange({ ...value, vicePrincipalQrImage: null })}
       />
 
       <RoleSignatureBlock
@@ -331,6 +414,7 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
         nipValue={value.adminSarprasNip}
         mode={value.adminSarprasSignatureMode}
         imageDataUrl={value.adminSarprasSignatureImage}
+        qrImageDataUrl={value.adminSarprasQrImage ?? null}
         qrPreviewUrl={adminQrPreview}
         namePlaceholder="Contoh: Antonius Seno Pratomo, S.Kom"
         onNameChange={(val) => onChange({ ...value, adminSarprasName: val })}
@@ -344,6 +428,8 @@ export const ReportSignaturesEditor: React.FC<ReportSignaturesEditorProps> = ({
             adminSarprasSignatureMode: 'blank',
           })
         }
+        onUploadQrImage={handleUploadQrForRole('admin')}
+        onClearQrImage={() => onChange({ ...value, adminSarprasQrImage: null })}
       />
     </div>
   );

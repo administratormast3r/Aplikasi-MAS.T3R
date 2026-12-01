@@ -271,16 +271,25 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     if (!file) return;
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      setCameraError('Gagal membaca file gambar dari galeri. Coba pilih file lain.');
+    };
     reader.onload = () => {
       const img = new Image();
+      img.onerror = () => {
+        setCameraError('Format gambar tidak didukung atau rusak. Gunakan file JPG/PNG yang valid.');
+      };
       img.onload = () => {
         const canvas = document.createElement('canvas');
         const maxDim = 1024;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const scale = Math.min(1, maxDim / Math.max(1, img.width, img.height));
         canvas.width = Math.max(1, Math.floor(img.width * scale));
         canvas.height = Math.max(1, Math.floor(img.height * scale));
         const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+        if (!ctx) {
+          setCameraError('Browser tidak mendukung pemrosesan gambar QR.');
+          return;
+        }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const decoded = jsQR(imageData.data, imageData.width, imageData.height, {

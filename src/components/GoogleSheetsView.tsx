@@ -336,26 +336,33 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     setSuccessMsg(null);
     const scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
     const hasScript = isValidAppsScriptUrl(scriptUrl);
+    const effectiveSpreadsheetId =
+      settings.spreadsheetId || extractSpreadsheetId(editLinkInput) || null;
 
-    if (!settings.spreadsheetId && !hasScript) {
+    if (!effectiveSpreadsheetId && !hasScript) {
       setErrorMsg(
-        'Tempel dan simpan Link Google Spreadsheet atau URL Google Apps Script terlebih dahulu sebelum mengirim data.'
+        'Tempel Link Google Spreadsheet atau URL Google Apps Script terlebih dahulu sebelum mengirim data.'
       );
       return;
     }
 
     setBusyAction(true);
     try {
+      const effectiveSettings: AppSettings = {
+        ...settings,
+        spreadsheetId: effectiveSpreadsheetId,
+        appsScriptUrl: hasScript ? scriptUrl : settings.appsScriptUrl,
+      };
       if (hasScript) {
         const res = await pushDatabaseViaAppsScript(scriptUrl, {
-          settings,
+          settings: effectiveSettings,
           locations,
           items,
           maintenanceLogs,
           users,
         });
         await onApplyDriveSyncResult({
-          spreadsheetId: settings.spreadsheetId || res.spreadsheetId || null,
+          spreadsheetId: effectiveSpreadsheetId || res.spreadsheetId || null,
           spreadsheetTitle: res.spreadsheetTitle || settings.spreadsheetTitle || 'MAS.T3R',
           appsScriptUrl: scriptUrl,
           driveFolderId: settings.driveFolderId,
@@ -367,7 +374,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         return;
       }
 
-      if (!settings.spreadsheetId) {
+      if (!effectiveSpreadsheetId) {
         throw new Error('Link Spreadsheet ID belum diisi.');
       }
 
@@ -375,15 +382,15 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       if (!token) {
         token = await requestGoogleWorkspaceToken();
       }
-      const res = await writeDatabaseToSheet(token, settings.spreadsheetId, {
-        settings,
+      const res = await writeDatabaseToSheet(token, effectiveSpreadsheetId, {
+        settings: effectiveSettings,
         locations,
         items,
         maintenanceLogs,
         users,
       });
       await onApplyDriveSyncResult({
-        spreadsheetId: settings.spreadsheetId,
+        spreadsheetId: effectiveSpreadsheetId,
         spreadsheetTitle: res.spreadsheetTitle,
         appsScriptUrl: settings.appsScriptUrl ?? null,
         driveFolderId: res.driveFolderId,
@@ -426,7 +433,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     setSuccessMsg(null);
     const filename = downloadDatabaseSpreadsheetTemplateExcel(settings);
     setSuccessMsg(
-      `Template database 5-tab berhasil diunduh (${filename}).`
+      `File Excel database kosongan 5-tab berhasil diunduh (${filename}).`
     );
   };
 
@@ -1073,7 +1080,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           </div>
         )}
 
-        {/* Download Database Excel Template for Google Drive */}
+        {/* Download Database Excel & Kosongan 5-Tab for Google Drive */}
         <div className="rounded-xl border border-emerald-200 bg-white p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -1082,10 +1089,10 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">
-                  Unduh File Excel Database (.xlsx)
+                  Unduh File Excel Database &amp; Kosongan 5-Tab (.xlsx)
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Berisi seluruh data dalam 5 tab siap pakai (<strong>Aset</strong>, <strong>Ruangan</strong>, <strong>Riwayat_Perawatan</strong>, <strong>Pengaturan</strong>, <strong>Pengguna</strong>).
+                  Tersedia format <strong>Database Kosongan</strong> (header 5 tab bersih tanpa data contoh) maupun <strong>Database Aktif</strong> (<strong>Aset</strong>, <strong>Ruangan</strong>, <strong>Riwayat_Perawatan</strong>, <strong>Pengaturan</strong>, <strong>Pengguna</strong>).
                 </p>
               </div>
             </div>
@@ -1096,7 +1103,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
               >
                 <FileSpreadsheet className="h-4 w-4" />
-                <span>Unduh Template 5-Tab</span>
+                <span>Unduh Excel Kosongan</span>
               </button>
               <button
                 type="button"
@@ -1104,7 +1111,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap"
               >
                 <Download className="h-4 w-4" />
-                <span>Unduh File Excel Database</span>
+                <span>Unduh Excel Database</span>
               </button>
             </div>
           </div>
@@ -1114,27 +1121,28 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       {/* Explicit Confirmation Modal */}
       {pendingConfirm && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4"
           onClick={() => !busyAction && setPendingConfirm(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-slate-900">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Konfirmasi Tarik Data dari Spreadsheet
             </h3>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Aplikasi akan membaca data <strong>Ruangan</strong>, <strong>Aset</strong>, <strong>Riwayat Perawatan</strong>, <strong>Pengaturan</strong>, dan <strong>Pengguna</strong> dari Google Spreadsheet untuk memperbarui data lokal saat ini.
             </p>
 
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 disabled={busyAction}
                 onClick={() => setPendingConfirm(null)}
-                className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
               >
                 Batal
               </button>
@@ -1142,7 +1150,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={executeConfirmedPull}
-                className="min-h-[42px] rounded-xl bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
                 {busyAction ? 'Menarik Data...' : 'Ya, Tarik Sekarang'}
               </button>

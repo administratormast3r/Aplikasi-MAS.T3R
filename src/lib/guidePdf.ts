@@ -203,10 +203,15 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
     ensureSpace(Math.min(maxY - 20, 18 + (shotBlockH > 0 ? Math.min(shotBlockH, 130) : 25)));
 
-    // Chapter Heading Bar (color-coded)
+    // Chapter Heading Bar (color-coded, dynamic height)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    const summaryLines = doc.splitTextToSize(section.summary, contentW - 8) as string[];
+    const chapterBoxH = Math.max(14, 9.5 + summaryLines.length * 3.6 + 2.5);
+
     doc.setFillColor(...palette.fill);
     doc.setDrawColor(...palette.border);
-    doc.roundedRect(marginX, cursorY, contentW, 14, 1.8, 1.8, 'FD');
+    doc.roundedRect(marginX, cursorY, contentW, chapterBoxH, 1.8, 1.8, 'FD');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
@@ -216,11 +221,9 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
     doc.setTextColor(71, 85, 105);
-    doc.text(section.summary, marginX + 4, cursorY + 10.8, {
-      maxWidth: contentW - 8,
-    });
+    doc.text(summaryLines, marginX + 4, cursorY + 10.8);
 
-    cursorY += 18;
+    cursorY += chapterBoxH + 3.5;
 
     // Embedded Chapter Screenshot Frame
     if (shotDataUrl) {

@@ -14,7 +14,7 @@ import {
 } from '../types/inventory';
 import { isValidAppsScriptUrl } from './appsScriptTemplate';
 import { TAB_NAMES } from './googleSheets';
-import { dedupeById, normalizePhonePreserveLeadingZero } from './utils';
+import { dedupeById, generateId, normalizePhonePreserveLeadingZero } from './utils';
 
 export function buildSpreadsheetRows(payload: {
   settings: AppSettings;
@@ -193,6 +193,24 @@ export function buildSpreadsheetRows(payload: {
         ? sig.adminSarprasSignatureImage
         : '',
     ],
+    [
+      'principalQrImage',
+      sig?.principalQrImage && sig.principalQrImage.length <= 48000
+        ? sig.principalQrImage
+        : '',
+    ],
+    [
+      'vicePrincipalQrImage',
+      sig?.vicePrincipalQrImage && sig.vicePrincipalQrImage.length <= 48000
+        ? sig.vicePrincipalQrImage
+        : '',
+    ],
+    [
+      'adminSarprasQrImage',
+      sig?.adminSarprasQrImage && sig.adminSarprasQrImage.length <= 48000
+        ? sig.adminSarprasQrImage
+        : '',
+    ],
     ['lastSyncedAt', payload.settings.lastSyncedAt ?? ''],
     ['updatedAt', payload.settings.updatedAt],
   ];
@@ -247,8 +265,17 @@ function normalizeUserStatus(raw: unknown, role: UserRole): UserStatus {
 export function parseUsersRows(userRows: string[][]): StoredUserRecord[] {
   if (userRows.length <= 1) return [];
   const headers = userRows[0].map((h) => String(h ?? '').trim().toLowerCase());
-  const findCol = (candidates: string[]) =>
-    headers.findIndex((h) => candidates.some((c) => h.includes(c)));
+  const findCol = (candidates: string[]) => {
+    for (const c of candidates) {
+      const idx = headers.findIndex((h) => h === c);
+      if (idx !== -1) return idx;
+    }
+    for (const c of candidates) {
+      const idx = headers.findIndex((h) => h.includes(c));
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
 
   const colUid = findCol(['uid', 'id']);
   const colEmail = findCol(['email']);
@@ -319,34 +346,13 @@ export function parseTableData(
   const localPhotoMap = new Map(currentItems.map((i) => [i.id, i.photoDataUrl]));
   const now = new Date().toISOString();
 
-  // Support both 9-column (without Gedung) and legacy 10-column (with Gedung) sheets
-  const roomHeaders = (roomRows[0] ?? []).map((h) => String(h ?? '').trim().toLowerCase());
-  const hasGedungHeader = roomHeaders.some((h) => h.includes('gedung'));
-
-  const locations: LocationRoom[] = dedupeById(
-    roomRows
-      .slice(1)
-      .filter((r) => r[0] && r[2])
-      .map((r) => {
-        const isTenCol = hasGedungHeader || r.length >= 10;
-        return {
-          id: String(r[0]),
-          code: String(r[1] || ''),
-          name: String(r[2] || ''),
-          category: (r[3] as RoomCategory) || 'Kelas',
-          building: '',
-          floor: String((isTenCol ? r[5] : r[4]) || ''),
-          picName: String((isTenCol ? r[6] : r[5]) || ''),
-          notes: String((isTenCol ? r[7] : r[6]) || ''),
-          createdAt: String((isTenCol ? r[8] : r[7]) || now),
-          updatedAt: String((isTenCol ? r[9] : r[8]) || now),
-        };
-      })
-  );
-
   const parseSheetNumber = (raw: unknown, fallback = 0): number => {
     if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
-    const s = String(raw ?? '').replace(/rp/gi, '').replace(/\s+/g, '').trim();
+    const s = String(raw ?? '')
+      .replace(/rp/gi, '')
+      .replace(/\s+/g, '')
+      .replace(/(?:,-|\.-|-)$/g, '')
+      .trim();
     if (!s) return fallback;
     if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
       const num = Number(s.replace(/\./g, '').replace(',', '.'));
@@ -356,71 +362,272 @@ export function parseTableData(
       const num = Number(s.replace(/,/g, ''));
       return Number.isFinite(num) ? num : fallback;
     }
-    const num = Number(s.replace(/,/g, '.'));
+    const num = Number(s.replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(/,/g, '.'));
     return Number.isFinite(num) ? num : fallback;
   };
 
-  const items: InventoryItem[] = dedupeById(
-    itemRows
-      .slice(1)
-      .filter((r) => r[0] && r[2])
-      .map((r) => {
-        const id = String(r[0]);
-        const drivePhotoFileId = r[15] && !String(r[15]).includes(' ') ? String(r[15]) : null;
-        const inlinePhoto =
-          r[19] && String(r[19]).trim().startsWith('data:image/')
-            ? String(r[19]).trim()
-            : null;
-        const legacyRaw = String(r[20] ?? '').trim().toLowerCase();
-        const isLegacyAsset =
-          legacyRaw === 'ya' || legacyRaw === 'true' || legacyRaw === '1' || legacyRaw === 'yes';
-        return {
-          id,
-          code: String(r[1] || ''),
-          name: String(r[2] || ''),
-          brandModel: String(r[3] || ''),
-          category: (r[4] as ItemCategory) || 'Lainnya',
-          locationId: String(r[5] || ''),
-          quantity: Math.max(1, Math.round(parseSheetNumber(r[6], 1))),
-          unit: String(r[7] || 'Unit'),
-          condition: (r[8] as ItemCondition) || 'Baik',
-          acquiredDate: String(r[9] || ''),
-          unitPrice: isLegacyAsset ? 0 : Math.max(0, Math.round(parseSheetNumber(r[10], 0))),
-          isLegacyAsset,
-          maintenanceIntervalDays: Math.max(0, Math.round(parseSheetNumber(r[11], 0))),
-          lastMaintenanceDate: r[12] ? String(r[12]) : null,
-          nextMaintenanceDate: r[13] ? String(r[13]) : null,
-          notes: String(r[14] || ''),
-          drivePhotoFileId,
-          photoDataUrl: inlinePhoto ?? localPhotoMap.get(id) ?? null,
-          createdAt: String(r[17] || r[16] || now),
-          updatedAt: String(r[18] || r[17] || now),
-        };
-      })
-  );
+  // Support both 9-column, 10-column (with Gedung), and custom header configurations
+  const roomHeaders = (roomRows[0] ?? []).map((h) => String(h ?? '').trim().toLowerCase());
+  const hasGedungHeader = roomHeaders.some((h) => h.includes('gedung'));
+  const findRoomCol = (candidates: string[], exclude: string[] = []) => {
+    for (const c of candidates) {
+      const idx = roomHeaders.findIndex((h) => h === c);
+      if (idx !== -1) return idx;
+    }
+    for (const c of candidates) {
+      const idx = roomHeaders.findIndex(
+        (h) => h.includes(c) && !exclude.some((ex) => h.includes(ex))
+      );
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
 
-  const maintenanceLogs: MaintenanceLog[] = dedupeById(
-    logRows
-      .slice(1)
-      .filter((r) => r[0] && r[1])
-      .map((r) => ({
-        id: String(r[0]),
-        itemId: String(r[1]),
-        date: String(r[2] || ''),
-        type: (r[3] as MaintenanceType) || 'Rutin',
-        technician: String(r[4] || ''),
-        cost: Math.max(0, Math.round(parseSheetNumber(r[5], 0))),
-        resultCondition: (r[6] as ItemCondition) || 'Baik',
-        notes: String(r[7] || ''),
-        createdAt: String(r[8] || now),
-      }))
-  );
+  const colRoomId = findRoomCol(['id', 'uid']);
+  const colRoomCode = findRoomCol(['kode ruangan', 'kode', 'code']);
+  const colRoomName = findRoomCol(['nama ruangan', 'nama', 'ruangan', 'name'], ['id ', 'id_', 'kode ']);
+  const colRoomCat = findRoomCol(['kategori', 'category']);
+  const colRoomFloor = findRoomCol(['lantai', 'floor']);
+  const colRoomPic = findRoomCol(['penanggung jawab', 'pj', 'pic', 'penanggung']);
+  const colRoomNotes = findRoomCol(['catatan', 'keterangan', 'notes', 'deskripsi']);
+  const colRoomCreated = findRoomCol(['dibuat', 'created']);
+  const colRoomUpdated = findRoomCol(['diperbarui', 'updated']);
+
+  const parsedLocations: LocationRoom[] = [];
+  for (let i = 1; i < roomRows.length; i++) {
+    const r = roomRows[i];
+    if (!r || r.every((c) => !String(c ?? '').trim())) continue;
+    const name = String((colRoomName !== -1 ? r[colRoomName] : r[2]) || '').trim();
+    const code = String((colRoomCode !== -1 ? r[colRoomCode] : r[1]) || '').trim();
+    if (!name && !code) continue;
+
+    const rawId = colRoomId !== -1 ? String(r[colRoomId] ?? '').trim() : String(r[0] ?? '').trim();
+    const id =
+      rawId ||
+      generateId('loc') ||
+      `loc-${(code || name).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || i}`;
+
+    const isTenCol = hasGedungHeader || r.length >= 10;
+    const floor = String((colRoomFloor !== -1 ? r[colRoomFloor] : (isTenCol ? r[5] : r[4])) || '');
+    const picName = String((colRoomPic !== -1 ? r[colRoomPic] : (isTenCol ? r[6] : r[5])) || '');
+    const notes = String((colRoomNotes !== -1 ? r[colRoomNotes] : (isTenCol ? r[7] : r[6])) || '');
+    const createdAt = String((colRoomCreated !== -1 ? r[colRoomCreated] : (isTenCol ? r[8] : r[7])) || now);
+    const updatedAt = String((colRoomUpdated !== -1 ? r[colRoomUpdated] : (isTenCol ? r[9] : r[8])) || now);
+    const category = ((colRoomCat !== -1 ? r[colRoomCat] : r[3]) as RoomCategory) || 'Kelas';
+
+    parsedLocations.push({
+      id,
+      code,
+      name: name || code,
+      category,
+      building: '',
+      floor,
+      picName,
+      notes,
+      createdAt,
+      updatedAt,
+    });
+  }
+  const locations: LocationRoom[] = dedupeById(parsedLocations);
+
+  const locMapById = new Map(locations.map((l) => [l.id, l]));
+  const locMapByName = new Map(locations.map((l) => [l.name.toLowerCase().trim(), l]));
+  const locMapByCode = new Map(locations.map((l) => [l.code.toLowerCase().trim(), l]));
+
+  const itemHeaders = (itemRows[0] ?? []).map((h) => String(h ?? '').trim().toLowerCase());
+  const findItemCol = (candidates: string[], exclude: string[] = []) => {
+    for (const c of candidates) {
+      const idx = itemHeaders.findIndex((h) => h === c);
+      if (idx !== -1) return idx;
+    }
+    for (const c of candidates) {
+      const idx = itemHeaders.findIndex(
+        (h) => h.includes(c) && !exclude.some((ex) => h.includes(ex))
+      );
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const colItemId = findItemCol(['id', 'uid']);
+  const colItemCode = findItemCol(['kode aset', 'kode barang', 'kode', 'code']);
+  const colItemName = findItemCol(['nama aset', 'nama barang', 'nama item', 'nama', 'name']);
+  const colItemBrand = findItemCol(['merek / tipe', 'merek/tipe', 'merek', 'merk', 'tipe', 'brand', 'model']);
+  const colItemCat = findItemCol(['kategori', 'category']);
+  const colItemRoomId = findItemCol(['id ruangan', 'id_ruangan', 'ruangan id', 'id lokasi']);
+  const colItemRoomName = findItemCol(['nama ruangan', 'ruangan', 'lokasi', 'room'], ['id ', 'id_', 'kode ']);
+  const colItemQty = findItemCol(['jumlah', 'qty', 'quantity', 'total unit']);
+  const colItemUnit = findItemCol(['satuan', 'unit']);
+  const colItemCond = findItemCol(['kondisi', 'condition', 'keadaan']);
+  const colItemAcquired = findItemCol(['tanggal perolehan', 'tgl perolehan', 'tanggal beli', 'perolehan', 'acquired']);
+  const colItemPrice = findItemCol(['harga satuan', 'harga', 'price', 'nilai satuan']);
+  const colItemInterval = findItemCol(['interval servis', 'interval', 'siklus servis', 'interval perawatan']);
+  const colItemLastMaint = findItemCol(['servis terakhir', 'terakhir servis', 'last maintenance']);
+  const colItemNextMaint = findItemCol(['jadwal servis', 'servis berikutnya', 'berikutnya', 'next maintenance']);
+  const colItemNotes = findItemCol(['catatan', 'keterangan', 'notes', 'deskripsi']);
+  const colItemDrivePhoto = findItemCol(['id foto drive', 'drive photo id', 'foto drive', 'id drive', 'drive photo']);
+  const colItemInlinePhoto = findItemCol(['foto lokal', 'foto base64', 'photo base64']);
+  const colItemLegacy = findItemCol(['aset lama', 'barang lama', 'legacy']);
+  const colItemCreated = findItemCol(['dibuat', 'created']);
+  const colItemUpdated = findItemCol(['diperbarui', 'updated']);
+
+  const parsedItems: InventoryItem[] = [];
+  for (let i = 1; i < itemRows.length; i++) {
+    const r = itemRows[i];
+    if (!r || r.every((c) => !String(c ?? '').trim())) continue;
+
+    const name = String((colItemName !== -1 ? r[colItemName] : r[2]) || '').trim();
+    const code = String((colItemCode !== -1 ? r[colItemCode] : r[1]) || '').trim();
+    if (!name && !code) continue;
+
+    const rawId = colItemId !== -1 ? String(r[colItemId] ?? '').trim() : String(r[0] ?? '').trim();
+    const id =
+      rawId ||
+      generateId('itm') ||
+      `itm-${(code || name).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || i}`;
+
+    const brandModel = String((colItemBrand !== -1 ? r[colItemBrand] : r[3]) || '').trim();
+    const category = ((colItemCat !== -1 ? r[colItemCat] : r[4]) as ItemCategory) || 'Lainnya';
+
+    let locationId = colItemRoomId !== -1 ? String(r[colItemRoomId] ?? '').trim() : String(r[5] ?? '').trim();
+    const roomNameCandidate = colItemRoomName !== -1 ? String(r[colItemRoomName] ?? '').trim() : '';
+
+    if (!locationId || !locMapById.has(locationId)) {
+      const matchedByName =
+        (roomNameCandidate ? locMapByName.get(roomNameCandidate.toLowerCase()) : null) ||
+        (locationId ? locMapByName.get(locationId.toLowerCase()) : null) ||
+        (locationId ? locMapByCode.get(locationId.toLowerCase()) : null);
+      if (matchedByName) {
+        locationId = matchedByName.id;
+      } else if (locations.length > 0 && !locationId) {
+        locationId = locations[0].id;
+      }
+    }
+
+    const rawQty = colItemQty !== -1 ? r[colItemQty] : r[6];
+    const quantity = Math.max(1, Math.round(parseSheetNumber(rawQty, 1)));
+    const unit = String((colItemUnit !== -1 ? r[colItemUnit] : r[7]) || 'Unit').trim() || 'Unit';
+    const condition = ((colItemCond !== -1 ? r[colItemCond] : r[8]) as ItemCondition) || 'Baik';
+    const acquiredDate = String((colItemAcquired !== -1 ? r[colItemAcquired] : r[9]) || '').trim();
+
+    const legacyRaw = String((colItemLegacy !== -1 ? r[colItemLegacy] : r[20]) ?? '').trim().toLowerCase();
+    const isLegacyAsset =
+      legacyRaw === 'ya' || legacyRaw === 'true' || legacyRaw === '1' || legacyRaw === 'yes';
+
+    const rawPrice = colItemPrice !== -1 ? r[colItemPrice] : r[10];
+    const unitPrice = isLegacyAsset ? 0 : Math.max(0, Math.round(parseSheetNumber(rawPrice, 0)));
+
+    const rawInterval = colItemInterval !== -1 ? r[colItemInterval] : r[11];
+    const maintenanceIntervalDays = Math.max(0, Math.round(parseSheetNumber(rawInterval, 0)));
+
+    const lastMaintenanceDate =
+      (colItemLastMaint !== -1 ? r[colItemLastMaint] : r[12])
+        ? String(colItemLastMaint !== -1 ? r[colItemLastMaint] : r[12]).trim()
+        : null;
+    const nextMaintenanceDate =
+      (colItemNextMaint !== -1 ? r[colItemNextMaint] : r[13])
+        ? String(colItemNextMaint !== -1 ? r[colItemNextMaint] : r[13]).trim()
+        : null;
+    const notes = String((colItemNotes !== -1 ? r[colItemNotes] : r[14]) || '').trim();
+
+    const rawDrivePhoto = colItemDrivePhoto !== -1 ? r[colItemDrivePhoto] : r[15];
+    const drivePhotoFileId =
+      rawDrivePhoto && !String(rawDrivePhoto).includes(' ') ? String(rawDrivePhoto).trim() : null;
+
+    const rawInlinePhoto = colItemInlinePhoto !== -1 ? r[colItemInlinePhoto] : r[19];
+    const inlinePhoto =
+      rawInlinePhoto && String(rawInlinePhoto).trim().startsWith('data:image/')
+        ? String(rawInlinePhoto).trim()
+        : null;
+
+    const createdAt = String(
+      (colItemCreated !== -1 ? r[colItemCreated] : r[17] || r[16]) || now
+    ).trim() || now;
+    const updatedAt = String(
+      (colItemUpdated !== -1 ? r[colItemUpdated] : r[18] || r[17]) || now
+    ).trim() || now;
+
+    parsedItems.push({
+      id,
+      code,
+      name: name || code,
+      brandModel,
+      category,
+      locationId,
+      quantity,
+      unit,
+      condition,
+      acquiredDate,
+      unitPrice,
+      isLegacyAsset,
+      maintenanceIntervalDays,
+      lastMaintenanceDate: lastMaintenanceDate || null,
+      nextMaintenanceDate: nextMaintenanceDate || null,
+      notes,
+      drivePhotoFileId,
+      photoDataUrl: inlinePhoto ?? localPhotoMap.get(id) ?? null,
+      createdAt,
+      updatedAt,
+    });
+  }
+  const items: InventoryItem[] = dedupeById(parsedItems);
+
+  const logHeaders = (logRows[0] ?? []).map((h) => String(h ?? '').trim().toLowerCase());
+  const findLogCol = (candidates: string[]) => {
+    for (const c of candidates) {
+      const idx = logHeaders.findIndex((h) => h === c);
+      if (idx !== -1) return idx;
+    }
+    for (const c of candidates) {
+      const idx = logHeaders.findIndex((h) => h.includes(c));
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const colLogId = findLogCol(['id', 'uid']);
+  const colLogItemId = findLogCol(['id aset', 'id barang', 'item id', 'id_aset']);
+  const colLogDate = findLogCol(['tanggal', 'tgl', 'date']);
+  const colLogType = findLogCol(['jenis', 'type']);
+  const colLogTech = findLogCol(['teknisi', 'petugas', 'technician']);
+  const colLogCost = findLogCol(['biaya', 'cost', 'harga']);
+  const colLogResult = findLogCol(['kondisi hasil', 'kondisi', 'hasil']);
+  const colLogNotes = findLogCol(['catatan', 'keterangan', 'notes']);
+  const colLogCreated = findLogCol(['dibuat', 'created']);
+
+  const parsedLogs: MaintenanceLog[] = [];
+  for (let i = 1; i < logRows.length; i++) {
+    const r = logRows[i];
+    if (!r || r.every((c) => !String(c ?? '').trim())) continue;
+    const itemId = String((colLogItemId !== -1 ? r[colLogItemId] : r[1]) || '').trim();
+    const date = String((colLogDate !== -1 ? r[colLogDate] : r[2]) || '').trim();
+    if (!itemId && !date) continue;
+
+    const rawId = colLogId !== -1 ? String(r[colLogId] ?? '').trim() : String(r[0] ?? '').trim();
+    const id = rawId || generateId('log') || `log-${i}`;
+
+    parsedLogs.push({
+      id,
+      itemId,
+      date,
+      type: ((colLogType !== -1 ? r[colLogType] : r[3]) as MaintenanceType) || 'Rutin',
+      technician: String((colLogTech !== -1 ? r[colLogTech] : r[4]) || '').trim(),
+      cost: Math.max(0, Math.round(parseSheetNumber(colLogCost !== -1 ? r[colLogCost] : r[5], 0))),
+      resultCondition: ((colLogResult !== -1 ? r[colLogResult] : r[6]) as ItemCondition) || 'Baik',
+      notes: String((colLogNotes !== -1 ? r[colLogNotes] : r[7]) || '').trim(),
+      createdAt: String((colLogCreated !== -1 ? r[colLogCreated] : r[8]) || now),
+    });
+  }
+  const maintenanceLogs: MaintenanceLog[] = dedupeById(parsedLogs);
 
   const settingsPatch: Partial<AppSettings> = {};
   let parsedSigMeta: Partial<ReportSignatorySettings> | null = null;
   let principalImg: string | null = null;
   let vicePrincipalImg: string | null = null;
   let adminSarprasImg: string | null = null;
+  let principalQrImg: string | null = null;
+  let vicePrincipalQrImg: string | null = null;
+  let adminSarprasQrImg: string | null = null;
 
   for (const row of settingsRows.slice(1)) {
     const key = row[0];
@@ -547,25 +754,57 @@ export function parseTableData(
     ) {
       adminSarprasImg = String(val).trim();
     }
+    if (
+      key === 'principalQrImage' &&
+      val &&
+      String(val).trim().startsWith('data:image/')
+    ) {
+      principalQrImg = String(val).trim();
+    }
+    if (
+      key === 'vicePrincipalQrImage' &&
+      val &&
+      String(val).trim().startsWith('data:image/')
+    ) {
+      vicePrincipalQrImg = String(val).trim();
+    }
+    if (
+      key === 'adminSarprasQrImage' &&
+      val &&
+      String(val).trim().startsWith('data:image/')
+    ) {
+      adminSarprasQrImg = String(val).trim();
+    }
   }
 
-  if (parsedSigMeta || principalImg || vicePrincipalImg || adminSarprasImg) {
+  if (
+    parsedSigMeta ||
+    principalImg ||
+    vicePrincipalImg ||
+    adminSarprasImg ||
+    principalQrImg ||
+    vicePrincipalQrImg ||
+    adminSarprasQrImg
+  ) {
     settingsPatch.reportSignatures = {
       reportCity: parsedSigMeta?.reportCity ?? '',
       principalName: parsedSigMeta?.principalName ?? '',
       principalNip: parsedSigMeta?.principalNip ?? '',
       principalSignatureMode: parsedSigMeta?.principalSignatureMode ?? 'blank',
       principalSignatureImage: principalImg,
+      principalQrImage: principalQrImg,
       vicePrincipalSarprasName: parsedSigMeta?.vicePrincipalSarprasName ?? '',
       vicePrincipalNip: parsedSigMeta?.vicePrincipalNip ?? '',
       vicePrincipalSignatureMode:
         parsedSigMeta?.vicePrincipalSignatureMode ?? 'blank',
       vicePrincipalSignatureImage: vicePrincipalImg,
+      vicePrincipalQrImage: vicePrincipalQrImg,
       adminSarprasName: parsedSigMeta?.adminSarprasName ?? '',
       adminSarprasNip: parsedSigMeta?.adminSarprasNip ?? '',
       adminSarprasSignatureMode:
         parsedSigMeta?.adminSarprasSignatureMode ?? 'blank',
       adminSarprasSignatureImage: adminSarprasImg,
+      adminSarprasQrImage: adminSarprasQrImg,
     };
   }
 

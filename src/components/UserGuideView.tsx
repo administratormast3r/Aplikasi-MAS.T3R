@@ -221,14 +221,14 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               Buku Panduan Pengguna {settings.appName}
             </h1>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan berurutan dari awal hingga akhir ({settings.schoolName}) beserta tangkapan layar beranotasi untuk tampilan Web Desktop &amp; Daftar HP: mulai dari Halaman Login (Logo tetap MAS.T3R bersih di atas tab Masuk/Daftar Akun, Cek Penulisan Password &amp; Nomor WhatsApp), Beranda (Sidebar anti-terpotong, tombol Pengaturan dropdown di bilah atas sebelah Pengguna &amp; Sebaran Nilai), Manajemen Lokasi &amp; Aset (Interval Servis hingga 3 Tahun, Input Cepat, Kartu Servis, Aksi Massal &amp; Counter otomatis menyesuaikan saat hapus), Pindai QR &amp; T&amp;J 121, Kelola Database MAS.T3R (Interval Auto-Kirim bebas, Apps Script v2.2, hasil Cek Koneksi di bawah tombol &amp; Excel 5-Tab), Pengaturan Umum ringkas, Pengguna &amp; WA (angka 0 di depan terjaga &amp; cek penulisan password), Backup/Restore (.json &amp; pulihkan .xlsx), hingga Laporan Resmi A4 &amp; Kirim Email / WhatsApp (Pilih Pakai wa.me Tanpa Token atau Gateway Fonnte/Wablas langsung, tutup otomatis setelah terkirim).
+              Panduan berurutan dari awal hingga akhir ({settings.schoolName}) beserta tangkapan layar beranotasi terbaru untuk tampilan Web Desktop &amp; Handphone (navigasi bawah 5-tombol + Menu &amp; dialog laci bawah 44px): Halaman Login (Logo tetap MAS.T3R, auto-hide tab Link Sheet &amp; WA Gateway HTTPS beserta tata caranya), Sidebar &amp; Beranda, Manajemen Lokasi &amp; Aset (1 tombol Action ▾, impor ulang Excel Rupiah akurat pasca penghapusan + Ruangan Cadangan &amp; detail skip, Interval 3 Tahun, Kartu Servis), Pindai QR Kamera/Galeri &amp; T&amp;J 121, Kelola Database (Apps Script v2.3 &amp; Excel Kosongan 5-Tab), Pejabat Barcode TTD, Pengguna &amp; Hapus Akun 1-Klik, Backup/Restore (.json/.xlsx), hingga Laporan Resmi A4 (2 baris tombol kanan &amp; konfirmasi cetak/kirim).
             </p>
           </div>
           <button
             type="button"
             disabled={downloadingPdf}
             onClick={handleDownloadPdf}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs mt-1"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs mt-1"
           >
             <Download className="h-4 w-4" />
             <span>
@@ -260,7 +260,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan (misal: MAS.T3R, WhatsApp, Kirim Email, Auto-Kirim, 3 Tahun, 1 Lembar)..."
+              placeholder="Cari topik panduan (misal: Barcode TTD, Konfirmasi Laporan, Impor Excel, WA Gateway, Hapus Akun)..."
               className="min-h-[44px] w-full rounded-xl border border-cyan-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-cyan-500 focus:outline-none"
             />
           </div>
@@ -269,7 +269,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
             <button
               type="button"
               onClick={() => setActiveSectionId('ALL')}
-              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeSectionId === 'ALL'
                   ? 'bg-cyan-600 text-white'
                   : 'border border-cyan-200 bg-white text-slate-600 hover:bg-cyan-50'
@@ -285,7 +285,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                   key={sec.id}
                   type="button"
                   onClick={() => setActiveSectionId(sec.id)}
-                  className={`min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? style.pillActive
                       : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
@@ -487,7 +487,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               <button
                 type="button"
                 onClick={() => setZoomedSectionId(null)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                 aria-label="Tutup pratinjau"
               >
                 <X className="h-4 w-4" />

@@ -251,13 +251,25 @@ function mergePulledSettings(
             incomingSigs.principalSignatureImage ||
             baseSigs.principalSignatureImage ||
             null,
+          principalQrImage:
+            incomingSigs.principalQrImage ||
+            baseSigs.principalQrImage ||
+            null,
           vicePrincipalSignatureImage:
             incomingSigs.vicePrincipalSignatureImage ||
             baseSigs.vicePrincipalSignatureImage ||
             null,
+          vicePrincipalQrImage:
+            incomingSigs.vicePrincipalQrImage ||
+            baseSigs.vicePrincipalQrImage ||
+            null,
           adminSarprasSignatureImage:
             incomingSigs.adminSarprasSignatureImage ||
             baseSigs.adminSarprasSignatureImage ||
+            null,
+          adminSarprasQrImage:
+            incomingSigs.adminSarprasQrImage ||
+            baseSigs.adminSarprasQrImage ||
             null,
         }
       : baseSigs,
@@ -429,7 +441,10 @@ export default function App() {
   const [hasPendingSync, setHasPendingSync] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
     try {
-      return localStorage.getItem('mastara_last_backup_at');
+      return (
+        localStorage.getItem('mast3r_last_backup_at') ||
+        localStorage.getItem('mastara_last_backup_at')
+      );
     } catch {
       return null;
     }
@@ -1414,18 +1429,31 @@ export default function App() {
     }
     await deleteUserDB(uid);
     const nextUsers = users.filter((u) => u.uid !== uid);
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    try {
-      const synced = await pushSnapshotToSpreadsheet(
-        { settings, locations, items, maintenanceLogs, users: nextUsers },
-        { silent: true }
-      );
-      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
-        setHasPendingSync(true);
-      }
-    } catch {
-      markDirtyOrPush();
-    }
+
+    void pushSnapshotToSpreadsheet(
+      {
+        settings: latestSyncRef.current.settings,
+        locations: latestSyncRef.current.locations,
+        items: latestSyncRef.current.items,
+        maintenanceLogs: latestSyncRef.current.maintenanceLogs,
+        users: nextUsers,
+      },
+      { silent: true }
+    )
+      .then((synced) => {
+        if (
+          !synced &&
+          (latestSyncRef.current.settings.spreadsheetId ||
+            isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || ''))
+        ) {
+          setHasPendingSync(true);
+        }
+      })
+      .catch(() => {
+        markDirtyOrPush();
+      });
   };
 
   const handleChangeOwnPassword = async (
@@ -2601,12 +2629,15 @@ export default function App() {
   );
 
   const visibleNavItems = navItems.filter((n) => perms.allowedTabs.includes(n.id));
+  const mobileNavTotal = visibleNavItems.length + 1;
   const mobileGridClass =
-    visibleNavItems.length <= 2
+    mobileNavTotal <= 2
       ? 'grid-cols-2'
-      : visibleNavItems.length === 3
+      : mobileNavTotal === 3
       ? 'grid-cols-3'
-      : 'grid-cols-4';
+      : mobileNavTotal === 4
+      ? 'grid-cols-4'
+      : 'grid-cols-5';
 
   const handlePullRefresh = useCallback(async () => {
     try {
@@ -2704,19 +2735,19 @@ export default function App() {
                 : 'lg:w-0 lg:overflow-hidden lg:border-r-0 lg:opacity-0 lg:pointer-events-none'
             }`}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-3.5 py-3.5">
               <button
                 type="button"
                 onClick={() => handleNavigate('home')}
-                className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-xl p-1 -m-1 hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-xl p-1 -m-1 hover:bg-slate-50 transition-colors"
                 title="Kembali ke Dashboard"
               >
                 <BrandLogo
                   logoDataUrl={settings.customLogo}
                   appName={settings.appName}
-                  size="md"
+                  size="xl"
                 />
-                <span className="min-w-0 flex-1 flex flex-col">
+                <span className="min-w-0 flex-1 flex flex-col justify-center">
                   <span className="text-base font-extrabold text-slate-900 leading-tight whitespace-normal break-words">
                     {settings.appName}
                   </span>
@@ -2729,7 +2760,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={toggleDesktopSidebar}
-                className="hidden lg:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                className="hidden lg:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors mt-0.5"
                 aria-label="Tutup menu samping"
                 title="Tutup Menu Samping"
               >
@@ -2746,8 +2777,71 @@ export default function App() {
               </button>
             </div>
 
-            {perms.allowedTabs.includes('items') && (
-              <div className="p-4">
+            {/* Sidebar Spreadsheet Sync Info Card (Above Pindai QR) */}
+            <div className="px-3 pt-3 pb-2 space-y-2.5">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70 p-3 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                    <Clock className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                    <span>Sinkronisasi Sheet</span>
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${
+                      isSheetConnected
+                        ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800'
+                        : 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                        isSheetConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span>
+                      {isSheetConnected
+                        ? canAutoSync
+                          ? autoSyncMinutes > 0
+                            ? `Auto ${autoSyncMinutes >= 60 && autoSyncMinutes % 60 === 0 ? `${autoSyncMinutes / 60}j` : `${autoSyncMinutes}m`}`
+                            : 'Manual'
+                          : 'Terhubung'
+                        : 'Belum Terhubung'}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="space-y-0.5 text-[10px] leading-snug">
+                  <p className="flex items-center justify-between gap-1">
+                    <span className="text-slate-500 dark:text-slate-400">Hari Ini:</span>
+                    <strong className="font-semibold text-slate-800 dark:text-slate-100 text-right">
+                      {formatDateID(todayISO())}
+                    </strong>
+                  </p>
+                  <p className="flex items-center justify-between gap-1">
+                    <span className="text-slate-500 dark:text-slate-400">Sinkron:</span>
+                    <strong className="font-medium text-slate-800 dark:text-slate-100 text-right">
+                      {settings.lastSyncedAt
+                        ? new Date(settings.lastSyncedAt).toLocaleString('id-ID', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })
+                        : 'Belum pernah'}
+                    </strong>
+                  </p>
+                </div>
+
+                {perms.canManageGoogleSheets && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('sheets')}
+                    className="flex min-h-[32px] w-full items-center justify-center gap-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900 transition-colors"
+                  >
+                    <Sheet className="h-3.5 w-3.5 shrink-0" />
+                    <span>Kelola Link Sheet</span>
+                  </button>
+                )}
+              </div>
+
+              {perms.allowedTabs.includes('items') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2759,14 +2853,10 @@ export default function App() {
                   <QrCode className="h-4 w-4 text-purple-600" />
                   <span>Pindai QR</span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
 
-            <nav
-              className={`flex-1 space-y-1 px-3 pb-4 overflow-y-auto ${
-                !perms.allowedTabs.includes('items') ? 'pt-3' : ''
-              }`}
-            >
+            <nav className="flex-1 space-y-1 px-3 pb-4 overflow-y-auto pt-1">
               {visibleNavItems.map((nav) => {
                 const Icon = nav.icon;
                 const active = activeTab === nav.id;
@@ -2903,7 +2993,7 @@ export default function App() {
               ref={userMenuDropdownRef}
               role="menu"
               aria-label="Informasi pengguna dan akun"
-              className="fixed top-[58px] right-3 lg:top-[68px] lg:right-8 z-50 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl space-y-3 no-print"
+              className="fixed top-[60px] right-3 lg:top-[68px] lg:right-8 z-50 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 shadow-xl space-y-3 no-print"
             >
               <button
                 type="button"
@@ -2911,20 +3001,20 @@ export default function App() {
                   setUserMenuOpen(false);
                   setUserProfileOpen(true);
                 }}
-                className="flex w-full items-start justify-between gap-2 border-b border-slate-100 pb-3 text-left rounded-xl hover:bg-slate-50 p-1.5 -m-1.5 transition-colors"
+                className="flex w-full items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 text-left rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 p-1.5 -m-1.5 transition-colors"
                 title="Buka Profil Pengguna"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 font-bold text-sm">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-bold text-sm">
                     {(userProfile.displayName || userProfile.email || 'U')
                       .slice(0, 1)
                       .toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                       {userProfile.displayName}
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {userProfile.email}
                     </p>
                   </div>
@@ -2944,7 +3034,7 @@ export default function App() {
                     setUserMenuOpen(false);
                     setUserProfileOpen(true);
                   }}
-                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-teal-200 bg-teal-50/60 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100/70 transition-colors"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/40 px-3 text-xs font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100/70 transition-colors"
                 >
                   <UserCheck className="h-4 w-4 text-teal-600 shrink-0" />
                   <span>Profil Pengguna</span>
@@ -2956,7 +3046,7 @@ export default function App() {
                     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
                     setUserMenuOpen(false);
                   }}
-                  className="flex min-h-[40px] w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-colors"
                 >
                   <span className="flex items-center gap-2.5">
                     {theme === 'dark' ? (
@@ -2966,7 +3056,7 @@ export default function App() {
                     )}
                     <span>Tema: {theme === 'dark' ? 'Gelap' : 'Terang (Putih)'}</span>
                   </span>
-                  <span className="rounded-md bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                  <span className="rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                     Ganti
                   </span>
                 </button>
@@ -2977,7 +3067,7 @@ export default function App() {
                     setUserMenuOpen(false);
                     setChangePasswordOpen(true);
                   }}
-                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-colors"
                 >
                   <KeyRound className="h-4 w-4 text-indigo-600 shrink-0" />
                   <span>Ubah Password</span>
@@ -2986,7 +3076,7 @@ export default function App() {
                   type="button"
                   role="menuitem"
                   onClick={handleLogout}
-                  className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50/50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100/70 transition-colors"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/40 px-3 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 transition-colors"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
                   <span>Keluar Akun</span>
@@ -3001,7 +3091,7 @@ export default function App() {
               ref={topSettingsDropdownRef}
               role="menu"
               aria-label="Menu Pengaturan"
-              className="fixed top-[58px] right-3 lg:top-[68px] lg:right-20 z-50 w-64 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1 no-print"
+              className="fixed top-[60px] right-3 lg:top-[68px] lg:right-20 z-50 w-64 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1 no-print"
             >
               <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800 mb-1">
                 <Settings className="h-3.5 w-3.5 text-rose-600 shrink-0" />
@@ -3019,7 +3109,7 @@ export default function App() {
                     type="button"
                     role="menuitem"
                     onClick={() => handleNavigate(sub.id)}
-                    className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
+                    className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
                       active
                         ? style.activeNav
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -3040,8 +3130,8 @@ export default function App() {
           {/* Main Content Area */}
           <div className="flex-1 min-w-0 overflow-x-clip lg:h-screen lg:overflow-y-auto flex flex-col">
             {/* Mobile Compact Sticky Top Header */}
-            <header className="sticky top-0 z-30 flex min-h-[52px] pt-safe items-center justify-between gap-1.5 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-2 backdrop-blur-md shadow-2xs lg:hidden no-print">
-              <div className="flex items-center gap-1 min-w-0">
+            <header className="sticky top-0 z-30 flex min-h-[56px] pt-safe items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-2.5 backdrop-blur-md shadow-2xs lg:hidden no-print">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -3049,7 +3139,7 @@ export default function App() {
                     setTopSettingsMenuOpen(false);
                     setMobileMenuOpen((prev) => !prev);
                   }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                   aria-label="Buka atau tutup menu samping"
                   title="Menu Samping"
                 >
@@ -3058,7 +3148,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('home')}
-                  className="flex items-center gap-1.5 min-w-0 text-left rounded-xl px-1 py-0.5 hover:bg-slate-100 transition-colors"
+                  className="flex items-center gap-2 min-w-0 flex-1 text-left rounded-xl px-1 py-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                   title="Kembali ke Dashboard"
                 >
                   <BrandLogo
@@ -3066,11 +3156,11 @@ export default function App() {
                     appName={settings.appName}
                     size="sm"
                   />
-                  <span className="min-w-0 flex flex-col leading-tight">
-                    <span className="text-sm font-extrabold text-slate-900 dark:text-slate-100 whitespace-normal break-words leading-tight">
+                  <span className="min-w-0 flex-1 flex flex-col leading-tight">
+                    <span className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate leading-tight">
                       {settings.appName}
                     </span>
-                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-normal break-words leading-tight">
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate leading-tight">
                       {settings.schoolName}
                     </span>
                   </span>
@@ -3084,7 +3174,7 @@ export default function App() {
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPushSheets}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-teal-700 hover:bg-teal-50 disabled:opacity-60"
+                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-teal-700 hover:bg-teal-50 disabled:opacity-60"
                       aria-label="Kirim ke Spreadsheet"
                       title="Kirim ke Spreadsheet"
                     >
@@ -3096,7 +3186,7 @@ export default function App() {
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPullSheets}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
+                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
                       aria-label="Tarik dari Spreadsheet"
                       title="Tarik dari Spreadsheet"
                     >
@@ -3114,7 +3204,7 @@ export default function App() {
                     setTopSettingsMenuOpen(false);
                     setNotifOpen(true);
                   }}
-                  className="relative flex h-9 w-9 items-center justify-center rounded-xl text-amber-700 hover:bg-amber-50"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-xl text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800"
                   aria-label="Notifikasi Servis"
                   title="Notifikasi Servis"
                 >
@@ -3137,10 +3227,10 @@ export default function App() {
                     aria-expanded={topSettingsMenuOpen}
                     aria-label="Menu Pengaturan"
                     title="Pengaturan"
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors shrink-0 ${
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors shrink-0 ${
                       topSettingsMenuOpen || isSettingsSubActive
                         ? 'border-rose-300 bg-rose-50 text-rose-700'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     <Settings className="h-4 w-4" />
@@ -3157,7 +3247,7 @@ export default function App() {
                   aria-expanded={userMenuOpen}
                   aria-label="Informasi Pengguna"
                   title={`${userProfile.displayName} (${currentRoleMeta.label})`}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-teal-700 hover:bg-slate-100 shrink-0"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-teal-700 dark:text-teal-300 hover:bg-slate-100 shrink-0"
                 >
                   <UserIcon className="h-4 w-4" />
                 </button>
@@ -3322,73 +3412,7 @@ export default function App() {
             </header>
 
             {/* Active Page View */}
-            <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
-              {/* Global Sync & Date Status Card (hidden on Pengaturan Umum & Kelola Database) */}
-              {activeTab !== 'settings' && activeTab !== 'sheets' && (
-              <div className="mb-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs no-print">
-                <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300 min-w-0">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800 shrink-0">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="font-medium">
-                        Hari Ini:{' '}
-                        <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                          {formatDateID(todayISO())}
-                        </strong>
-                      </span>
-                      <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
-                      <span>
-                        Sinkronisasi Spreadsheet:{' '}
-                        <strong className="font-medium text-slate-900 dark:text-slate-100">
-                          {settings.lastSyncedAt
-                            ? new Date(settings.lastSyncedAt).toLocaleString('id-ID', {
-                                dateStyle: 'medium',
-                                timeStyle: 'short',
-                              })
-                            : 'Belum pernah sinkron'}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
-                      isSheetConnected
-                        ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800'
-                        : 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800'
-                    }`}
-                  >
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        isSheetConnected ? 'bg-emerald-500' : 'bg-amber-500'
-                      }`}
-                    />
-                    <span>
-                      {isSheetConnected
-                        ? canAutoSync
-                          ? autoSyncMinutes > 0
-                            ? `Auto-Sync ${autoSyncMinutes >= 60 && autoSyncMinutes % 60 === 0 ? `${autoSyncMinutes / 60}j` : `${autoSyncMinutes}m`}`
-                            : 'Sync Manual'
-                          : 'Sheets Terhubung'
-                        : 'Sheets Belum Terhubung'}
-                    </span>
-                  </span>
-                  {perms.canManageGoogleSheets && (
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('sheets')}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-3 py-1.5 text-xs font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900 transition-colors"
-                    >
-                      <Sheet className="h-3.5 w-3.5" />
-                      <span>Kelola Link Sheet</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-              )}
+            <main className="mx-auto w-full max-w-7xl p-3.5 sm:p-6 lg:p-8">
 
               {(perms.canManageGoogleSheets || perms.canWriteAssets) &&
                 isSheetConnected &&
@@ -3785,7 +3809,7 @@ export default function App() {
         {/* Mobile Bottom Tab Navigation */}
         <nav
           aria-label="Navigasi utama"
-          className={`fixed bottom-0 left-0 right-0 z-40 grid min-h-[56px] py-1 pb-safe ${mobileGridClass} border-t border-slate-200 bg-white/95 backdrop-blur-md lg:hidden no-print`}
+          className={`fixed bottom-0 left-0 right-0 z-40 grid min-h-[60px] py-1 pb-safe ${mobileGridClass} border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.06)] lg:hidden no-print`}
         >
           {visibleNavItems.map((nav) => {
             const Icon = nav.icon;
@@ -3796,17 +3820,38 @@ export default function App() {
                 key={nav.id}
                 type="button"
                 onClick={() => handleNavigate(nav.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-lg mx-0.5 transition-colors ${
-                  active ? style.mobileActive : 'text-slate-500 hover:text-slate-900'
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 px-1 transition-colors ${
+                  active
+                    ? style.mobileActive
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 <Icon className={`h-5 w-5 ${active ? style.activeIcon : style.idleIcon}`} />
-                <span className="max-w-full truncate px-0.5 text-[10px] font-semibold tracking-tight whitespace-nowrap">
+                <span className="max-w-full truncate px-0.5 text-[10.5px] font-semibold tracking-tight whitespace-nowrap">
                   {nav.mobileLabel ?? nav.label}
                 </span>
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              setUserMenuOpen(false);
+              setTopSettingsMenuOpen(false);
+              setMobileMenuOpen((prev) => !prev);
+            }}
+            aria-expanded={mobileMenuOpen}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 px-1 transition-colors ${
+              mobileMenuOpen || isSettingsSubActive || activeTab === 'guide' || activeTab === 'about'
+                ? 'text-teal-700 bg-teal-50/80 dark:bg-teal-950/60 dark:text-teal-300'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <Menu className="h-5 w-5" />
+            <span className="max-w-full truncate px-0.5 text-[10.5px] font-semibold tracking-tight whitespace-nowrap">
+              Menu
+            </span>
+          </button>
         </nav>
 
         {/* Modals & Drawers */}
@@ -3982,31 +4027,32 @@ export default function App() {
         {/* Pull From Spreadsheet Confirmation Modal */}
         {confirmPullSheets && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
             onClick={() => setConfirmPullSheets(false)}
           >
             <div
-              className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl space-y-4"
+              className="w-full max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-xl space-y-4 max-h-[92dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
                     <CloudDownload className="h-5 w-5" />
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                     Tarik Data dari Spreadsheet?
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setConfirmPullSheets(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Data ruangan, aset, riwayat perawatan, pengaturan, dan daftar pengguna di perangkat ini akan{' '}
                 <strong>diganti dengan versi terbaru</strong> dari Google Spreadsheet{' '}
                 <strong>{settings.spreadsheetTitle || ''}</strong>.
@@ -4014,18 +4060,18 @@ export default function App() {
                   ? ' Perubahan lokal yang belum dikirim akan tertimpa jika Anda melanjutkan.'
                   : ''}
               </p>
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setConfirmPullSheets(false)}
-                  className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={executeHeaderPullSheets}
-                  className="min-h-[42px] rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
                   Ya, Tarik Data
                 </button>
@@ -4037,40 +4083,41 @@ export default function App() {
         {/* Delete Confirmation Modal */}
         {confirmDelete && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
             onClick={() => setConfirmDelete(null)}
           >
             <div
-              className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl space-y-4"
+              className="w-full max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-xl space-y-4 max-h-[92dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   {confirmDelete.title}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(null)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {confirmDelete.description}
               </p>
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(null)}
-                  className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmDelete}
-                  className="min-h-[42px] rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
                 >
                   Ya, Hapus
                 </button>
@@ -4083,12 +4130,12 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className={`no-print fixed top-20 lg:top-5 right-4 z-50 flex max-w-sm items-center gap-2 rounded-xl border bg-white px-4 py-3 text-xs font-semibold text-slate-900 shadow-lg ${
+            className={`no-print fixed top-16 lg:top-5 inset-x-3 sm:inset-x-auto sm:right-4 z-50 flex max-w-sm mx-auto sm:mx-0 items-center gap-2 rounded-xl border bg-white dark:bg-slate-900 px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-lg ${
               toast.type === 'error'
-                ? 'border-rose-200'
+                ? 'border-rose-200 dark:border-rose-800'
                 : toast.type === 'info'
-                  ? 'border-sky-200'
-                  : 'border-emerald-200'
+                  ? 'border-sky-200 dark:border-sky-800'
+                  : 'border-emerald-200 dark:border-emerald-800'
             }`}
           >
             {toast.type === 'error' ? (

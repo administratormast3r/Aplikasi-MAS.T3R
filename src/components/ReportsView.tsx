@@ -198,6 +198,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [showGatewayPanel, setShowGatewayPanel] = useState(!initialGateway.token);
   const [gatewayFeedback, setGatewayFeedback] = useState<string | null>(null);
   const [serverHasGateway, setServerHasGateway] = useState(false);
+  const [pendingReportConfirm, setPendingReportConfirm] = useState<{
+    kind: 'pdf' | 'room-summary-pdf' | 'excel' | 'send-email' | 'send-whatsapp';
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -526,6 +529,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setSendModalOpen(true);
   };
 
+  const requestConfirmReportAction = (
+    kind: 'pdf' | 'room-summary-pdf' | 'excel' | 'send-email' | 'send-whatsapp'
+  ) => {
+    setPendingReportConfirm({ kind });
+  };
+
+  const executeConfirmedReportAction = () => {
+    if (!pendingReportConfirm) return;
+    const action = pendingReportConfirm.kind;
+    setPendingReportConfirm(null);
+    if (action === 'pdf') {
+      void handleDownloadPDF();
+    } else if (action === 'room-summary-pdf') {
+      void handleQuickPrintRoomSummaryPDF();
+    } else if (action === 'excel') {
+      handleDownloadExcel();
+    } else if (action === 'send-email') {
+      openSendReportModal('email');
+    } else {
+      openSendReportModal('whatsapp');
+    }
+  };
+
   const handleSubmitSendReport = async (e: React.FormEvent) => {
     e.preventDefault();
     setSendError(null);
@@ -829,7 +855,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               disabled={exportingType !== null}
-              onClick={handleQuickPrintRoomSummaryPDF}
+              onClick={() => requestConfirmReportAction('room-summary-pdf')}
               className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-teal-600 px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 whitespace-nowrap"
             >
               <FileText className="h-4 w-4 shrink-0" />
@@ -849,7 +875,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => openSendReportModal('email')}
+              onClick={() => requestConfirmReportAction('send-email')}
               className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 sm:px-4 text-xs font-semibold text-sky-800 hover:bg-sky-100 whitespace-nowrap"
             >
               <Send className="h-4 w-4 text-sky-600 shrink-0" />
@@ -911,21 +937,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={() => applyPreset('compact')}
-                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
               >
                 Ringkas Portrait
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset('standard')}
-                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
               >
                 Standar
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset('all')}
-                className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
               >
                 Semua Kolom
               </button>
@@ -941,7 +967,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       key={col.key}
                       type="button"
                       onClick={() => toggleRoomColumn(col.key)}
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                         active
                           ? 'border-violet-600 bg-violet-600 text-white'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
@@ -958,7 +984,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       key={col.key}
                       type="button"
                       onClick={() => toggleItemColumn(col.key)}
-                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                         active
                           ? 'border-violet-600 bg-violet-600 text-white'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
@@ -1006,7 +1032,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 {sigInfo.principalSignatureMode === 'qr' && (
                   <>
                     <QrCode className="h-3 w-3" />
-                    <span>Barcode QR TTD</span>
+                    <span>
+                      {sigInfo.principalQrImage
+                        ? 'Barcode TTD (Gambar Diunggah)'
+                        : 'Barcode QR TTD (Otomatis)'}
+                    </span>
                   </>
                 )}
                 {sigInfo.principalSignatureMode === 'image' && (
@@ -1032,7 +1062,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </p>
               <p className="mt-1 text-[11px] font-medium text-slate-600">
                 {sigInfo.vicePrincipalSignatureMode === 'qr'
-                  ? 'Barcode QR TTD'
+                  ? sigInfo.vicePrincipalQrImage
+                    ? 'Barcode TTD (Gambar Diunggah)'
+                    : 'Barcode QR TTD (Otomatis)'
                   : sigInfo.vicePrincipalSignatureMode === 'image' &&
                     sigInfo.vicePrincipalSignatureImage
                   ? 'Gambar TTD Terpasang'
@@ -1049,7 +1081,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </p>
               <p className="mt-1 text-[11px] font-medium text-slate-600">
                 {sigInfo.adminSarprasSignatureMode === 'qr'
-                  ? 'Barcode QR TTD'
+                  ? sigInfo.adminSarprasQrImage
+                    ? 'Barcode TTD (Gambar Diunggah)'
+                    : 'Barcode QR TTD (Otomatis)'
                   : sigInfo.adminSarprasSignatureMode === 'image' &&
                     sigInfo.adminSarprasSignatureImage
                   ? 'Gambar TTD Terpasang'
@@ -1147,12 +1181,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full lg:w-auto lg:ml-auto shrink-0">
             <button
               type="button"
               disabled={exportingType !== null}
-              onClick={handleDownloadPDF}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60 transition-colors whitespace-nowrap"
+              onClick={() => requestConfirmReportAction('pdf')}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60 transition-colors whitespace-nowrap"
             >
               {printLayout === 'single-page' ? (
                 <Frame className="h-4 w-4 shrink-0" />
@@ -1170,24 +1204,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               disabled={exportingType !== null}
-              onClick={handleDownloadExcel}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+              onClick={() => requestConfirmReportAction('excel')}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition-colors whitespace-nowrap"
             >
               <FileSpreadsheet className="h-4 w-4 shrink-0" />
               <span>{exportingType === 'excel' ? 'Menyiapkan...' : 'Unduh Excel'}</span>
             </button>
             <button
               type="button"
-              onClick={() => openSendReportModal('email')}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-sky-600 bg-sky-50 px-4 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 transition-colors whitespace-nowrap"
+              onClick={() => requestConfirmReportAction('send-email')}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-sky-600 bg-sky-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-sky-800 hover:bg-sky-100 transition-colors whitespace-nowrap"
             >
               <Mail className="h-4 w-4 shrink-0" />
               <span>Kirim Email</span>
             </button>
             <button
               type="button"
-              onClick={() => openSendReportModal('whatsapp')}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors whitespace-nowrap"
+              onClick={() => requestConfirmReportAction('send-whatsapp')}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 transition-colors whitespace-nowrap"
             >
               <MessageSquare className="h-4 w-4 shrink-0" />
               <span>Kirim WhatsApp</span>
@@ -1771,7 +1805,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
                   <p>
-                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.2) yang aktif.
+                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.3) yang aktif.
                   </p>
                 </div>
                 {onOpenSheetsSettings && (
@@ -2270,6 +2304,136 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Confirmation Modal Before Downloading / Printing / Sending Any Report */}
+      {pendingReportConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => setPendingReportConfirm(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700 max-h-[92dvh] overflow-y-auto pb-safe"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pt-2.5 sm:hidden">
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+            <div className="flex items-center justify-between gap-3 border-b border-violet-100 dark:border-slate-800 bg-violet-50 dark:bg-slate-800/70 px-5 py-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+                  {pendingReportConfirm.kind === 'excel' ? (
+                    <FileSpreadsheet className="h-4 w-4" />
+                  ) : pendingReportConfirm.kind === 'send-email' ? (
+                    <Mail className="h-4 w-4" />
+                  ) : pendingReportConfirm.kind === 'send-whatsapp' ? (
+                    <MessageSquare className="h-4 w-4" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                </div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Konfirmasi Cetak / Unduh / Kirim Laporan
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingReportConfirm(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-violet-100"
+                aria-label="Tutup konfirmasi laporan"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                {pendingReportConfirm.kind === 'send-email'
+                  ? 'Apakah Anda yakin ingin mencetak & mengirim laporan ini melalui Email?'
+                  : pendingReportConfirm.kind === 'send-whatsapp'
+                  ? 'Apakah Anda yakin ingin mencetak & mengirim laporan ini melalui WhatsApp?'
+                  : pendingReportConfirm.kind === 'excel'
+                  ? 'Apakah Anda yakin ingin mencetak & mengunduh laporan Excel ini?'
+                  : 'Apakah Anda yakin ingin mencetak & mengunduh laporan PDF ini?'}
+              </p>
+
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+                <p>
+                  <span className="text-slate-500 dark:text-slate-400">Jenis Laporan:</span>{' '}
+                  <strong>
+                    {pendingReportConfirm.kind === 'room-summary-pdf'
+                      ? 'Rekap Per Ruangan'
+                      : reportModes.find((m) => m.id === mode)?.title || 'Laporan Inventaris'}
+                  </strong>
+                </p>
+                {pendingReportConfirm.kind !== 'room-summary-pdf' &&
+                  mode === 'by-room' &&
+                  selectedRoomObj && (
+                    <p>
+                      <span className="text-slate-500 dark:text-slate-400">Ruangan:</span>{' '}
+                      <strong>
+                        {selectedRoomObj.name} ({selectedRoomObj.code})
+                      </strong>
+                    </p>
+                  )}
+                {(pendingReportConfirm.kind === 'pdf' ||
+                  pendingReportConfirm.kind === 'room-summary-pdf') && (
+                  <p>
+                    <span className="text-slate-500 dark:text-slate-400">Format Halaman PDF:</span>{' '}
+                    <strong>
+                      {printLayout === 'single-page'
+                        ? 'Buat 1 Lembar (Siap Bingkai)'
+                        : 'Cetak Normal (Multi-Halaman A4)'}
+                    </strong>
+                  </p>
+                )}
+                <p>
+                  <span className="text-slate-500 dark:text-slate-400">Cakupan Data:</span>{' '}
+                  <strong className="font-mono-tabular">
+                    {pendingReportConfirm.kind === 'room-summary-pdf'
+                      ? `${locations.length} ruangan (${items.reduce((acc, i) => acc + i.quantity, 0)} unit)`
+                      : mode === 'room-summary'
+                      ? `${locations.length} ruangan (${previewSummary.totalUnits} unit)`
+                      : `${previewSummary.entryCount} entri aset (${previewSummary.totalUnits} unit)`}
+                  </strong>
+                </p>
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingReportConfirm(null)}
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={executeConfirmedReportAction}
+                  className={`inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-bold text-white transition-colors ${
+                    pendingReportConfirm.kind === 'excel' ||
+                    pendingReportConfirm.kind === 'send-whatsapp'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : pendingReportConfirm.kind === 'send-email'
+                      ? 'bg-sky-600 hover:bg-sky-700'
+                      : 'bg-violet-600 hover:bg-violet-700'
+                  }`}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {pendingReportConfirm.kind === 'send-email'
+                      ? 'Ya, Lanjutkan Kirim Email'
+                      : pendingReportConfirm.kind === 'send-whatsapp'
+                      ? 'Ya, Lanjutkan Kirim WA'
+                      : pendingReportConfirm.kind === 'excel'
+                      ? 'Ya, Unduh Excel'
+                      : 'Ya, Cetak Laporan'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

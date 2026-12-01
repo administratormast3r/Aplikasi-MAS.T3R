@@ -98,10 +98,13 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
     setErrorMsg(null);
     setFeedback(null);
     try {
+      const lowerName = file.name.toLowerCase();
+      const lowerType = (file.type || '').toLowerCase();
       const isExcel =
-        file.name.endsWith('.xlsx') ||
-        file.name.endsWith('.xls') ||
-        file.type.includes('spreadsheetml');
+        lowerName.endsWith('.xlsx') ||
+        lowerName.endsWith('.xls') ||
+        lowerType.includes('spreadsheetml') ||
+        lowerType.includes('ms-excel');
 
       if (isExcel) {
         const parsed = await parseFullDatabaseFromExcelFile(file, settings, items);
@@ -460,11 +463,11 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-100 pt-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-100 pt-3">
             <button
               type="button"
               onClick={() => setPendingBackup(null)}
-              className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Batal
             </button>
@@ -472,7 +475,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               type="button"
               disabled={isRestoring}
               onClick={handleConfirmRestore}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-teal-600 px-5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
             >
               <HardDriveUpload className="h-4 w-4" />
               <span>
@@ -518,35 +521,37 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs">
             <span className="font-semibold text-rose-800">
               {confirmReset === 'zero'
                 ? 'Yakin hapus seluruh aset, ruangan, & log menjadi 0?'
                 : 'Yakin muat contoh data sekolah (menimpa data saat ini)?'}
             </span>
-            <button
-              type="button"
-              onClick={async () => {
-                if (confirmReset === 'zero') {
-                  await onClearAllToZero();
-                  setFeedback('Seluruh data inventaris berhasil dikosongkan ke 0.');
-                } else {
-                  await onResetTemplate();
-                  setFeedback('Contoh data sekolah berhasil dimuat.');
-                }
-                setConfirmReset(null);
-              }}
-              className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700"
-            >
-              {confirmReset === 'zero' ? 'Ya, Kosongkan' : 'Ya, Muat Contoh'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmReset(null)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700"
-            >
-              Batal
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (confirmReset === 'zero') {
+                    await onClearAllToZero();
+                    setFeedback('Seluruh data inventaris berhasil dikosongkan ke 0.');
+                  } else {
+                    await onResetTemplate();
+                    setFeedback('Contoh data sekolah berhasil dimuat.');
+                  }
+                  setConfirmReset(null);
+                }}
+                className="min-h-[40px] flex-1 sm:flex-initial rounded-xl bg-rose-600 px-4 font-semibold text-white hover:bg-rose-700"
+              >
+                {confirmReset === 'zero' ? 'Ya, Kosongkan' : 'Ya, Muat Contoh'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(null)}
+                className="min-h-[40px] flex-1 sm:flex-initial rounded-xl border border-slate-200 bg-white px-4 font-semibold text-slate-700"
+              >
+                Batal
+              </button>
+            </div>
           </div>
         )}
       </section>

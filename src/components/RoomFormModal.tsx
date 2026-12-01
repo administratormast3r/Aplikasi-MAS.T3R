@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -88,6 +88,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
 
   // Excel import state
   const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importFileObj, setImportFileObj] = useState<File | null>(null);
+  const [allowDuplicateImport, setAllowDuplicateImport] = useState(false);
   const [importPreview, setImportPreview] = useState<{
     rooms: LocationRoom[];
     skippedRows: { rowNumber: number; reason: string }[];
@@ -98,6 +100,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   } | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [parsingExcel, setParsingExcel] = useState(false);
+  const prevOpenSessionRef = useRef<string | null>(null);
 
   const availableCategories = useMemo(() => {
     const base =
@@ -131,7 +134,20 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
   ]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      prevOpenSessionRef.current = null;
+      return;
+    }
+    const sessionKey = initialRoom
+      ? `edit:${initialRoom.id}`
+      : copyFromRoom
+      ? `copy:${copyFromRoom.id}`
+      : 'create';
+    if (prevOpenSessionRef.current === sessionKey) {
+      return;
+    }
+    prevOpenSessionRef.current = sessionKey;
+
     setEntryMode('manual');
     setErrorMsg(null);
     setAddingCat(false);
@@ -139,6 +155,8 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
     setAddingFloor(false);
     setNewFloorInput('');
     setImportFileName(null);
+    setImportFileObj(null);
+    setAllowDuplicateImport(false);
     setImportPreview(null);
     setTemplateNotice(null);
 
@@ -272,10 +290,10 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
     }
   };
 
-  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const runParseRoomExcelFile = async (
+    file: File,
+    opts?: { allowDuplicates?: boolean }
+  ) => {
     setParsingExcel(true);
     setErrorMsg(null);
     setTemplateNotice(null);
@@ -287,11 +305,14 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
         defaultFloors: availableFloors,
         roomCodePrefix,
         roomCodeCounter: effectiveBaseCounter,
+        allowDuplicates: opts?.allowDuplicates ?? allowDuplicateImport,
       });
       setImportFileName(file.name);
+      setImportFileObj(file);
       setImportPreview(result);
     } catch (err) {
       setImportFileName(null);
+      setImportFileObj(null);
       setImportPreview(null);
       setErrorMsg(
         err instanceof Error ? err.message : 'Gagal membaca file Excel ruangan.'
@@ -299,6 +320,13 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
     } finally {
       setParsingExcel(false);
     }
+  };
+
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await runParseRoomExcelFile(file);
   };
 
   const handleConfirmImportExcel = async () => {
@@ -467,18 +495,49 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
                     <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                       <AlertTriangle className="h-3 w-3" />
                       <span>
-                        {importPreview.duplicateCount > 0
+                        {importPreview.duplicateCount > 0 &&
+                        importPreview.duplicateCount === importPreview.skippedRows.length
                           ? `${importPreview.duplicateCount} sudah ada dilewati`
-                          : `${importPreview.skippedRows.length} dilewati`}
+                          : `${importPreview.skippedRows.length} baris dilewati`}
                       </span>
                     </span>
                   )}
                 </div>
 
-                {importPreview.duplicateCount > 0 && (
-                  <p className="text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2">
-                    Deteksi duplikat aktif: {importPreview.duplicateCount} ruangan yang sudah terdaftar otomatis dilewati.
-                  </p>
+                {importFileObj && (
+                  <label className="flex items-center gap-2 cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={allowDuplicateImport}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setAllowDuplicateImport(checked);
+                        void runParseRoomExcelFile(importFileObj, {
+                          allowDuplicates: checked,
+                        });
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span>Abaikan cek duplikat (impor paksa semua baris ruangan)</span>
+                  </label>
+                )}
+
+                {importPreview.skippedRows.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 space-y-1.5">
+                    <p className="text-[11px] font-bold text-amber-900">
+                      Alasan {importPreview.skippedRows.length} baris dilewati:
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-800 max-h-28 overflow-auto">
+                      {importPreview.skippedRows.slice(0, 12).map((sk, idx) => (
+                        <li key={`${sk.rowNumber}-${idx}`}>{sk.reason}</li>
+                      ))}
+                      {importPreview.skippedRows.length > 12 && (
+                        <li className="font-semibold">
+                          ...dan {importPreview.skippedRows.length - 12} baris lainnya.
+                        </li>
+                      )}
+                    </ul>
+                  </div>
                 )}
 
                 {(importPreview.newCategories.length > 0 ||
@@ -491,7 +550,7 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
                   </p>
                 )}
 
-                {importPreview.rooms.length > 0 && (
+                {importPreview.rooms.length > 0 ? (
                   <div className="max-h-44 overflow-auto rounded-xl border border-slate-100">
                     <table className="w-full text-left text-[11px]">
                       <thead className="bg-slate-50 text-slate-600 sticky top-0">
@@ -520,6 +579,12 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
                       </tbody>
                     </table>
                   </div>
+                ) : (
+                  <p className="text-xs text-slate-600">
+                    {importPreview.duplicateCount > 0
+                      ? 'Semua baris ruangan di file Excel sudah terdaftar. Centang "Abaikan cek duplikat" di atas bila ingin tetap mengimpor.'
+                      : 'Tidak ada baris ruangan valid yang dapat diimpor.'}
+                  </p>
                 )}
               </div>
             )}

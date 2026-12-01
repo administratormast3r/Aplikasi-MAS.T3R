@@ -298,21 +298,27 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     }
   };
 
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
   const handleConfirmDelete = async () => {
-    if (!deleteTargetUser) return;
+    if (!deleteTargetUser || deleteBusy) return;
+    const target = deleteTargetUser;
+    setDeleteBusy(true);
     setErrorMsg(null);
     setFeedback(null);
     try {
-      await onDeleteUser(deleteTargetUser.uid);
-      const msg = `Akun ${deleteTargetUser.displayName} (${deleteTargetUser.email}) berhasil dihapus.`;
+      await onDeleteUser(target.uid);
+      setDeleteTargetUser(null);
+      const msg = `Akun ${target.displayName} (${target.email}) berhasil dihapus.`;
       setFeedback(msg);
       onNotify(msg, 'success');
-      setDeleteTargetUser(null);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal menghapus pengguna.';
       setErrorMsg(msg);
       onNotify(msg, 'error');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -768,14 +774,17 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       {/* Direct Reset Password Modal */}
       {resetTargetUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
           onClick={() => !resetBusy && setResetTargetUser(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[92dvh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-amber-50 px-5 py-4">
+            <div className="pt-2.5 sm:hidden">
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-amber-50 dark:bg-slate-800/70 px-5 py-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
                   <KeyRound className="h-4 w-4" />
@@ -888,19 +897,19 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 </div>
               )}
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   disabled={resetBusy}
                   onClick={() => setResetTargetUser(null)}
-                  className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={resetBusy}
-                  className="min-h-[42px] rounded-xl bg-amber-600 px-5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-60"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-amber-600 px-5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-60"
                 >
                   {resetBusy ? 'Menyimpan...' : 'Simpan Password Baru'}
                 </button>
@@ -913,35 +922,38 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       {/* Confirm Delete User Modal */}
       {deleteTargetUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
-          onClick={() => setDeleteTargetUser(null)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => !deleteBusy && setDeleteTargetUser(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-slate-900">
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Hapus Akun Pengguna?
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Yakin ingin menghapus akun{' '}
               <strong>{deleteTargetUser.displayName}</strong> (
               {deleteTargetUser.email}) dari daftar pengguna sekolah?
             </p>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={deleteBusy}
                 onClick={() => setDeleteTargetUser(null)}
-                className="min-h-[40px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={deleteBusy}
                 onClick={() => void handleConfirmDelete()}
-                className="min-h-[40px] rounded-xl bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
               >
-                Ya, Hapus Akun
+                {deleteBusy ? 'Menghapus...' : 'Ya, Hapus Akun'}
               </button>
             </div>
           </div>
@@ -951,14 +963,17 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       {/* Edit Account Modal */}
       {editTargetUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
           onClick={() => !editBusy && setEditTargetUser(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[92dvh] overflow-y-auto pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-indigo-50 px-5 py-4">
+            <div className="pt-2.5 sm:hidden">
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-indigo-50 dark:bg-slate-800/70 px-5 py-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
                   <Edit3 className="h-4 w-4" />
@@ -1059,19 +1074,19 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   disabled={editBusy}
                   onClick={() => setEditTargetUser(null)}
-                  className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={editBusy}
-                  className="min-h-[42px] rounded-xl bg-indigo-600 px-5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-indigo-600 px-5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
                 >
                   {editBusy ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>

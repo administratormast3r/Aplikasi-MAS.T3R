@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -121,15 +121,20 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   // Excel import state
   const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importFileObj, setImportFileObj] = useState<File | null>(null);
+  const [allowDuplicateImport, setAllowDuplicateImport] = useState(false);
+  const [fallbackRoomId, setFallbackRoomId] = useState('');
   const [importPreview, setImportPreview] = useState<{
     items: InventoryItem[];
     skippedRows: { rowNumber: number; reason: string }[];
     duplicateCount: number;
+    unmatchedRoomCount: number;
     newCategories: string[];
     nextItemCodeCounter: number;
   } | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [parsingExcel, setParsingExcel] = useState(false);
+  const prevOpenSessionRef = useRef<string | null>(null);
 
   const effectiveBaseCounter = useMemo(
     () =>
@@ -153,12 +158,28 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   }, [itemCategories, initialItem?.category, copyFromItem?.category, category]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      prevOpenSessionRef.current = null;
+      return;
+    }
+    const sessionKey = initialItem
+      ? `edit:${initialItem.id}`
+      : copyFromItem
+      ? `copy:${copyFromItem.id}`
+      : 'create';
+    if (prevOpenSessionRef.current === sessionKey) {
+      return;
+    }
+    prevOpenSessionRef.current = sessionKey;
+
     setEntryMode('manual');
     setErrorMsg(null);
     setAddingCat(false);
     setNewCatInput('');
     setImportFileName(null);
+    setImportFileObj(null);
+    setAllowDuplicateImport(false);
+    setFallbackRoomId(defaultLocationId || '');
     setImportPreview(null);
     setTemplateNotice(null);
 
@@ -397,16 +418,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     }
   };
 
-  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (locations.length === 0) {
-      setErrorMsg(
-        'Belum ada ruangan terdaftar. Tambahkan minimal 1 ruangan terlebih dahulu sebelum impor aset.'
-      );
-      return;
-    }
+  const runParseExcelFile = async (
+    file: File,
+    opts?: { allowDuplicates?: boolean; fallbackLocationId?: string }
+  ) => {
     setParsingExcel(true);
     setErrorMsg(null);
     setTemplateNotice(null);
@@ -418,11 +433,16 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         defaultCategories: availableCategories,
         itemCodePrefix,
         itemCodeCounter: effectiveBaseCounter,
+        allowDuplicates: opts?.allowDuplicates ?? allowDuplicateImport,
+        fallbackLocationId:
+          (opts?.fallbackLocationId ?? fallbackRoomId) || undefined,
       });
       setImportFileName(file.name);
+      setImportFileObj(file);
       setImportPreview(result);
     } catch (err) {
       setImportFileName(null);
+      setImportFileObj(null);
       setImportPreview(null);
       setErrorMsg(
         err instanceof Error ? err.message : 'Gagal membaca file Excel aset.'
@@ -430,6 +450,19 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     } finally {
       setParsingExcel(false);
     }
+  };
+
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (locations.length === 0) {
+      setErrorMsg(
+        'Belum ada ruangan terdaftar. Tambahkan minimal 1 ruangan terlebih dahulu sebelum impor aset.'
+      );
+      return;
+    }
+    await runParseExcelFile(file);
   };
 
   const handleConfirmImportExcel = async () => {
@@ -623,7 +656,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
                       <AlertTriangle className="h-3.5 w-3.5" />
                       <span>
-                        {importPreview.duplicateCount > 0
+                        {importPreview.duplicateCount > 0 &&
+                        importPreview.duplicateCount === importPreview.skippedRows.length
                           ? `${importPreview.duplicateCount} sudah ada dilewati`
                           : `${importPreview.skippedRows.length} baris dilewati`}
                       </span>
@@ -631,10 +665,66 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   )}
                 </div>
 
-                {importPreview.duplicateCount > 0 && (
-                  <p className="text-[11px] font-medium text-teal-700 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2">
-                    Deteksi duplikat aktif: {importPreview.duplicateCount} aset yang sudah tercatat di ruangan yang sama otomatis dilewati agar tidak terinput ganda.
-                  </p>
+                {/* Fallback room selector & duplicate bypass controls */}
+                {importFileObj && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Ruangan Cadangan (jika sheet/kolom tak cocok)
+                      </label>
+                      <select
+                        value={fallbackRoomId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setFallbackRoomId(nextId);
+                          void runParseExcelFile(importFileObj, {
+                            fallbackLocationId: nextId,
+                          });
+                        }}
+                        className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      >
+                        <option value="">-- Sesuai Sheet / Kolom Excel --</option>
+                        {locations.map((loc) => (
+                          <option key={loc.id} value={loc.id}>
+                            {loc.name} ({loc.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <label className="flex items-center gap-2 cursor-pointer self-end min-h-[36px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={allowDuplicateImport}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setAllowDuplicateImport(checked);
+                          void runParseExcelFile(importFileObj, {
+                            allowDuplicates: checked,
+                          });
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>Abaikan cek duplikat (impor paksa semua baris)</span>
+                    </label>
+                  </div>
+                )}
+
+                {importPreview.skippedRows.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 space-y-1.5">
+                    <p className="text-[11px] font-bold text-amber-900">
+                      Alasan {importPreview.skippedRows.length} baris dilewati:
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-800 max-h-28 overflow-auto">
+                      {importPreview.skippedRows.slice(0, 12).map((sk, idx) => (
+                        <li key={`${sk.rowNumber}-${idx}`}>{sk.reason}</li>
+                      ))}
+                      {importPreview.skippedRows.length > 12 && (
+                        <li className="font-semibold">
+                          ...dan {importPreview.skippedRows.length - 12} baris lainnya.
+                        </li>
+                      )}
+                    </ul>
+                  </div>
                 )}
 
                 {importPreview.items.length > 0 ? (
@@ -677,8 +767,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   </div>
                 ) : (
                   <p className="text-xs text-slate-600">
-                    {importPreview.duplicateCount > 0
-                      ? 'Semua baris di file Excel ini sudah tercatat sebelumnya sehingga tidak ada data baru yang perlu diimpor.'
+                    {importPreview.unmatchedRoomCount > 0
+                      ? 'Nama sheet/kolom ruangan di Excel tidak cocok dengan ruangan terdaftar. Pilih Ruangan Cadangan di atas untuk langsung mengarahkan baris ke ruangan tersebut.'
+                      : importPreview.duplicateCount > 0
+                      ? 'Semua baris di file Excel ini sudah tercatat di daftar aset. Centang "Abaikan cek duplikat" di atas bila ingin tetap mengimpor ulang.'
                       : 'Tidak ada baris aset valid yang dapat diimpor.'}
                   </p>
                 )}

@@ -249,19 +249,26 @@ export async function compressImageFile(
   quality = 0.78
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-    reader.onload = () => {
+    const canUseObjectUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+    const decodeSource = (src: string, revoke?: () => void) => {
       const img = new Image();
-      img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+      img.onerror = () => {
+        revoke?.();
+        reject(new Error('Format gambar tidak valid.'));
+      };
       img.onload = () => {
         let { width, height } = img;
+        revoke?.();
+        if (!width || !height) {
+          reject(new Error('Dimensi gambar tidak terbaca.'));
+          return;
+        }
         if (width > maxDimension || height > maxDimension) {
           if (width >= height) {
-            height = Math.round((height * maxDimension) / width);
+            height = Math.max(1, Math.round((height * maxDimension) / width));
             width = maxDimension;
           } else {
-            width = Math.round((width * maxDimension) / height);
+            width = Math.max(1, Math.round((width * maxDimension) / height));
             height = maxDimension;
           }
         }
@@ -278,8 +285,18 @@ export async function compressImageFile(
         const dataUrl = canvas.toDataURL(outputType, quality);
         resolve(dataUrl);
       };
-      img.src = String(reader.result);
+      img.src = src;
     };
+
+    if (canUseObjectUrl) {
+      const objectUrl = URL.createObjectURL(file);
+      decodeSource(objectUrl, () => URL.revokeObjectURL(objectUrl));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = () => decodeSource(String(reader.result));
     reader.readAsDataURL(file);
   });
 }

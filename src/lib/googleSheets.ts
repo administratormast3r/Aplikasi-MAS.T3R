@@ -248,6 +248,7 @@ export async function writeDatabaseToSheet(
     }
   }
 
+  const syncTimestamp = new Date().toISOString();
   const { roomRows, itemRows, logRows, settingsRows, userRows } =
     buildSpreadsheetRows({
       settings: {
@@ -256,6 +257,7 @@ export async function writeDatabaseToSheet(
         spreadsheetTitle,
         driveFolderId,
         driveLogoFileId,
+        lastSyncedAt: syncTimestamp,
       },
       locations: payload.locations,
       items: updatedItems,

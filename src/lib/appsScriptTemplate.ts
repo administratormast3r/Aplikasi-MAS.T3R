@@ -9,8 +9,8 @@ import { buildSpreadsheetRows, parseTableData } from './googleSheetsSimple';
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v2.2
-// (Database 5-Tab, Kompatibel AppSheet, Nomor WA Teks (@), & Email/WhatsApp)
+// MAS.T3R - Google Apps Script Web App v2.3
+// (Database 5-Tab, Kompatibel AppSheet, Nomor WA & Kode Teks (@), Email/WA)
 // =========================================================================
 // Tata Cara Memasang:
 // 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
@@ -26,7 +26,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '2.2';
+const SCRIPT_VERSION = '2.3';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
@@ -152,14 +152,23 @@ function writeRows_(ss, name, rows) {
     normalized.push(outRow);
   }
 
-  // Format kolom Nomor WhatsApp (kolom D / index 4) sebagai Teks Biasa ('@') SEBELUM setValues
-  // agar Google Sheets tidak membuang angka 0 di depan (misal 081234567890).
-  if (name === TAB_USERS && normalized.length > 1 && maxCols >= 4) {
-    try {
-      sh.getRange(2, 4, normalized.length - 1, 1).setNumberFormat('@');
-    } catch (fmtPhoneErr) {
-      // Abaikan jika gagal memformat range
+  // Format kolom sensitif (Nomor WhatsApp, Kode, & Tanggal) sebagai Teks Biasa ('@')
+  // SEBELUM setValues agar angka 0 di depan dan format tanggal ISO tidak berubah.
+  try {
+    var fmtRows = Math.max(normalized.length + 100, 500);
+    if (name === TAB_USERS && maxCols >= 4) {
+      sh.getRange(2, 4, fmtRows, 1).setNumberFormat('@');
+    } else if (name === TAB_ROOMS && maxCols >= 2) {
+      sh.getRange(2, 2, fmtRows, 1).setNumberFormat('@');
+    } else if (name === TAB_ITEMS && maxCols >= 14) {
+      sh.getRange(2, 2, fmtRows, 1).setNumberFormat('@');
+      sh.getRange(2, 10, fmtRows, 1).setNumberFormat('@');
+      sh.getRange(2, 13, fmtRows, 2).setNumberFormat('@');
+    } else if (name === TAB_LOGS && maxCols >= 3) {
+      sh.getRange(2, 3, fmtRows, 1).setNumberFormat('@');
     }
+  } catch (fmtTextErr) {
+    // Abaikan jika gagal memformat range
   }
 
   sh.getRange(1, 1, normalized.length, maxCols).setValues(normalized);
@@ -655,7 +664,13 @@ export async function pushDatabaseViaAppsScript(
   }
 
   const { roomRows, itemRows, logRows, settingsRows, userRows } =
-    buildSpreadsheetRows(payload);
+    buildSpreadsheetRows({
+      ...payload,
+      settings: {
+        ...payload.settings,
+        lastSyncedAt: new Date().toISOString(),
+      },
+    });
 
   // Use text/plain to prevent CORS preflight rejection by Google Apps Script Web App
   const res = await fetch(appsScriptUrl.trim(), {

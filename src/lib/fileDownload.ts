@@ -43,7 +43,8 @@ export function saveBytesFile(
     }
   }
 
-  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mimeType });
+  const exactBuffer = bytes.slice().buffer;
+  const blob = new Blob([exactBuffer], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -54,7 +55,7 @@ export function saveBytesFile(
   window.setTimeout(() => {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }, 1000);
+  }, 10000);
 
   return { location: filename };
 }
@@ -89,7 +90,7 @@ export function saveDataUrlFile(
   link.click();
   window.setTimeout(() => {
     document.body.removeChild(link);
-  }, 1000);
+  }, 10000);
 
   return { location: filename };
 }

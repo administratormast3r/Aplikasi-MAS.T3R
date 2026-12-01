@@ -72,14 +72,17 @@ export interface ReportSignatorySettings {
   principalNip: string;
   principalSignatureMode: SignatureMode;
   principalSignatureImage: string | null;
+  principalQrImage?: string | null;
   vicePrincipalSarprasName: string;
   vicePrincipalNip: string;
   vicePrincipalSignatureMode: SignatureMode;
   vicePrincipalSignatureImage: string | null;
+  vicePrincipalQrImage?: string | null;
   adminSarprasName: string;
   adminSarprasNip: string;
   adminSarprasSignatureMode: SignatureMode;
   adminSarprasSignatureImage: string | null;
+  adminSarprasQrImage?: string | null;
 }
 
 export type ItemReportColumnKey =

@@ -444,18 +444,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <label className="text-xs font-semibold text-slate-700">
               Prefix Kode Aset (Contoh: INV-SKL)
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={itemPrefixInput}
                 onChange={(e) => setItemPrefixInput(e.target.value)}
                 required
-                className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-mono-tabular font-bold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-mono-tabular font-bold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setConfirmCounterReset('item')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
                 title="Sesuaikan nomor urut dengan data tertinggi yang sudah diupload"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -474,18 +474,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <label className="text-xs font-semibold text-slate-700">
               Prefix Kode Ruangan (Contoh: R)
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={roomPrefixInput}
                 onChange={(e) => setRoomPrefixInput(e.target.value)}
                 required
-                className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-mono-tabular font-bold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-mono-tabular font-bold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setConfirmCounterReset('room')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
                 title="Sesuaikan nomor urut ruangan dengan data tertinggi yang sudah diupload"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -502,7 +502,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {confirmCounterReset && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-center justify-between gap-3">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <span>
               Sesuaikan counter {confirmCounterReset === 'item' ? 'Aset' : 'Ruangan'} ke nomor tertinggi terunggah (
               {confirmCounterReset === 'item' ? highestItemSeq : highestRoomSeq})?
@@ -511,14 +511,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleSyncCounterFromData(confirmCounterReset)}
-                className="rounded-lg bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
+                className="min-h-[38px] flex-1 sm:flex-initial rounded-lg bg-amber-600 px-3.5 font-bold text-white hover:bg-amber-700"
               >
                 Ya, Sesuaikan
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmCounterReset(null)}
-                className="rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-800"
+                className="min-h-[38px] flex-1 sm:flex-initial rounded-lg border border-amber-300 bg-white px-3.5 font-semibold text-amber-800"
               >
                 Batal
               </button>
@@ -550,12 +550,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={newRoomCat}
               onChange={(e) => setNewRoomCat(e.target.value)}
               placeholder="Tambah kategori baru..."
-              className="min-h-[38px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+              className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
             <button
               type="button"
               onClick={() => handleAddCategory('room')}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Tambah</span>
@@ -595,7 +595,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={newItemCat}
               onChange={(e) => setNewItemCat(e.target.value)}
               placeholder="Tambah kategori aset..."
-              className="min-h-[38px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none"
+              className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none"
             />
             <button
               type="button"
@@ -647,11 +647,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 shrink-0">
+        <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-xl border border-slate-200 bg-slate-50 p-1 shrink-0">
           <button
             type="button"
             onClick={() => onChangeTheme('light')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors ${
               theme === 'light'
                 ? 'bg-teal-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -663,7 +663,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => onChangeTheme('dark')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors ${
               theme === 'dark'
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'

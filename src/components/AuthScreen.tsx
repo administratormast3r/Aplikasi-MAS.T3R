@@ -16,9 +16,11 @@ import {
   Link2,
   LogIn,
   LogOut,
+  MessageSquare,
   RefreshCw,
   Settings2,
   ShieldCheck,
+  Trash2,
   Unlink,
   UserPlus,
   X,
@@ -30,6 +32,14 @@ import {
   APPS_SCRIPT_CODE_GS,
   isValidAppsScriptUrl,
 } from '../lib/appsScriptTemplate';
+import {
+  clearStoredWaGatewayConfig,
+  getStoredWaGatewayConfig,
+  isValidGatewayUrl,
+  saveStoredWaGatewayConfig,
+  WA_GATEWAY_PRESETS,
+  WaGatewayProvider,
+} from '../lib/waGatewayConfig';
 import { DEFAULT_LOGO_PATH } from '../data/seedData';
 
 interface AuthScreenProps {
@@ -61,7 +71,7 @@ interface AuthScreenProps {
   onLogoutPending: () => void;
 }
 
-type AuthMode = 'login' | 'register' | 'connect' | 'setup';
+type AuthMode = 'login' | 'register' | 'connect' | 'setup' | 'wagateway';
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   settings,
@@ -112,6 +122,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [copiedScript, setCopiedScript] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
+  const [waProvider, setWaProvider] = useState<WaGatewayProvider>(
+    () => getStoredWaGatewayConfig().provider
+  );
+  const [waGatewayUrl, setWaGatewayUrl] = useState<string>(
+    () => getStoredWaGatewayConfig().url
+  );
+  const [waGatewayToken, setWaGatewayToken] = useState<string>(
+    () => getStoredWaGatewayConfig().token
+  );
+  const [isWaGatewaySaved, setIsWaGatewaySaved] = useState<boolean>(() => {
+    const cfg = getStoredWaGatewayConfig();
+    return isValidGatewayUrl(cfg.url) && Boolean(cfg.token.trim());
+  });
+  const [showWaToken, setShowWaToken] = useState(false);
+  const isWaGatewayConfigured =
+    isValidGatewayUrl(waGatewayUrl) && Boolean(waGatewayToken.trim());
+
   useEffect(() => {
     if (hasExistingUsers && mode === 'setup') {
       setMode('login');
@@ -136,6 +163,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
     setMode('connect');
+    window.setTimeout(() => {
+      rightPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  };
+
+  const handleToggleWaGatewayFromStatus = () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    if (mode === 'wagateway') {
+      setMode('login');
+      return;
+    }
+    setMode('wagateway');
     window.setTimeout(() => {
       rightPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 60);
@@ -325,6 +365,43 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
   };
 
+  const handleSaveWaGateway = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const cleanUrl = waGatewayUrl.trim();
+    const cleanToken = waGatewayToken.trim();
+    if (!isValidGatewayUrl(cleanUrl)) {
+      setErrorMsg('URL WhatsApp Gateway harus diawali https:// yang valid.');
+      return;
+    }
+    if (!cleanToken) {
+      setErrorMsg('Token API WhatsApp Gateway (Fonnte / Wablas) wajib diisi.');
+      return;
+    }
+    saveStoredWaGatewayConfig({
+      provider: waProvider,
+      url: cleanUrl,
+      token: cleanToken,
+    });
+    setIsWaGatewaySaved(true);
+    setInfoMsg(
+      'Konfigurasi WhatsApp Gateway berhasil disimpan dan aktif! Tab WA Gateway ditutup otomatis — Anda dapat membukanya kembali lewat panel Status Koneksi Database.'
+    );
+    setMode('login');
+  };
+
+  const handleClearWaGateway = () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    clearStoredWaGatewayConfig();
+    setWaProvider('fonnte');
+    setWaGatewayUrl(WA_GATEWAY_PRESETS.fonnte.defaultUrl);
+    setWaGatewayToken('');
+    setIsWaGatewaySaved(false);
+    setInfoMsg('Konfigurasi WhatsApp Gateway telah dihapus dari perangkat ini.');
+  };
+
   // Pending / Suspended Gate
   if (
     pendingUser &&
@@ -479,6 +556,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       label: 'Daftar Akun',
       activeClass: 'bg-teal-600 text-white shadow-xs',
     },
+    ...(!isWaGatewaySaved
+      ? [
+          {
+            id: 'wagateway' as AuthMode,
+            label: 'WA Gateway',
+            activeClass: 'bg-emerald-600 text-white shadow-xs',
+          },
+        ]
+      : []),
     ...(!hasExistingUsers
       ? [
           {
@@ -491,11 +577,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   ];
 
   const tabGridClass =
-    visibleTabs.length === 2
+    visibleTabs.length <= 2
       ? 'grid-cols-2'
       : visibleTabs.length === 3
       ? 'grid-cols-3'
-      : 'grid-cols-2 sm:grid-cols-4';
+      : visibleTabs.length === 4
+      ? 'grid-cols-2 sm:grid-cols-4'
+      : 'grid-cols-2 sm:grid-cols-5';
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-teal-950 to-indigo-950 flex items-center justify-center p-3 sm:p-5">
@@ -606,33 +694,69 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     {users.length} akun
                   </strong>
                 </p>
+                <p>
+                  WA Gateway:{' '}
+                  <strong className={isWaGatewaySaved ? 'text-emerald-200' : 'text-amber-200'}>
+                    {isWaGatewaySaved
+                      ? `Aktif (${WA_GATEWAY_PRESETS[waProvider].label.split(' ')[0]})`
+                      : 'Opsional (Pakai wa.me / Belum diatur)'}
+                  </strong>
+                </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleToggleConnectFromStatus}
-                className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                  mode === 'connect'
-                    ? 'bg-white text-teal-900 hover:bg-teal-50'
-                    : 'bg-white/15 text-white hover:bg-white/25 border border-white/20'
-                }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {mode === 'connect' ? (
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                  ) : (
-                    <Settings2 className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {mode === 'connect'
-                      ? 'Kembali ke Halaman Masuk'
-                      : isSheetConnected
-                      ? 'Buka Pengaturan Link Sheet'
-                      : 'Hubungkan Link Sheet'}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleToggleConnectFromStatus}
+                  className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                    mode === 'connect'
+                      ? 'bg-white text-teal-900 hover:bg-teal-50'
+                      : 'bg-white/15 text-white hover:bg-white/25 border border-white/20'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {mode === 'connect' ? (
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    ) : (
+                      <Settings2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {mode === 'connect'
+                        ? 'Kembali ke Halaman Masuk'
+                        : isSheetConnected
+                        ? 'Buka Pengaturan Link Sheet'
+                        : 'Hubungkan Link Sheet'}
+                    </span>
                   </span>
-                </span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-              </button>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleWaGatewayFromStatus}
+                  className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                    mode === 'wagateway'
+                      ? 'bg-white text-emerald-900 hover:bg-emerald-50'
+                      : 'bg-white/15 text-white hover:bg-white/25 border border-white/20'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {mode === 'wagateway' ? (
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    ) : (
+                      <Settings2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {mode === 'wagateway'
+                        ? 'Kembali ke Halaman Masuk'
+                        : isWaGatewaySaved
+                        ? 'Buka Pengaturan WA Gateway'
+                        : 'Atur WA Gateway'}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2.5">
@@ -656,7 +780,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         {/* Right Form Panel */}
         <div
           ref={rightPanelRef}
-          className="lg:col-span-7 p-5 sm:p-7 lg:p-8 flex flex-col justify-center space-y-4 bg-white dark:bg-slate-900"
+          className="lg:col-span-7 p-4 sm:p-7 lg:p-8 flex flex-col justify-center space-y-4 bg-white dark:bg-slate-900"
         >
           {/* Logo MAS.T3R Permanen Lebih Besar di atas Tab Masuk & Daftar */}
           <div className="flex flex-col items-center justify-center text-center pb-3">
@@ -686,7 +810,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setErrorMsg(null);
                     setInfoMsg(null);
                   }}
-                  className={`min-h-[38px] rounded-xl text-xs font-bold transition-colors ${
+                  className={`min-h-[42px] rounded-xl px-1.5 text-xs font-bold transition-colors ${
                     active
                       ? tab.activeClass
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -772,7 +896,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowPass((v) => !v)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                     aria-label="Tampilkan atau sembunyikan kata sandi"
                   >
                     {showPass ? (
@@ -1021,6 +1145,144 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           )}
 
+          {mode === 'wagateway' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Pengaturan WhatsApp Gateway</span>
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Atur layanan WA Gateway (Fonnte / Wablas / Webhook HTTPS) di perangkat ini agar tombol <strong>Kirim WhatsApp</strong> di menu Laporan langsung mengirim pesan tanpa membuka <code>wa.me</code>.
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold shrink-0 ${
+                    isWaGatewayConfigured
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {isWaGatewayConfigured ? 'Gateway Siap' : 'Belum Diatur'}
+                </span>
+              </div>
+
+              <form onSubmit={handleSaveWaGateway} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Layanan Gateway
+                    </label>
+                    <select
+                      value={waProvider}
+                      onChange={(e) => {
+                        const next = e.target.value as WaGatewayProvider;
+                        setWaProvider(next);
+                        if (WA_GATEWAY_PRESETS[next].defaultUrl) {
+                          setWaGatewayUrl(WA_GATEWAY_PRESETS[next].defaultUrl);
+                        }
+                      }}
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-medium text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                    >
+                      <option value="fonnte">{WA_GATEWAY_PRESETS.fonnte.label}</option>
+                      <option value="wablas">{WA_GATEWAY_PRESETS.wablas.label}</option>
+                      <option value="custom">{WA_GATEWAY_PRESETS.custom.label}</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      URL Endpoint Gateway *
+                    </label>
+                    <input
+                      type="url"
+                      required
+                      value={waGatewayUrl}
+                      onChange={(e) => setWaGatewayUrl(e.target.value)}
+                      placeholder="https://api.fonnte.com/send"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-mono-tabular text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Token API Gateway *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showWaToken ? 'text' : 'password'}
+                      required
+                      value={waGatewayToken}
+                      onChange={(e) => setWaGatewayToken(e.target.value)}
+                      placeholder="Tempel Token API Device dari Fonnte / Wablas..."
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-10 text-xs font-mono-tabular text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowWaToken((v) => !v)}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      aria-label={showWaToken ? 'Sembunyikan token' : 'Tampilkan token'}
+                    >
+                      {showWaToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {WA_GATEWAY_PRESETS[waProvider].hint} Token hanya disimpan secara lokal di perangkat ini.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition-colors"
+                  >
+                    <MessageSquare className="h-4 w-4 shrink-0" />
+                    <span>Simpan Konfigurasi WA Gateway</span>
+                  </button>
+                  {waGatewayToken && (
+                    <button
+                      type="button"
+                      onClick={handleClearWaGateway}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-4 w-4 shrink-0" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {/* Tata Cara Pengaturan WA Gateway */}
+              <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 space-y-2 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                <p className="font-bold text-emerald-950 dark:text-emerald-200 text-xs">
+                  Tata Cara Pengaturan &amp; Penggunaan WhatsApp Gateway:
+                </p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>
+                    Daftar atau masuk ke layanan WA Gateway pilihan sekolah, misalnya <strong>Fonnte</strong> (<code>fonnte.com</code>) atau <strong>Wablas</strong>.
+                  </li>
+                  <li>
+                    Tambahkan perangkat baru di dashboard gateway, lalu pindai kode <strong>QR WhatsApp</strong> menggunakan nomor WA admin/sarpras hingga status perangkat berubah menjadi <strong>Connected</strong>.
+                  </li>
+                  <li>
+                    Buka menu <strong>Device / API Token</strong> pada dashboard tersebut dan salin <strong>Token API</strong> perangkat Anda.
+                  </li>
+                  <li>
+                    Pilih penyedia layanan pada kolom <strong>Layanan Gateway</strong> di atas (URL endpoint otomatis terisi untuk Fonnte/Wablas), tempelkan <strong>Token API</strong>, lalu klik <strong>Simpan Konfigurasi WA Gateway</strong>.
+                  </li>
+                  <li>
+                    Setelah login, masuk ke menu <strong>Laporan &rarr; Kirim WhatsApp</strong> dan pilih metode <strong>Langsung Tanpa Buka WA</strong>. Sistem juga dapat mengirim via <code>wa.me</code> jika Anda belum memakai gateway berbayar.
+                  </li>
+                </ol>
+                <p className="pt-1 border-t border-emerald-200/70 dark:border-emerald-800/60 text-[10.5px] text-emerald-900 dark:text-emerald-300">
+                  <strong>Catatan Opsional (Apps Script):</strong> Admin juga dapat menyimpan <code>WA_GATEWAY_URL</code> dan <code>WA_GATEWAY_TOKEN</code> di <em>Setelan Proyek &rarr; Properti Skrip</em> pada Google Apps Script agar seluruh perangkat sekolah otomatis bisa mengirim via gateway tanpa mengisi token satu per satu.
+                </p>
+              </div>
+            </div>
+          )}
+
           {mode === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div>
@@ -1092,7 +1354,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowPass((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                       aria-label="Tampilkan atau sembunyikan kata sandi"
                     >
                       {showPass ? (
@@ -1115,12 +1377,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-10 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPass((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                       aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi"
                     >
                       {showConfirmPass ? (
@@ -1238,12 +1500,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-10 text-sm text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPass((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                       aria-label="Tampilkan atau sembunyikan kata sandi"
                     >
                       {showPass ? (
@@ -1266,12 +1528,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-10 text-sm text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPass((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                       aria-label="Tampilkan atau sembunyikan konfirmasi kata sandi"
                     >
                       {showConfirmPass ? (

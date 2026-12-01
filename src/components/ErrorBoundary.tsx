@@ -43,14 +43,32 @@ export class ErrorBoundary extends React.Component<
             <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 break-words">
               {this.state.message}
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white hover:bg-teal-700"
-            >
-              <RefreshCw className="h-4 w-4" />
-              <span>Muat Ulang Aplikasi</span>
-            </button>
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white hover:bg-teal-700 transition"
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>Muat Ulang Aplikasi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.removeItem('mast3r_nav_state_v1');
+                    window.localStorage.removeItem('mast3r_user_session_v1');
+                    window.location.hash = '';
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  window.location.reload();
+                }}
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
+              >
+                <span>Bersihkan Cache Navigasi & Muat Ulang</span>
+              </button>
+            </div>
           </div>
         </div>
       );

@@ -30,8 +30,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset, Rekap Nama Sama, Action ▾ & Impor Excel Rupiah Akurat',
-      desc: 'Tersedia tab "Jumlah per Nama Sama" di menu Aset untuk melihat akumulasi unit, sebaran ruangan, kondisi, nilai aset bernama sama & tombol Lihat Entri. Dilengkapi 1 tombol Action ▾, tabel berkontras tinggi di Mode Terang & Gelap, Aset Lama, Input Cepat 3 tahun, & impor Excel Rupiah akurat.',
+      title: 'Daftar Aset, Catat Servis Cepat (Header & Action ▾), Rekap Nama Sama & Edit Massal',
+      desc: 'Tersedia tombol cepat "Catat Servis" di header maupun menu "Catat Servis / Perawatan" di dalam tombol Action ▾ tiap baris aset (kolom teknisi dikosongkan untuk pihak ke-3/internal). Mendukung Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, & impor Excel Rupiah.',
       badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200',
     },
     {
@@ -42,8 +42,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: Smartphone,
-      title: 'Tampilan Full 1 Layar & Mobile Ergonomis (5-Tombol + Laci Bawah)',
-      desc: 'Seluruh halaman menyesuaikan lebar penuh 1 layar di desktop maupun tablet, serta menyediakan bilah navigasi bawah 5-tombol (termasuk Menu), tombol aksi 2-kolom, dialog laci bawah 44px, dan pengunduhan PDF/Excel yang stabil di HP.',
+      title: 'Beranda Lengkap (Jadwal Servis & Nama Barang), Full 1 Layar & Mobile',
+      desc: 'Beranda menampilkan seluruh daftar Jadwal Servis (Semua Terjadwal, Mendesak, Aman) serta Sebaran Nilai & Jumlah Aset per Kategori, Ruangan, maupun Nama Barang. Mendukung penuh lebar 1 layar desktop/tablet dan bilah navigasi bawah 5-tombol di handphone.',
       badgeClass: 'bg-teal-100 text-teal-700 border-teal-200',
     },
     {
@@ -66,14 +66,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: FileSpreadsheet,
-      title: 'Ekspor PDF & Excel Rapi (7 Mode + Rekap Nama Aset & Kartu Servis)',
-      desc: 'Menyediakan 7 mode laporan termasuk "Rekap Jumlah Berdasarkan Nama Aset" (PDF A4 Normal/1 Lembar & Excel .xlsx), Kartu Monitoring Servis, Rekap Ruangan, dan Buku Panduan Bab 1 mulai halaman 2 dengan tata letak dinamis bebas teks menumpuk, Barcode TTD, serta kirim Email/WA.',
+      title: 'Ekspor PDF & Excel Rapi (9 Mode + Aset Rusak, Aset Lama, Riwayat Servis & Kirim ke Sheet)',
+      desc: 'Menyediakan 9 mode laporan terpadu (termasuk Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, simpan cepat ke tab Rekap_Laporan Spreadsheet, Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet Apps Script v2.3, Trigger AppSheet & Excel 5-Tab',
-      desc: 'Kirim database ke Google Spreadsheet via Apps Script v2.3 (stempel waktu sync, format teks @ pada Kode, Tanggal & No. WA 08, serta trigger onSpreadsheetChangeForAppSheet untuk Google AppSheet), Unduh Excel Kosongan 5-tab, & Restore .json/.xlsx.',
+      title: 'Spreadsheet Apps Script v2.4 (22 Kolom Aset, Rekap Otomatis) & Trigger AppSheet',
+      desc: 'Sinkronisasi ke Google Spreadsheet via Apps Script v2.4 mencakup 5 tab inti (Aset 22 kolom termasuk Nama Ruangan) + 2 tab rekap otomatis (Rekap_Nama_Aset & Jadwal_Servis), format teks @ pada Kode, Tanggal & No. WA 08, trigger onSpreadsheetChangeForAppSheet untuk AppSheet, Excel Database 7-tab & Kosongan 5-tab.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
@@ -108,7 +108,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-cyan-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), menu Action ringkas, Login auto-hide tab saat terhubung, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, konfirmasi cetak/kirim Laporan A4, serta sinkronisasi Google Spreadsheet Apps Script v2.3.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), input cepat perawatan langsung di daftar aset, menu Action ringkas, Login auto-hide tab saat terhubung, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4 (+ kirim rekap ke tab Sheet), serta sinkronisasi Google Spreadsheet Apps Script v2.4.
             </p>
           </div>
         </div>
@@ -232,7 +232,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi, &amp; notifikasi push jadwal perawatan. Seluruh data, log servis, akun pengguna, dan pengaturan disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.3.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi, &amp; notifikasi push jadwal perawatan. Seluruh data, log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset` &amp; `Jadwal_Servis`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.4.
           </p>
         </div>
       </section>

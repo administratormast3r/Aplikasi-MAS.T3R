@@ -12,7 +12,11 @@ import {
   uploadImageDataUrlToDrive,
 } from './googleDrive';
 import { dedupeById, normalizeLegacyBrandTitle } from './utils';
-import { buildSpreadsheetRows, parseTableData } from './googleSheetsSimple';
+import {
+  buildSpreadsheetRows,
+  buildSpreadsheetSummaryTabs,
+  parseTableData,
+} from './googleSheetsSimple';
 
 const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE_BASE = 'https://www.googleapis.com/drive/v3/files';
@@ -23,6 +27,11 @@ export const TAB_NAMES = {
   LOGS: 'Riwayat_Perawatan',
   SETTINGS: 'Pengaturan',
   USERS: 'Pengguna',
+} as const;
+
+export const SUMMARY_TAB_NAMES = {
+  ITEM_NAME_SUMMARY: 'Rekap_Nama_Aset',
+  SERVICE_SCHEDULE: 'Jadwal_Servis',
 } as const;
 
 export interface SpreadsheetSummary {
@@ -133,6 +142,8 @@ export async function createInventorySpreadsheet(
       { properties: { title: TAB_NAMES.LOGS } },
       { properties: { title: TAB_NAMES.SETTINGS } },
       { properties: { title: TAB_NAMES.USERS } },
+      { properties: { title: SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY } },
+      { properties: { title: SUMMARY_TAB_NAMES.SERVICE_SCHEDULE } },
     ],
   };
 
@@ -169,6 +180,8 @@ async function ensureRequiredTabs(
     TAB_NAMES.LOGS,
     TAB_NAMES.SETTINGS,
     TAB_NAMES.USERS,
+    SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY,
+    SUMMARY_TAB_NAMES.SERVICE_SCHEDULE,
   ];
   const missing = required.filter((name) => !existing.has(name));
 
@@ -249,21 +262,27 @@ export async function writeDatabaseToSheet(
   }
 
   const syncTimestamp = new Date().toISOString();
+  const syncedSettings: AppSettings = {
+    ...payload.settings,
+    spreadsheetId,
+    spreadsheetTitle,
+    driveFolderId,
+    driveLogoFileId,
+    lastSyncedAt: syncTimestamp,
+  };
   const { roomRows, itemRows, logRows, settingsRows, userRows } =
     buildSpreadsheetRows({
-      settings: {
-        ...payload.settings,
-        spreadsheetId,
-        spreadsheetTitle,
-        driveFolderId,
-        driveLogoFileId,
-        lastSyncedAt: syncTimestamp,
-      },
+      settings: syncedSettings,
       locations: payload.locations,
       items: updatedItems,
       maintenanceLogs: payload.maintenanceLogs,
       users: payload.users,
     });
+  const { itemNameSummaryRows, serviceScheduleRows } = buildSpreadsheetSummaryTabs({
+    settings: syncedSettings,
+    locations: payload.locations,
+    items: updatedItems,
+  });
 
   await fetchJsonWithAuth(
     `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchClear`,
@@ -277,10 +296,63 @@ export async function writeDatabaseToSheet(
           `'${TAB_NAMES.LOGS}'!A1:Z5000`,
           `'${TAB_NAMES.SETTINGS}'!A1:Z100`,
           `'${TAB_NAMES.USERS}'!A1:Z1000`,
+          `'${SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY}'!A1:Z5000`,
+          `'${SUMMARY_TAB_NAMES.SERVICE_SCHEDULE}'!A1:Z5000`,
         ],
       }),
     }
   );
+
+  // Format sensitive Code, Date, & WhatsApp columns as Plain Text before writing values
+  try {
+    const fullMeta = await getSpreadsheetMetaFull(accessToken, spreadsheetId);
+    const sheetByName = new Map(fullMeta.sheets.map((s) => [s.title, s.sheetId]));
+    const textFormatRequests: Record<string, unknown>[] = [];
+    const addTextRange = (
+      sheetName: string,
+      rowCount: number,
+      startCol: number,
+      endCol: number
+    ) => {
+      const sid = sheetByName.get(sheetName);
+      if (sid === undefined) return;
+      textFormatRequests.push({
+        repeatCell: {
+          range: {
+            sheetId: sid,
+            startRowIndex: 1,
+            endRowIndex: Math.max(rowCount + 50, 200),
+            startColumnIndex: startCol,
+            endColumnIndex: endCol,
+          },
+          cell: { userEnteredFormat: { numberFormat: { type: 'TEXT' } } },
+          fields: 'userEnteredFormat.numberFormat',
+        },
+      });
+    };
+
+    addTextRange(TAB_NAMES.USERS, userRows.length, 3, 4); // Nomor WhatsApp
+    addTextRange(TAB_NAMES.ROOMS, roomRows.length, 1, 2); // Kode Ruangan
+    addTextRange(TAB_NAMES.ITEMS, itemRows.length, 1, 2); // Kode Aset
+    addTextRange(TAB_NAMES.ITEMS, itemRows.length, 9, 10); // Tanggal Perolehan
+    addTextRange(TAB_NAMES.ITEMS, itemRows.length, 12, 14); // Servis Terakhir & Jadwal Berikutnya
+    addTextRange(TAB_NAMES.LOGS, logRows.length, 2, 3); // Tanggal Servis
+    addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 0, 1); // Kode Aset
+    addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 6, 8); // Tanggal Servis
+
+    if (textFormatRequests.length > 0) {
+      await fetchJsonWithAuth(
+        `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+        accessToken,
+        {
+          method: 'POST',
+          body: JSON.stringify({ requests: textFormatRequests }),
+        }
+      );
+    }
+  } catch {
+    // Continue even if formatting call fails; RAW input preserves strings
+  }
 
   await fetchJsonWithAuth(
     `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
@@ -290,53 +362,12 @@ export async function writeDatabaseToSheet(
       body: JSON.stringify({
         valueInputOption: 'USER_ENTERED',
         data: [
-          { range: `'${TAB_NAMES.ROOMS}'!A1`, values: roomRows },
-          { range: `'${TAB_NAMES.ITEMS}'!A1`, values: itemRows },
-          { range: `'${TAB_NAMES.LOGS}'!A1`, values: logRows },
           { range: `'${TAB_NAMES.SETTINGS}'!A1`, values: settingsRows },
+          { range: `'${SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY}'!A1`, values: itemNameSummaryRows },
         ],
       }),
     }
   );
-
-  // Format column D (Nomor WhatsApp) as Plain Text and write Pengguna rows via RAW
-  // so Google Sheets never strips the leading '0' (e.g., '081234567890').
-  try {
-    const fullMeta = await getSpreadsheetMetaFull(accessToken, spreadsheetId);
-    const usersSheet = fullMeta.sheets.find((s) => s.title === TAB_NAMES.USERS);
-    if (usersSheet) {
-      await fetchJsonWithAuth(
-        `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
-        accessToken,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            requests: [
-              {
-                repeatCell: {
-                  range: {
-                    sheetId: usersSheet.sheetId,
-                    startRowIndex: 1,
-                    endRowIndex: Math.max(userRows.length + 50, 200),
-                    startColumnIndex: 3,
-                    endColumnIndex: 4,
-                  },
-                  cell: {
-                    userEnteredFormat: {
-                      numberFormat: { type: 'TEXT' },
-                    },
-                  },
-                  fields: 'userEnteredFormat.numberFormat',
-                },
-              },
-            ],
-          }),
-        }
-      );
-    }
-  } catch {
-    // Continue even if formatting call fails; RAW input still preserves text string
-  }
 
   await fetchJsonWithAuth(
     `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
@@ -345,7 +376,13 @@ export async function writeDatabaseToSheet(
       method: 'POST',
       body: JSON.stringify({
         valueInputOption: 'RAW',
-        data: [{ range: `'${TAB_NAMES.USERS}'!A1`, values: userRows }],
+        data: [
+          { range: `'${TAB_NAMES.ROOMS}'!A1`, values: roomRows },
+          { range: `'${TAB_NAMES.ITEMS}'!A1`, values: itemRows },
+          { range: `'${TAB_NAMES.LOGS}'!A1`, values: logRows },
+          { range: `'${TAB_NAMES.USERS}'!A1`, values: userRows },
+          { range: `'${SUMMARY_TAB_NAMES.SERVICE_SCHEDULE}'!A1`, values: serviceScheduleRows },
+        ],
       }),
     }
   );
@@ -378,9 +415,9 @@ export async function readDatabaseFromSheet(
   const rangesToRead: string[] = [];
   if (existingTabs.has(TAB_NAMES.ROOMS)) rangesToRead.push(`'${TAB_NAMES.ROOMS}'!A1:J5000`);
   if (existingTabs.has(TAB_NAMES.ITEMS)) {
-    rangesToRead.push(`'${TAB_NAMES.ITEMS}'!A1:U5000`);
+    rangesToRead.push(`'${TAB_NAMES.ITEMS}'!A1:V5000`);
   } else if (existingTabs.has('Barang')) {
-    rangesToRead.push(`'Barang'!A1:U5000`);
+    rangesToRead.push(`'Barang'!A1:V5000`);
   }
   if (existingTabs.has(TAB_NAMES.LOGS)) rangesToRead.push(`'${TAB_NAMES.LOGS}'!A1:I5000`);
   if (existingTabs.has(TAB_NAMES.SETTINGS)) rangesToRead.push(`'${TAB_NAMES.SETTINGS}'!A1:B100`);

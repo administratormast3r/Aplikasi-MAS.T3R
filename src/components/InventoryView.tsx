@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -22,6 +23,7 @@ import {
   Search,
   Tag,
   Trash2,
+  Wallet,
   Wrench,
   X,
 } from 'lucide-react';
@@ -29,11 +31,20 @@ import {
   InventoryItem,
   ItemCondition,
   LocationRoom,
+  MaintenanceLog,
 } from '../types/inventory';
-import { formatDateID, formatRupiah, getMaintenanceStatus } from '../lib/utils';
+import {
+  addDaysISO,
+  formatDateID,
+  formatRupiah,
+  getMaintenanceStatus,
+  parseNominalInput,
+  todayISO,
+} from '../lib/utils';
 import { getItemNameSummaryRecords } from '../lib/reports';
 import { matchesInventorySearch, SearchFilterField } from './GlobalSearchBar';
 import { RowActionItem, RowActionMenu } from './RowActionMenu';
+import { QuickMaintenanceModal } from './QuickMaintenanceModal';
 
 export type ConditionFilter = 'ALL' | ItemCondition | 'DUE_MAINTENANCE' | 'DAMAGED';
 export type MaintenanceFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'AMAN';
@@ -44,6 +55,18 @@ const CONDITION_OPTIONS: ItemCondition[] = [
   'Perlu Perawatan',
   'Rusak Ringan',
   'Rusak Berat',
+];
+const BULK_INTERVAL_PRESETS = [
+  { label: 'Tanpa Jadwal Rutin', days: 0 },
+  { label: 'Setiap 1 Bulan (30 hari)', days: 30 },
+  { label: 'Setiap 2 Bulan (60 hari)', days: 60 },
+  { label: 'Setiap 3 Bulan (90 hari)', days: 90 },
+  { label: 'Setiap 4 Bulan (120 hari)', days: 120 },
+  { label: 'Setiap 6 Bulan (180 hari)', days: 180 },
+  { label: 'Setiap 1 Tahun (365 hari)', days: 365 },
+  { label: 'Setiap 18 Bulan (540 hari)', days: 540 },
+  { label: 'Setiap 2 Tahun (730 hari)', days: 730 },
+  { label: 'Setiap 3 Tahun (1095 hari)', days: 1095 },
 ];
 
 export function getMaintenanceFilterBucket(
@@ -95,9 +118,23 @@ interface InventoryViewProps {
   canBulkEdit?: boolean;
   onBulkUpdateItems?: (
     itemIds: string[],
-    updates: { locationId?: string; condition?: ItemCondition; brandModel?: string }
+    updates: {
+      locationId?: string;
+      condition?: ItemCondition;
+      brandModel?: string;
+      unitPrice?: number;
+      isLegacyAsset?: boolean;
+      maintenanceIntervalDays?: number;
+      lastMaintenanceDate?: string | null;
+      nextMaintenanceDate?: string | null;
+    }
   ) => Promise<void>;
   onBulkDeleteItems?: (itemIds: string[]) => Promise<void>;
+  onRecordMaintenance?: (
+    log: MaintenanceLog,
+    updatedItem: InventoryItem
+  ) => Promise<void>;
+  currentUserName?: string;
   recentItemIds?: string[];
 }
 
@@ -126,6 +163,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   canBulkEdit = false,
   onBulkUpdateItems,
   onBulkDeleteItems,
+  onRecordMaintenance,
+  currentUserName,
   recentItemIds = [],
 }) => {
   const [internalConditionFilter, setInternalConditionFilter] = useState<ConditionFilter>('ALL');
@@ -163,9 +202,27 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [bulkCondition, setBulkCondition] = useState<string>(UNCHANGED_VALUE);
   const [applyBulkBrand, setApplyBulkBrand] = useState(false);
   const [bulkBrandModel, setBulkBrandModel] = useState('');
+  const [applyBulkPrice, setApplyBulkPrice] = useState(false);
+  const [bulkPriceInput, setBulkPriceInput] = useState('');
+  const [bulkIsLegacy, setBulkIsLegacy] = useState(false);
+  const [applyBulkService, setApplyBulkService] = useState(false);
+  const [bulkIntervalDays, setBulkIntervalDays] = useState<number>(180);
+  const [bulkLastServiceDate, setBulkLastServiceDate] = useState<string>(() => todayISO());
+  const [bulkNextServiceDate, setBulkNextServiceDate] = useState<string>(() =>
+    addDaysISO(todayISO(), 180)
+  );
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [applyingBulk, setApplyingBulk] = useState(false);
   const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
+
+  // Quick maintenance input modal (from header or direct row button)
+  const [quickMaintOpen, setQuickMaintOpen] = useState(false);
+  const [quickMaintTarget, setQuickMaintTarget] = useState<InventoryItem | null>(null);
+
+  const openQuickMaintenance = (target: InventoryItem | null) => {
+    setQuickMaintTarget(target);
+    setQuickMaintOpen(true);
+  };
 
   const locationMap = useMemo(
     () => new Map(locations.map((l) => [l.id, l])),
@@ -428,6 +485,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setBulkCondition(UNCHANGED_VALUE);
     setApplyBulkBrand(false);
     setBulkBrandModel('');
+    setApplyBulkPrice(false);
+    setBulkPriceInput('');
+    setBulkIsLegacy(false);
+    setApplyBulkService(false);
+    const today = todayISO();
+    setBulkIntervalDays(180);
+    setBulkLastServiceDate(today);
+    setBulkNextServiceDate(addDaysISO(today, 180));
     setConfirmBulkDelete(false);
   };
 
@@ -473,13 +538,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const hasBulkChanges =
     bulkLocationId !== UNCHANGED_VALUE ||
     bulkCondition !== UNCHANGED_VALUE ||
-    applyBulkBrand;
+    applyBulkBrand ||
+    applyBulkPrice ||
+    applyBulkService;
 
   const handleApplyBulkUpdate = async () => {
     if (!onBulkUpdateItems || selectedIds.size === 0 || !hasBulkChanges || applyingBulk) {
       return;
     }
-    const updates: { locationId?: string; condition?: ItemCondition; brandModel?: string } = {};
+    const updates: {
+      locationId?: string;
+      condition?: ItemCondition;
+      brandModel?: string;
+      unitPrice?: number;
+      isLegacyAsset?: boolean;
+      maintenanceIntervalDays?: number;
+      lastMaintenanceDate?: string | null;
+      nextMaintenanceDate?: string | null;
+    } = {};
     if (bulkLocationId !== UNCHANGED_VALUE) {
       updates.locationId = bulkLocationId;
     }
@@ -488,6 +564,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
     if (applyBulkBrand) {
       updates.brandModel = bulkBrandModel.trim();
+    }
+    if (applyBulkPrice) {
+      updates.isLegacyAsset = bulkIsLegacy;
+      updates.unitPrice = bulkIsLegacy ? 0 : parseNominalInput(bulkPriceInput).numeric;
+    }
+    if (applyBulkService) {
+      updates.maintenanceIntervalDays = bulkIntervalDays;
+      updates.lastMaintenanceDate = bulkIntervalDays > 0 ? bulkLastServiceDate || null : null;
+      updates.nextMaintenanceDate = bulkIntervalDays > 0 ? bulkNextServiceDate || null : null;
     }
 
     setApplyingBulk(true);
@@ -657,11 +742,23 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <span className="truncate">Input Cepat Ruang</span>
               </button>
             )}
+            {onRecordMaintenance && (
+              <button
+                type="button"
+                onClick={() => openQuickMaintenance(null)}
+                disabled={items.length === 0}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 whitespace-nowrap"
+                title="Input cepat perawatan/servis aset tanpa membuka Detail Aset"
+              >
+                <Wrench className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span className="truncate">Catat Servis</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onAddItem}
               className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-indigo-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 whitespace-nowrap ${
-                !onOpenFastRoomInput ? 'col-span-2 sm:col-span-1' : ''
+                !onOpenFastRoomInput && !onRecordMaintenance ? 'col-span-2 sm:col-span-1' : ''
               }`}
             >
               <Plus className="h-4 w-4 shrink-0" />
@@ -1279,6 +1376,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             tone: 'primary',
                             onClick: () => onSelectItem(item),
                           },
+                          ...(onRecordMaintenance
+                            ? [
+                                {
+                                  id: 'service',
+                                  label: 'Catat Servis / Perawatan',
+                                  icon: Wrench,
+                                  tone: 'teal' as const,
+                                  onClick: () => openQuickMaintenance(item),
+                                },
+                              ]
+                            : []),
                           {
                             id: 'copy',
                             label: 'Salin / Duplikat Aset',
@@ -1521,6 +1629,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   tone: 'primary',
                                   onClick: () => onSelectItem(item),
                                 },
+                                ...(onRecordMaintenance
+                                  ? [
+                                      {
+                                        id: 'service',
+                                        label: 'Catat Servis / Perawatan',
+                                        icon: Wrench,
+                                        tone: 'teal' as const,
+                                        onClick: () => openQuickMaintenance(item),
+                                      },
+                                    ]
+                                  : []),
                                 {
                                   id: 'copy',
                                   label: 'Salin / Duplikat Aset',
@@ -1624,31 +1743,31 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div
           role="region"
           aria-label="Aksi Edit dan Hapus Massal"
-          className="sticky bottom-[68px] lg:bottom-4 z-30 rounded-2xl border-2 border-indigo-400 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
+          className="sticky bottom-[68px] lg:bottom-4 z-30 max-h-[75dvh] overflow-y-auto rounded-2xl border-2 border-indigo-400 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-7 items-center rounded-lg bg-indigo-600 px-2.5 font-mono-tabular text-xs font-bold text-white">
                 {selectedIds.size} aset dipilih
               </span>
-              <span className="text-xs font-semibold text-slate-700">
-                Ubah lokasi, merek/tipe, kondisi, atau hapus aset terpilih sekaligus:
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Ubah lokasi, merek/tipe, kondisi, harga, jadwal servis, atau hapus aset terpilih sekaligus:
               </span>
             </div>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+              className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
             >
               Batalkan pilihan
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
             <div>
               <label
                 htmlFor="bulk-location-select"
-                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1"
+                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
               >
                 <MapPin className="h-3.5 w-3.5 text-amber-600" />
                 <span>Lokasi Ruangan Baru</span>
@@ -1658,7 +1777,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={bulkLocationId}
                 onChange={(e) => setBulkLocationId(e.target.value)}
                 disabled={applyingBulk}
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
               >
                 <option value={UNCHANGED_VALUE}>— Tidak ubah lokasi —</option>
                 <option value="">Tanpa Ruangan (Kosongkan Lokasi)</option>
@@ -1673,7 +1792,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <div>
               <label
                 htmlFor="bulk-condition-select"
-                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1"
+                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
               >
                 <Wrench className="h-3.5 w-3.5 text-indigo-600" />
                 <span>Status Kondisi Baru</span>
@@ -1683,7 +1802,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={bulkCondition}
                 onChange={(e) => setBulkCondition(e.target.value)}
                 disabled={applyingBulk}
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
               >
                 <option value={UNCHANGED_VALUE}>— Tidak ubah kondisi —</option>
                 {CONDITION_OPTIONS.map((cond) => (
@@ -1695,7 +1814,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={applyBulkBrand}
@@ -1717,13 +1836,136 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 placeholder={applyBulkBrand ? 'Contoh: Daikin / Epson' : 'Centang untuk ubah merek'}
                 className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-indigo-500 focus:outline-none ${
                   applyBulkBrand
-                    ? 'border-indigo-300 bg-white text-slate-900'
-                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                    ? 'border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
                 }`}
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Bulk Edit Harga Satuan */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={applyBulkPrice}
+                    onChange={(e) => setApplyBulkPrice(e.target.checked)}
+                    disabled={applyingBulk}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <Wallet className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Ubah Harga Satuan (Rp)</span>
+                </label>
+                <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bulkIsLegacy}
+                    onChange={(e) => {
+                      const nextLegacy = e.target.checked;
+                      setBulkIsLegacy(nextLegacy);
+                      if (!applyBulkPrice) setApplyBulkPrice(true);
+                      if (nextLegacy) setBulkPriceInput('');
+                    }}
+                    disabled={applyingBulk}
+                    className="h-3.5 w-3.5 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Aset Lama (Rp 0)</span>
+                </label>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={bulkIsLegacy ? '0 (Aset Lama)' : bulkPriceInput}
+                onChange={(e) => {
+                  const parsed = parseNominalInput(e.target.value);
+                  setBulkPriceInput(parsed.display);
+                  if (!applyBulkPrice) setApplyBulkPrice(true);
+                  if (bulkIsLegacy) setBulkIsLegacy(false);
+                }}
+                disabled={applyingBulk || bulkIsLegacy}
+                placeholder={applyBulkPrice ? 'Contoh: 1.500.000' : 'Centang untuk ubah harga'}
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-mono-tabular font-semibold focus:border-indigo-500 focus:outline-none ${
+                  applyBulkPrice
+                    ? 'border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                }`}
+              />
+            </div>
+
+            {/* Bulk Edit Jadwal Servis */}
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={applyBulkService}
+                  onChange={(e) => setApplyBulkService(e.target.checked)}
+                  disabled={applyingBulk}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <Calendar className="h-3.5 w-3.5 text-cyan-600" />
+                <span>Ubah Jadwal Servis</span>
+              </label>
+              <select
+                value={bulkIntervalDays}
+                onChange={(e) => {
+                  const days = Number(e.target.value);
+                  setBulkIntervalDays(days);
+                  if (!applyBulkService) setApplyBulkService(true);
+                  if (days > 0 && bulkLastServiceDate) {
+                    setBulkNextServiceDate(addDaysISO(bulkLastServiceDate, days));
+                  }
+                }}
+                disabled={applyingBulk}
+                aria-label="Interval jadwal servis massal"
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-indigo-500 focus:outline-none ${
+                  applyBulkService
+                    ? 'border-cyan-300 dark:border-cyan-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {BULK_INTERVAL_PRESETS.map((opt) => (
+                  <option key={opt.days} value={opt.days}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              {applyBulkService && bulkIntervalDays > 0 && (
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <div>
+                    <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
+                      Servis Terakhir
+                    </span>
+                    <input
+                      type="date"
+                      value={bulkLastServiceDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBulkLastServiceDate(val);
+                        if (val && bulkIntervalDays > 0) {
+                          setBulkNextServiceDate(addDaysISO(val, bulkIntervalDays));
+                        }
+                      }}
+                      disabled={applyingBulk}
+                      className="min-h-[36px] w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5">
+                      Jadwal Berikutnya
+                    </span>
+                    <input
+                      type="date"
+                      value={bulkNextServiceDate}
+                      onChange={(e) => setBulkNextServiceDate(e.target.value)}
+                      disabled={applyingBulk}
+                      className="min-h-[36px] w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 lg:pt-5">
               {onBulkUpdateItems && (
                 <button
                   type="button"
@@ -1752,7 +1994,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 type="button"
                 disabled={applyingBulk}
                 onClick={toggleBulkMode}
-                className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
               >
                 Batal
               </button>
@@ -1798,6 +2040,22 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {/* Quick Asset Maintenance Modal (Direct Input without opening Detail Aset) */}
+      {onRecordMaintenance && (
+        <QuickMaintenanceModal
+          isOpen={quickMaintOpen}
+          items={items}
+          locations={locations}
+          reminderDaysBefore={reminderDaysBefore}
+          initialItem={quickMaintTarget}
+          defaultTechnician={currentUserName}
+          onClose={() => {
+            setQuickMaintOpen(false);
+            setQuickMaintTarget(null);
+          }}
+          onSave={onRecordMaintenance}
+        />
       )}
     </div>
   );

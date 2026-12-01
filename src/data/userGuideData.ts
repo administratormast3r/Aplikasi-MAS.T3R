@@ -55,9 +55,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'beranda',
     chapter: 'Bab 2',
-    title: 'Beranda Full 1 Layar, Logo Sidebar Besar & Navigasi Mobile 5-Tombol',
+    title: 'Beranda Full 1 Layar, Jadwal Servis Lengkap & Sebaran Nilai',
     summary:
-      'Ringkasan eksekutif MAS.T3R dengan tata letak penuh 1 layar, logo bilah samping besar sejajar batas teks, kartu Informasi Sinkronisasi di atas Pindai QR, navigasi bawah mobile 5-tombol (+ Menu), dan Sebaran Nilai.',
+      'Ringkasan eksekutif MAS.T3R dengan tata letak penuh 1 layar, daftar Jadwal Servis lengkap (Semua Terjadwal, Mendesak, Aman), Sebaran Nilai per Kategori/Ruangan/Nama Barang, logo bilah samping besar, dan navigasi bawah mobile 5-tombol.',
     accentColor: 'teal',
     steps: [
       {
@@ -71,18 +71,18 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Saat dibuka di handphone, bilah navigasi bawah menampilkan 5 tombol proporsional yang mudah dijangkau jempol (Beranda, Aset, Lokasi, Laporan, dan tombol Menu untuk membuka laci samping), didukung header ringkas 56px anti-tumpang-tindih serta dialog bergaya laci bawah (bottom-sheet). Di bilah atas kanan tersedia tombol Pengaturan (dropdown Pengaturan Umum, Pejabat & TTD, Pengguna, Kelola Database, Backup & Restore) di samping ikon Pengguna.',
       },
       {
-        title: 'Banner Total Semua Aset di Semua Ruangan & 4 Kartu KPI Utama',
+        title: 'Banner Total Aset, 4 KPI & Daftar Jadwal Servis Lengkap di Beranda',
         description:
-          'Banner MAS.T3R di Beranda menampilkan informasi "Total Semua Aset di Semua Ruangan" (total unit fisik lintas seluruh ruangan, jumlah jenis barang, ruangan terisi, dan Aset Lama), diikuti 4 kartu KPI utama (Total Nilai Aset, Aset Kategori Rusak, Perlu Perawatan, serta Lokasi & Ruangan).',
+          'Banner MAS.T3R menampilkan total unit fisik lintas ruangan, jenis barang, ruangan terisi, dan Aset Lama, diikuti 4 KPI (termasuk Jadwal Perawatan yang merangkum jumlah mendesak, total terjadwal, Terlambat · Segera · Aman). Kartu "Jadwal Servis" menampilkan SELURUH aset yang memiliki jadwal perawatan—dilengkapi filter Semua Terjadwal, Mendesak, dan Terjadwal Aman serta tombol "Lihat Semua" agar perawatan rutin tetap terpantau sebelum jatuh tempo.',
       },
       {
-        title: 'Card Sebaran Nilai Anti-Terpotong dengan Tombol Atas-Bawah',
+        title: 'Card Sebaran Nilai & Jumlah Aset (Kategori / Ruangan / Nama Barang)',
         description:
-          'Pada kartu "Sebaran Nilai & Jumlah Aset", seluruh teks kategori maupun nama ruangan ditampilkan utuh tanpa terpotong. Pengaturan tampilan disusun atas-bawah: pilihan pengelompokan (Kategori / Ruangan) di baris atas dan satuan tampilan (Nilai (Rp) / Jumlah Unit) tepat di bawahnya.',
+          'Pada kartu "Sebaran Nilai & Jumlah Aset", seluruh label kategori, ruangan, maupun nama barang tampil utuh tanpa terpotong. Pengaturan tampilan disusun atas-bawah: pilihan pengelompokan (Kategori / Ruangan / Nama Barang yang sama) di baris atas dan satuan tampilan (Nilai (Rp) / Jumlah Unit) tepat di bawahnya.',
       },
     ],
     tips: [
-      'Di handphone, ketuk tombol "Menu" di pojok kanan navigasi bawah untuk berpindah cepat ke Pengaturan, Kelola Database, Backup & Restore, Pindai QR, maupun Buku Panduan.',
+      'Gunakan filter "Semua Terjadwal" pada kartu Jadwal Servis Beranda untuk meninjau aset yang statusnya masih Aman sekaligus melihat interval hari perawatannya, atau beralih ke mode "Nama Barang" di Sebaran Nilai untuk melihat peringkat barang bernilai/berjumlah tertinggi.',
     ],
   },
   {
@@ -121,34 +121,34 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'aset',
     chapter: 'Bab 4',
-    title: 'Manajemen Aset, Rekap Nama Sama, Action ▾ & Kartu Servis PDF',
+    title: 'Manajemen Aset, Catat Servis Cepat, Rekap Nama Sama & Edit Massal',
     summary:
-      'Input aset baru atau Aset Lama, tab Rekap Jumlah per Nama Aset yang sama (beserta sebaran ruangan & kondisi), Input Cepat hingga 3 tahun (1095 hari), tabel penuh 1 layar berkontras jelas dengan tombol Action ▾, Kartu Monitoring Servis PDF anti-tumpuk, serta impor Excel Rupiah akurat.',
+      'Input aset baru/Lama, tombol cepat "Catat Servis" di header maupun di dalam tombol Action ▾ tiap baris (kolom teknisi kosong untuk pihak ke-3), tab Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, Kartu Servis PDF, & impor Excel Rupiah.',
     accentColor: 'indigo',
     steps: [
       {
+        title: 'Input Cepat Perawatan ("Catat Servis" Header & Action ▾) + Teknisi Pihak Ke-3',
+        description:
+          'Untuk mencatat perawatan tanpa harus membuka Detail Aset, gunakan tombol "Catat Servis" di header atas (pilih/cari aset beserta filter Mendesak/Rusak) atau klik "Action ▾ → Catat Servis / Perawatan" pada baris/kartu aset terkait (sehingga daftar aset tetap rapi 1 tombol Action ▾). Kolom Petugas/Teknisi sengaja dikosongkan agar mudah diisi teknisi internal maupun pihak ke-3.',
+      },
+      {
         title: 'Daftar Entri & Tab Rekap Jumlah Aset Berdasarkan Nama yang Sama',
         description:
-          'Di menu Aset tersedia tombol "Rekap Nama Aset" serta tab pemilih antara "Daftar Entri" dan "Jumlah per Nama Sama". Mode rekap otomatis mengelompokkan barang bernama sama untuk menghitung jumlah entri, sebaran ruangan, total unit fisik, rincian kondisi, serta total nilai aset — lengkap dengan pilihan cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri" untuk langsung membuka daftar unitnya.',
+          'Di menu Aset tersedia tombol "Rekap Nama Aset" serta tab pemilih antara "Daftar Entri" dan "Jumlah per Nama Sama". Mode rekap otomatis mengelompokkan barang bernama sama untuk menghitung jumlah entri, sebaran ruangan, total unit fisik, rincian kondisi, serta total nilai aset — lengkap dengan pilihan cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
       },
       {
-        title: 'Pilihan "Aset Lama", Interval 3 Tahun (1095 Hari) & Tabel Kontras',
+        title: 'Pilihan "Aset Lama", Interval 3 Tahun, Action ▾ & Kartu Servis PDF A4 Rapi',
         description:
-          'Aktifkan opsi "Barang Lama / Aset Lama" pada Tambah Aset atau Input Cepat jika harga pembelian tidak perlu diisi (otomatis Rp 0). Interval perawatan rutin mendukung rentang hingga 3 tahun (1095 hari), dan tabel Daftar Aset maupun Rekap Nama Aset mengisi penuh lebar layar dengan kontras jelas di Mode Terang maupun Mode Gelap.',
+          'Aktifkan "Barang Lama / Aset Lama" jika harga tidak diisi (Rp 0), dengan interval servis hingga 3 tahun (1095 hari) dan tabel kontras Mode Terang/Gelap. Tindakan lain seperti Detail Aset, Salin/Duplikat, Cetak Kartu Servis PDF A4, hingga Label QR tetap tersusun rapi di tombol "Action ▾".',
       },
       {
-        title: '1 Tombol "Action ▾" Terpadu & Cetak Kartu Servis PDF A4 Rapi',
+        title: 'Edit Massal Lengkap (Termasuk Harga & Jadwal Servis) & Impor Excel',
         description:
-          'Seluruh tindakan pada setiap aset — Detail Aset, Salin / Duplikat Aset (kode otomatis lanjut nomor terakhir), Cetak Kartu Servis (PDF A4 dengan blok detail, jadwal rutin & kop terukur rapi tanpa teks menumpuk), hingga Label QR Aset — masuk ke dalam 1 tombol "Action ▾" di ujung kanan baris tabel atau penuh lebar di kartu HP (44px).',
-      },
-      {
-        title: 'Aksi Massal & Impor Ulang Excel Bersih (Format Rupiah & Ruangan Cadangan)',
-        description:
-          'Klik "Edit Massal" untuk memindah lokasi, ubah kondisi, Edit Merek Massal, atau Bulk Delete; counter kode otomatis menyesuaikan nomor tertinggi tersisa. Pada tab "Impor Excel" di Tambah Aset, angka harga Rupiah (seperti "Rp 1.500.000,-" atau desimal koma), pencocokan kolom "Ruangan" (tidak tertukar "ID Ruangan"), Ruangan Cadangan, serta pengecekan duplikat ke aset aktif bekerja akurat dan menampilkan rincian baris dilewati.',
+          'Klik "Edit Massal", centang aset, lalu ubah Lokasi, Kondisi, Merek, Harga Satuan (Rp) beserta opsi Aset Lama (Rp 0), maupun Jadwal Servis (interval rutin s.d. 3 tahun/1095 hari, Servis Terakhir & Jadwal Berikutnya), atau lakukan Bulk Delete. Pada tab "Impor Excel", harga Rupiah ("Rp 1.500.000,-"), kolom "Ruangan", Ruangan Cadangan, dan cek duplikat aktif bekerja akurat.',
       },
     ],
     tips: [
-      'Gunakan tab "Jumlah per Nama Sama" di menu Aset saat ingin mengecek cepat total stok barang sejenis (misal total seluruh AC, Proyektor, atau Meja Guru) lintas ruangan.',
+      'Gunakan tombol "Catat Servis" di header atau "Action ▾ → Catat Servis / Perawatan" untuk pencatatan cepat oleh teknisi internal maupun pihak ke-3, serta pakai "Edit Massal" jika ingin menyamakan harga atau jadwal banyak unit sekaligus.',
     ],
   },
   {
@@ -182,9 +182,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'spreadsheet',
     chapter: 'Bab 6',
-    title: 'Kelola Database MAS.T3R, Apps Script v2.3 (AppSheet) & Excel 5-Tab',
+    title: 'Kelola Database MAS.T3R, Apps Script v2.4 (AppSheet + Tab Rekap) & Excel',
     summary:
-      'Dikelola terpusat di Pengaturan → Kelola Database dengan interval auto-kirim bebas, kirim database via Apps Script v2.3 (format teks @ & trigger onSpreadsheetChangeForAppSheet untuk Google AppSheet), hasil Cek Koneksi di bawah tombol, serta Unduh Excel Kosongan 5-Tab bersih.',
+      'Dikelola terpusat di Pengaturan → Kelola Database dengan interval auto-kirim bebas, kirim database via Apps Script v2.4 (5 tab inti + Aset 22 kolom dengan Nama Ruangan + tab otomatis Rekap_Nama_Aset & Jadwal_Servis + trigger AppSheet), hasil Cek Koneksi di bawah tombol, serta Unduh Excel.',
     accentColor: 'emerald',
     steps: [
       {
@@ -198,13 +198,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Ketikkan angka interval auto-kirim sesuai keinginan dan pilih satuan Menit atau Jam (maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Ketika Anda menekan tombol "Cek Koneksi", status berhasil/gagal beserta rincian jumlah data tampil langsung tepat di bawah baris tombol tersebut.',
       },
       {
-        title: 'Pasang Apps Script v2.3 + Trigger AppSheet & Unduh Excel Kosongan 5-Tab',
+        title: 'Pasang Apps Script v2.4 (22 Kolom Aset, Tab Rekap & Trigger AppSheet)',
         description:
-          'Salin kode Apps Script v2.3 yang memformat kolom Kode, Tanggal, dan Nomor WhatsApp sebagai Teks "@" serta dilengkapi fungsi trigger "onSpreadsheetChangeForAppSheet" (otomatis mengisi ID/UID, format teks @, tanggal YYYY-MM-DD, dan nilai default ketika ada input baru dari Google AppSheet). Di bagian bawah tersedia tombol "Unduh Excel Kosongan" (5-tab bersih) dan "Unduh Excel Database".',
+          'Salin kode Apps Script v2.4 yang menuliskan 5 tab inti (termasuk tab Aset 22 kolom dengan Nama Ruangan & Harga 0 untuk Aset Lama) serta 2 tab rekap otomatis ("Rekap_Nama_Aset" & "Jadwal_Servis"), memformat teks "@" pada Kode/Tanggal/WA 08, angka #,##0 pada harga/biaya, serta dilengkapi trigger "onSpreadsheetChangeForAppSheet" yang otomatis menyinkronkan ID Ruangan ↔ Nama Ruangan dan menghitung Jadwal Servis Berikutnya s.d. 1095 hari saat input dari Google AppSheet.',
       },
     ],
     tips: [
-      'Jika Anda menghubungkan Spreadsheet MAS.T3R ke Google AppSheet, pasang pemicu (Trigger) "On change" di Apps Script pada fungsi onSpreadsheetChangeForAppSheet agar ID, format tanggal, dan nilai default selalu terisi otomatis.',
+      'Jika Anda menghubungkan Spreadsheet MAS.T3R ke Google AppSheet, pasang pemicu (Trigger) "On change" di Apps Script pada fungsi onSpreadsheetChangeForAppSheet agar ID, Nama Ruangan, format tanggal, jadwal servis otomatis, dan nilai default selalu terisi rapi.',
     ],
   },
   {
@@ -294,20 +294,20 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'laporan',
     chapter: 'Bab 10',
-    title: 'Laporan A4 PDF (7 Mode + Rekap Nama Aset) & Kirim Email / WA',
+    title: 'Laporan A4 PDF (9 Mode Terpadu + Rekap Sheet) & Kirim Email / WA',
     summary:
-      'Mencetak 7 mode laporan resmi PDF A4 Portrait (termasuk Rekap Jumlah Berdasarkan Nama Aset) dalam mode Normal atau 1 Lembar Bingkai tanpa teks bertumpuk pada kop, ringkasan, maupun 3 TTD Pejabat, Barcode TTD kustom, tata letak 2 baris tombol sebelah kanan, dialog konfirmasi laci bawah, serta proxy WA Gateway HTTPS.',
+      'Mencetak 9 mode laporan resmi PDF A4 Portrait dalam grid 3×3 (menggabungkan Semua Aset & Per Kategori, plus Rekap Nama Aset, Aset Rusak, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam mode Normal atau 1 Lembar Bingkai tanpa teks bertumpuk, Simpan Rekap ke Tab Sheet (v2.4), Barcode TTD, serta proxy WA Gateway HTTPS.',
     accentColor: 'violet',
     steps: [
       {
-        title: 'Pilih 7 Mode Laporan (Termasuk Rekap Nama Aset), Kolom Terpisah & Barcode TTD',
+        title: 'Pilih 9 Mode Laporan Terpadu, Filter Khusus & Barcode TTD',
         description:
-          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih salah satu dari 7 mode laporan: Per Ruangan, Rekap Per Ruangan, Per Kategori Aset, Per Tanggal Input, Semua Aset, Perawatan Rutin, serta mode baru "Rekap Jumlah Berdasarkan Nama Aset" (mengakumulasi entri, total unit, total nilai, dan kondisi fisik untuk nama barang yang sama di PDF & Excel). Kolom "Nama Barang" dan "Merek / Tipe" berdiri terpisah dengan pratinjau tabel nyaman di Mode Terang & Gelap, sementara blok 3 Pejabat mendukung Barcode TTD gambar maupun QR otomatis.',
+          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih salah satu dari 9 mode laporan: (1) Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (pilih "Semua Aset" atau saring 1 kategori aset tertentu), (4) Per Tanggal Input, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Perawatan Rutin, (7) Riwayat & Biaya Servis, (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0). Jika Apps Script v2.4 terhubung, tersedia tombol "Simpan Rekap ke Tab Sheet" untuk menulis ringkasan langsung ke tab Rekap_Laporan.',
       },
       {
         title: 'PDF A4 Rapi (Normal vs 1 Lembar) & Dialog Konfirmasi Sebelum Cetak / Unduh',
         description:
-          'Tersedia pilihan Cetak Normal (Multi-Halaman) dan Buat 1 Lembar (Siap Bingkai & Pajang) dengan tombol "Unduh PDF", "Unduh Excel", "Kirim Email", dan "Kirim WhatsApp" tertata 2 baris di kanan. Tinggi kop sekolah, baris ringkasan, dan blok tanda tangan 3 pejabat dihitung dinamis agar hasil PDF A4 maupun Rekap Ruangan bersih tanpa teks menumpuk.',
+          'Tersedia pilihan Cetak Normal (Multi-Halaman) dan Buat 1 Lembar (Siap Bingkai & Pajang) dengan tombol "Unduh PDF", "Unduh Excel", "Kirim Email", "Kirim WhatsApp", dan "Simpan Rekap ke Tab Sheet". Tinggi kop sekolah, baris ringkasan, dan blok tanda tangan 3 pejabat dihitung dinamis agar hasil PDF A4 maupun Rekap Ruangan bersih tanpa teks menumpuk.',
       },
       {
         title: 'Kirim Email / WhatsApp (wa.me Tanpa Token atau WA Gateway HTTPS Aman)',

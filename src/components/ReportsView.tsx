@@ -16,6 +16,7 @@ import {
   Printer,
   QrCode,
   Send,
+  Sheet,
   SlidersHorizontal,
   Trash2,
   X,
@@ -25,6 +26,7 @@ import {
   InventoryItem,
   ItemReportColumnKey,
   LocationRoom,
+  MaintenanceLog,
   ReportMode,
   ReportSignatorySettings,
   RoomSummaryColumnKey,
@@ -32,12 +34,14 @@ import {
   UserProfile,
 } from '../types/inventory';
 import {
+  buildQuickRecapSheetRows,
   DEFAULT_ROOM_SUMMARY_COLUMNS,
   exportReportToExcel,
   exportReportToPDF,
   filterItemsByDateRange,
   generateReportPDFBase64,
   getDefaultItemColumns,
+  getFilteredMaintenanceLogs,
   getItemCellText,
   getItemNameSummaryRecords,
   getRoomCellText,
@@ -46,6 +50,7 @@ import {
 } from '../lib/reports';
 import {
   addDaysISO,
+  formatDateID,
   formatRupiah,
   getMaintenanceStatus,
   normalizePhonePreserveLeadingZero,
@@ -56,6 +61,7 @@ import {
   isValidAppsScriptUrl,
   sendReportEmailViaAppsScript,
   sendReportWhatsAppViaAppsScript,
+  writeQuickRecapViaAppsScript,
 } from '../lib/appsScriptTemplate';
 import {
   clearStoredWaGatewayConfig,
@@ -73,6 +79,7 @@ interface ReportsViewProps {
   settings: AppSettings;
   locations: LocationRoom[];
   items: InventoryItem[];
+  maintenanceLogs?: MaintenanceLog[];
   onSaveSettings: (updated: AppSettings) => Promise<void>;
   onOpenBatchQR: () => void;
   canEditSignatures?: boolean;
@@ -86,6 +93,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   settings,
   locations,
   items,
+  maintenanceLogs = [],
   onSaveSettings,
   onOpenBatchQR,
   canEditSignatures = true,
@@ -111,7 +119,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   }, []);
 
-  const [mode, setMode] = useState<ReportMode>(initialReportPrefs.mode ?? 'by-room');
+  const [mode, setMode] = useState<ReportMode>(
+    initialReportPrefs.mode === 'by-category'
+      ? 'all-items'
+      : initialReportPrefs.mode ?? 'by-room'
+  );
   const [selectedRoomId, setSelectedRoomId] = useState<string>(
     initialReportPrefs.selectedRoomId ?? locations[0]?.id ?? ''
   );
@@ -124,6 +136,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [startDate, setStartDate] = useState<string>(() => addDaysISO(todayISO(), -30));
   const [endDate, setEndDate] = useState<string>(() => todayISO());
   const [dateBasis, setDateBasis] = useState<'created' | 'acquired'>('created');
+  const [selectedDamagedCondition, setSelectedDamagedCondition] = useState<
+    'ALL' | 'Rusak Berat' | 'Rusak Ringan' | 'Perlu Perawatan'
+  >('ALL');
+  const [selectedMaintenanceType, setSelectedMaintenanceType] = useState<
+    'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi'
+  >('ALL');
 
   useEffect(() => {
     try {
@@ -152,10 +170,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [savingSigs, setSavingSigs] = useState(false);
 
   const [lastExportMsg, setLastExportMsg] = useState<string | null>(null);
+  const [lastSheetRecapUrl, setLastSheetRecapUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [exportingType, setExportingType] = useState<'pdf' | 'excel' | 'room-summary-pdf' | null>(
-    null
-  );
+  const [exportingType, setExportingType] = useState<
+    'pdf' | 'excel' | 'room-summary-pdf' | 'sheet-recap' | null
+  >(null);
 
   // Send Report (Email / WhatsApp via Apps Script) state
   const [sendModalOpen, setSendModalOpen] = useState(false);
@@ -200,7 +219,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [gatewayFeedback, setGatewayFeedback] = useState<string | null>(null);
   const [serverHasGateway, setServerHasGateway] = useState(false);
   const [pendingReportConfirm, setPendingReportConfirm] = useState<{
-    kind: 'pdf' | 'room-summary-pdf' | 'excel' | 'send-email' | 'send-whatsapp';
+    kind: 'pdf' | 'room-summary-pdf' | 'excel' | 'sheet-recap' | 'send-email' | 'send-whatsapp';
   } | null>(null);
 
   useEffect(() => {
@@ -248,7 +267,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleChangeMode = (nextMode: ReportMode) => {
     setMode(nextMode);
-    if (nextMode !== 'room-summary') {
+    if (
+      nextMode !== 'room-summary' &&
+      nextMode !== 'by-item-name' &&
+      nextMode !== 'maintenance-history'
+    ) {
       setSelectedItemCols(getDefaultItemColumns(nextMode));
     }
   };
@@ -303,7 +326,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         .filter((i) => i.locationId === effectiveRoomId)
         .sort((a, b) => a.code.localeCompare(b.code, 'id'));
     }
-    if (mode === 'by-category') {
+    if (mode === 'all-items' || mode === 'by-category') {
       if (selectedCategory === 'ALL') {
         return [...items].sort(
           (a, b) =>
@@ -345,20 +368,61 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           return da.localeCompare(db) || a.code.localeCompare(b.code, 'id');
         });
     }
+    if (mode === 'damaged-items') {
+      const severityRank: Record<string, number> = {
+        'Rusak Berat': 0,
+        'Rusak Ringan': 1,
+        'Perlu Perawatan': 2,
+        Baik: 3,
+      };
+      return items
+        .filter((item) =>
+          selectedDamagedCondition === 'ALL'
+            ? item.condition !== 'Baik'
+            : item.condition === selectedDamagedCondition
+        )
+        .sort((a, b) => {
+          const diff = (severityRank[a.condition] ?? 9) - (severityRank[b.condition] ?? 9);
+          if (diff !== 0) return diff;
+          return a.code.localeCompare(b.code, 'id');
+        });
+    }
+    if (mode === 'legacy-assets') {
+      return items
+        .filter((item) => Boolean(item.isLegacyAsset))
+        .sort((a, b) => a.code.localeCompare(b.code, 'id'));
+    }
     return [...items].sort((a, b) => a.code.localeCompare(b.code, 'id'));
   }, [
     mode,
     items,
     effectiveRoomId,
     selectedCategory,
+    selectedDamagedCondition,
     startDate,
     endDate,
     dateBasis,
     settings.reminderDaysBefore,
   ]);
 
+  const filteredLogsPreview = useMemo(
+    () =>
+      mode === 'maintenance-history'
+        ? getFilteredMaintenanceLogs(
+            maintenanceLogs,
+            startDate,
+            endDate,
+            selectedMaintenanceType
+          )
+        : [],
+    [mode, maintenanceLogs, startDate, endDate, selectedMaintenanceType]
+  );
+
+  const itemMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
   const handleDownloadPDF = async () => {
     setExportError(null);
+    setLastSheetRecapUrl(null);
     setExportingType('pdf');
     try {
       const filename = await exportReportToPDF({
@@ -366,8 +430,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         settings,
         locations,
         items,
+        maintenanceLogs,
         selectedLocationId: effectiveRoomId,
         selectedCategory,
+        selectedDamagedCondition,
+        selectedMaintenanceType,
         startDate,
         endDate,
         dateBasis,
@@ -389,6 +456,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleQuickPrintRoomSummaryPDF = async () => {
     setExportError(null);
+    setLastSheetRecapUrl(null);
     setExportingType('room-summary-pdf');
     try {
       const filename = await exportReportToPDF({
@@ -413,6 +481,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleDownloadExcel = () => {
     setExportError(null);
+    setLastSheetRecapUrl(null);
     setExportingType('excel');
     try {
       const filename = exportReportToExcel({
@@ -420,8 +489,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         settings,
         locations,
         items,
+        maintenanceLogs,
         selectedLocationId: effectiveRoomId,
         selectedCategory,
+        selectedDamagedCondition,
+        selectedMaintenanceType,
         startDate,
         endDate,
         dateBasis,
@@ -447,8 +519,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     settings,
     locations,
     items,
+    maintenanceLogs,
     selectedLocationId: effectiveRoomId,
     selectedCategory,
+    selectedDamagedCondition,
+    selectedMaintenanceType,
     startDate,
     endDate,
     dateBasis,
@@ -456,6 +531,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     selectedRoomColumns: selectedRoomCols,
     printLayout,
   });
+
+  const handleWriteQuickRecapToSheet = async () => {
+    const scriptUrl = (settings.appsScriptUrl || '').trim();
+    if (!isValidAppsScriptUrl(scriptUrl)) {
+      setExportError(
+        'URL Google Apps Script belum terhubung. Silakan atur URL Apps Script di menu Kelola Database terlebih dahulu.'
+      );
+      return;
+    }
+    setExportError(null);
+    setLastSheetRecapUrl(null);
+    setExportingType('sheet-recap');
+    try {
+      const recap = buildQuickRecapSheetRows(buildReportContext());
+      const res = await writeQuickRecapViaAppsScript(scriptUrl, {
+        spreadsheetId: settings.spreadsheetId,
+        sheetName: 'Rekap_Laporan',
+        rows: recap.rows,
+        writeMode: 'replace',
+      });
+      setLastSheetRecapUrl(res.spreadsheetUrl || null);
+      const msg = `Rekap "${recap.title}" (${res.writtenRowCount} baris) berhasil ditulis ke tab "${res.sheetName}" di Google Spreadsheet!`;
+      setLastExportMsg(msg);
+      onNotify?.(msg, 'success');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal menulis tab rekap laporan ke Spreadsheet.';
+      setExportError(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setExportingType(null);
+    }
+  };
 
   const handleSaveWaGateway = () => {
     setSendError(null);
@@ -515,7 +623,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const valueText = showNominalPrices
       ? `\nEstimasi Total Nilai: ${formatRupiah(previewSummary.totalValue)}`
       : '';
-    const defaultBody = `Yth. Bapak/Ibu,\n\nBerikut kami sampaikan ${modeLabel}${roomDetail} untuk ${settings.schoolName}.\n\nRingkasan Data:\n- Jumlah Ruangan: ${locations.length}\n- Total Entri / Jenis Aset: ${previewSummary.entryCount}\n- Total Unit Barang: ${previewSummary.totalUnits} unit\n- Kondisi Baik: ${previewSummary.goodUnits} unit | Perlu Perawatan/Rusak: ${previewSummary.attentionUnits} unit${valueText}\n\nTerima kasih.`;
+    const defaultBody =
+      mode === 'maintenance-history'
+        ? `Yth. Bapak/Ibu,\n\nBerikut kami sampaikan ${modeLabel} untuk ${settings.schoolName}.\n\nRingkasan Servis:\n- Total Catatan Servis: ${filteredLogsPreview.length} riwayat\n- Total Biaya Perawatan: ${formatRupiah(previewSummary.totalServiceCost)}\n\nTerima kasih.`
+        : `Yth. Bapak/Ibu,\n\nBerikut kami sampaikan ${modeLabel}${roomDetail} untuk ${settings.schoolName}.\n\nRingkasan Data:\n- Jumlah Ruangan: ${locations.length}\n- Total Entri / Jenis Aset: ${previewSummary.entryCount}\n- Total Unit Barang: ${previewSummary.totalUnits} unit\n- Kondisi Baik: ${previewSummary.goodUnits} unit | Perlu Perawatan/Rusak: ${previewSummary.attentionUnits} unit${valueText}\n\nTerima kasih.`;
 
     setSendChannel(defaultChannel);
     setSenderNameInput(currentUser?.displayName || settings.reportSignatures?.adminSarprasName || settings.appName);
@@ -531,7 +642,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const requestConfirmReportAction = (
-    kind: 'pdf' | 'room-summary-pdf' | 'excel' | 'send-email' | 'send-whatsapp'
+    kind: 'pdf' | 'room-summary-pdf' | 'excel' | 'sheet-recap' | 'send-email' | 'send-whatsapp'
   ) => {
     setPendingReportConfirm({ kind });
   };
@@ -546,6 +657,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       void handleQuickPrintRoomSummaryPDF();
     } else if (action === 'excel') {
       handleDownloadExcel();
+    } else if (action === 'sheet-recap') {
+      void handleWriteQuickRecapToSheet();
     } else if (action === 'send-email') {
       openSendReportModal('email');
     } else {
@@ -778,6 +891,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const brokenUnits = sourceItems
       .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
       .reduce((acc, i) => acc + i.quantity, 0);
+    const totalServiceCost = filteredLogsPreview.reduce(
+      (acc, l) => acc + Math.max(0, l.cost || 0),
+      0
+    );
     return {
       entryCount: sourceItems.length,
       totalUnits,
@@ -786,8 +903,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       careUnits,
       brokenUnits,
       attentionUnits: careUnits + brokenUnits,
+      totalServiceCost,
+      logCount: filteredLogsPreview.length,
     };
-  }, [mode, items, previewItems]);
+  }, [mode, items, previewItems, filteredLogsPreview]);
 
   const selectedRoomObj =
     mode === 'by-room' && effectiveRoomId ? locationMap.get(effectiveRoomId) : undefined;
@@ -798,14 +917,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const activeColCount =
-    mode === 'by-item-name'
+    mode === 'maintenance-history'
+      ? 8
+      : mode === 'by-item-name'
       ? 7
       : mode === 'room-summary'
       ? selectedRoomCols.length
       : selectedItemCols.length;
 
   const showNominalPrices =
-    mode === 'by-item-name'
+    mode === 'by-item-name' || mode === 'maintenance-history'
       ? true
       : mode === 'room-summary'
       ? selectedRoomCols.includes('totalValue')
@@ -823,9 +944,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       desc: 'Ringkasan jumlah jenis aset, total unit, kondisi fisik, dan total nilai tiap ruangan (PDF/Excel).',
     },
     {
-      id: 'by-category',
-      title: 'Laporan Per Kategori Aset',
-      desc: 'Filter dan ekspor daftar inventaris berdasarkan kategori aset tertentu.',
+      id: 'all-items',
+      title: 'Laporan Semua Aset & Per Kategori',
+      desc: 'Daftar lengkap seluruh aset sekolah lintas ruangan, dapat difilter untuk satu kategori aset tertentu.',
     },
     {
       id: 'by-date-range',
@@ -833,9 +954,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       desc: 'Rekap aset berdasarkan rentang tanggal input atau tanggal perolehan.',
     },
     {
-      id: 'all-items',
-      title: 'Laporan Semua Aset',
-      desc: 'Daftar lengkap seluruh aset sekolah lintas ruangan.',
+      id: 'by-item-name',
+      title: 'Rekap Jumlah Berdasarkan Nama Aset',
+      desc: 'Akumulasi jumlah unit, total entri, dan estimasi nilai dikelompokkan berdasarkan nama aset yang sama.',
     },
     {
       id: 'maintenance',
@@ -843,9 +964,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       desc: 'Daftar aset dengan jadwal servis rutin, jatuh tempo, atau butuh perbaikan.',
     },
     {
-      id: 'by-item-name',
-      title: 'Rekap Jumlah Berdasarkan Nama Aset',
-      desc: 'Akumulasi jumlah unit, total entri, dan estimasi nilai dikelompokkan berdasarkan nama aset yang sama.',
+      id: 'maintenance-history',
+      title: 'Riwayat & Biaya Servis',
+      desc: 'Laporan catatan pekerjaan servis/perbaikan, teknisi, kondisi hasil, dan akumulasi biaya perawatan.',
+    },
+    {
+      id: 'damaged-items',
+      title: 'Aset Rusak & Perlu Perbaikan',
+      desc: 'Daftar aset kondisi Rusak Berat, Rusak Ringan, atau Perlu Perawatan untuk tindak lanjut perbaikan/penghapusan.',
+    },
+    {
+      id: 'legacy-assets',
+      title: 'Daftar Aset Lama (Rp 0)',
+      desc: 'Rekap inventaris barang lama tanpa nominal pembelian untuk verifikasi dan penilaian ulang aset.',
     },
   ];
 
@@ -912,7 +1043,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        {/* Report Type Selector */}
+        {/* Report Type Selector (9 Mode Laporan) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {reportModes.map((rm) => {
             const active = mode === rm.id;
@@ -921,13 +1052,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 key={rm.id}
                 type="button"
                 onClick={() => handleChangeMode(rm.id)}
-                className={`rounded-2xl border p-4 text-left transition-colors ${
+                className={`rounded-2xl border p-3.5 text-left transition-colors ${
                   active
                     ? 'border-violet-600 bg-violet-50/70'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
-                <p className={`text-sm font-bold ${active ? 'text-violet-800' : 'text-slate-900'}`}>
+                <p className={`text-sm font-bold leading-snug ${active ? 'text-violet-800' : 'text-slate-900'}`}>
                   {rm.title}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 leading-relaxed">{rm.desc}</p>
@@ -946,6 +1077,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </p>
               <p className="text-[11px] text-slate-600">
                 Mode ini otomatis mengelompokkan seluruh aset dengan nama sama dan menampilkan: <strong>No</strong>, <strong>Nama Barang (Sama)</strong>, <strong>Kategori</strong>, <strong>Jml Entri</strong>, <strong>Total Unit</strong>, <strong>Total Nilai</strong>, dan <strong>Kondisi Fisik</strong>.
+              </p>
+            </div>
+          </div>
+        ) : mode === 'maintenance-history' ? (
+          <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 flex items-start gap-3">
+            <Columns3 className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-slate-700 space-y-1">
+              <p className="font-bold text-slate-900">
+                Struktur Kolom Riwayat &amp; Biaya Servis (8 Kolom PDF / 10 Kolom Excel)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Menampilkan catatan log perawatan: <strong>No</strong>, <strong>Tanggal</strong>, <strong>Kode &amp; Nama Aset</strong>, <strong>Ruangan</strong>, <strong>Jenis Perawatan</strong>, <strong>Teknisi</strong>, <strong>Kondisi Hasil</strong>, dan <strong>Biaya (Rp)</strong> beserta total pengeluaran perawatan.
               </p>
             </div>
           </div>
@@ -1151,17 +1294,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </p>
               )}
             </div>
-          ) : mode === 'by-category' ? (
+          ) : mode === 'all-items' || mode === 'by-category' ? (
             <div className="flex-1 max-w-md">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Pilih Kategori Aset
+                Filter Kategori Aset (Semua Aset / Per Kategori)
               </label>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
               >
-                <option value="ALL">Semua Kategori Aset</option>
+                <option value="ALL">Semua Aset (Semua Kategori)</option>
                 {availableItemCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
@@ -1206,6 +1349,74 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <option value="acquired">Tanggal Perolehan</option>
                 </select>
               </div>
+            </div>
+          ) : mode === 'damaged-items' ? (
+            <div className="flex-1 max-w-md space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">
+                Filter Kondisi Aset Bermasalah
+              </label>
+              <select
+                value={selectedDamagedCondition}
+                onChange={(e) =>
+                  setSelectedDamagedCondition(
+                    e.target.value as 'ALL' | 'Rusak Berat' | 'Rusak Ringan' | 'Perlu Perawatan'
+                  )
+                }
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+              >
+                <option value="ALL">Semua Kondisi Non-Baik (Rusak &amp; Perlu Perawatan)</option>
+                <option value="Rusak Berat">Rusak Berat Saja</option>
+                <option value="Rusak Ringan">Rusak Ringan Saja</option>
+                <option value="Perlu Perawatan">Perlu Perawatan Saja</option>
+              </select>
+            </div>
+          ) : mode === 'maintenance-history' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Dari Tanggal Servis
+                </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Sampai Tanggal Servis
+                </label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Jenis Perawatan
+                </label>
+                <select
+                  value={selectedMaintenanceType}
+                  onChange={(e) =>
+                    setSelectedMaintenanceType(
+                      e.target.value as 'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi'
+                    )
+                  }
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                >
+                  <option value="ALL">Semua Jenis Perawatan</option>
+                  <option value="Rutin">Perawatan Rutin</option>
+                  <option value="Perbaikan">Perbaikan</option>
+                  <option value="Inspeksi">Inspeksi</option>
+                </select>
+              </div>
+            </div>
+          ) : mode === 'legacy-assets' ? (
+            <div className="text-xs text-slate-600 leading-relaxed max-w-lg">
+              Menampilkan seluruh barang yang ditandai sebagai <strong>Barang Lama / Aset Lama (Rp 0)</strong> untuk keperluan verifikasi fisik dan penilaian aset.
             </div>
           ) : (
             <div className="text-xs text-slate-500">
@@ -1258,6 +1469,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <MessageSquare className="h-4 w-4 shrink-0" />
               <span>Kirim WhatsApp</span>
             </button>
+            {hasValidAppsScript && (
+              <button
+                type="button"
+                disabled={exportingType !== null}
+                onClick={() => requestConfirmReportAction('sheet-recap')}
+                className="sm:col-span-2 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-teal-600 bg-teal-50 px-4 py-2 text-xs sm:text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+              >
+                <Sheet className="h-4 w-4 shrink-0" />
+                <span>
+                  {exportingType === 'sheet-recap'
+                    ? 'Mengirim Rekap ke Spreadsheet...'
+                    : 'Simpan Rekap ke Tab Sheet'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1332,10 +1558,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </button>
           </div>
           {printLayout === 'single-page' &&
-            (mode === 'room-summary' ? sortedLocations.length : previewItems.length) > 55 && (
+            (mode === 'room-summary'
+              ? sortedLocations.length
+              : mode === 'by-item-name'
+              ? itemNameRecords.length
+              : mode === 'maintenance-history'
+              ? filteredLogsPreview.length
+              : previewItems.length) > 55 && (
               <p className="text-[11px] font-medium text-amber-700">
                 Catatan: Daftar memiliki{' '}
-                {mode === 'room-summary' ? sortedLocations.length : previewItems.length} baris; ukuran teks tabel akan diperkecil otomatis agar tetap muat dalam 1 lembar.
+                {mode === 'room-summary'
+                  ? sortedLocations.length
+                  : mode === 'by-item-name'
+                  ? itemNameRecords.length
+                  : mode === 'maintenance-history'
+                  ? filteredLogsPreview.length
+                  : previewItems.length}{' '}
+                baris; ukuran teks tabel akan diperkecil otomatis agar tetap muat dalam 1 lembar.
               </p>
             )}
         </div>
@@ -1359,9 +1598,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 )}
               </div>
             </div>
-            {lastWaLaunch && (!lastWaLaunch.gatewaySent || lastWaLaunch.driveFileUrl) && (
+            {(lastSheetRecapUrl || (lastWaLaunch && (!lastWaLaunch.gatewaySent || lastWaLaunch.driveFileUrl))) && (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!lastWaLaunch.gatewaySent && (
+                {lastSheetRecapUrl && (
+                  <a
+                    href={lastSheetRecapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-xs font-bold text-white hover:bg-teal-700 whitespace-nowrap"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Buka Google Sheet</span>
+                  </a>
+                )}
+                {lastWaLaunch && !lastWaLaunch.gatewaySent && (
                   <a
                     href={lastWaLaunch.waLink}
                     target="_blank"
@@ -1372,7 +1622,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <span>Buka WhatsApp Sekarang</span>
                   </a>
                 )}
-                {lastWaLaunch.driveFileUrl && (
+                {lastWaLaunch?.driveFileUrl && (
                   <a
                     href={lastWaLaunch.driveFileUrl}
                     target="_blank"
@@ -1396,28 +1646,43 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <h2 className="text-sm font-bold text-slate-900">
               Pratinjau Data Laporan ({activeColCount} Kolom)
             </h2>
-            <p className="text-[11px] text-slate-500">
-              Total{' '}
-              <strong className="font-mono-tabular text-slate-800">
-                {previewSummary.totalUnits} unit
-              </strong>{' '}
-              ({previewSummary.goodUnits} Baik · {previewSummary.attentionUnits} Perlu Perhatian/Rusak)
-              {showNominalPrices && (
-                <>
-                  {' '}
-                  · Nilai{' '}
-                  <strong className="font-mono-tabular text-teal-700">
-                    {formatRupiah(previewSummary.totalValue)}
-                  </strong>
-                </>
-              )}
-            </p>
+            {mode === 'maintenance-history' ? (
+              <p className="text-[11px] text-slate-500">
+                Total{' '}
+                <strong className="font-mono-tabular text-slate-800">
+                  {filteredLogsPreview.length} catatan servis
+                </strong>{' '}
+                · Total Biaya Perawatan{' '}
+                <strong className="font-mono-tabular text-teal-700">
+                  {formatRupiah(previewSummary.totalServiceCost)}
+                </strong>
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                Total{' '}
+                <strong className="font-mono-tabular text-slate-800">
+                  {previewSummary.totalUnits} unit
+                </strong>{' '}
+                ({previewSummary.goodUnits} Baik · {previewSummary.attentionUnits} Perlu Perhatian/Rusak)
+                {showNominalPrices && (
+                  <>
+                    {' '}
+                    · Nilai{' '}
+                    <strong className="font-mono-tabular text-teal-700">
+                      {formatRupiah(previewSummary.totalValue)}
+                    </strong>
+                  </>
+                )}
+              </p>
+            )}
           </div>
           <span className="font-mono-tabular text-xs font-semibold text-slate-500 shrink-0">
             {mode === 'room-summary'
               ? `${locations.length} ruangan (${previewSummary.entryCount} jenis aset)`
               : mode === 'by-item-name'
               ? `${itemNameRecords.length} nama aset (${previewSummary.entryCount} entri)`
+              : mode === 'maintenance-history'
+              ? `${filteredLogsPreview.length} catatan servis`
               : `${previewItems.length} entri aset`}
           </span>
         </div>
@@ -1647,9 +1912,137 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             </>
           )
+        ) : mode === 'maintenance-history' ? (
+          filteredLogsPreview.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-slate-500">
+              Belum ada catatan riwayat servis pada periode atau jenis perawatan ini.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards for Maintenance History */}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+                {filteredLogsPreview.map((log, idx) => {
+                  const asset = itemMap.get(log.itemId);
+                  const room = asset ? locationMap.get(asset.locationId) : undefined;
+                  return (
+                    <div key={log.id} className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono-tabular text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                            #{idx + 1} · {formatDateID(log.date)} · {log.type}
+                          </span>
+                          <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                            {asset ? `${asset.code} — ${asset.name}` : log.itemId || '-'}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {room?.name ?? '-'} · Teknisi: {log.technician || '-'}
+                          </p>
+                        </div>
+                        <span className="rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+                          {log.resultCondition}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1">
+                        <span className="truncate max-w-[65%]">{log.notes || '-'}</span>
+                        <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                          {formatRupiah(log.cost || 0)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table for Maintenance History */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-100">
+                    <tr>
+                      <th className="px-4 py-3 w-12 text-center">No</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Tanggal</th>
+                      <th className="px-4 py-3">Aset</th>
+                      <th className="px-4 py-3">Ruangan</th>
+                      <th className="px-4 py-3">Jenis</th>
+                      <th className="px-4 py-3">Teknisi</th>
+                      <th className="px-4 py-3">Hasil</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Biaya (Rp)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900">
+                    {filteredLogsPreview.map((log, idx) => {
+                      const asset = itemMap.get(log.itemId);
+                      const room = asset ? locationMap.get(asset.locationId) : undefined;
+                      return (
+                        <tr
+                          key={log.id}
+                          className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"
+                        >
+                          <td className="px-4 py-3 font-mono text-center text-slate-500 dark:text-slate-400">
+                            {idx + 1}
+                          </td>
+                          <td className="px-4 py-3 font-mono-tabular whitespace-nowrap">
+                            {formatDateID(log.date)}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
+                            <div>{asset ? `${asset.code} — ${asset.name}` : log.itemId || '-'}</div>
+                            {log.notes && (
+                              <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                                {log.notes}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                            {room?.name ?? '-'}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                            {log.type}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                            {log.technician || '-'}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-block rounded-lg border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                                log.resultCondition === 'Baik'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                  : log.resultCondition === 'Perlu Perawatan'
+                                  ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                                  : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                              }`}
+                            >
+                              {log.resultCondition}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            {formatRupiah(log.cost || 0)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
+                    <tr>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        TOTAL ({filteredLogsPreview.length} catatan servis)
+                      </td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {formatRupiah(previewSummary.totalServiceCost)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
+          )
         ) : previewItems.length === 0 ? (
           <div className="px-6 py-10 text-center text-xs text-slate-500">
-            Belum ada aset pada kategori atau rentang tanggal laporan ini.
+            Belum ada aset yang sesuai dengan filter laporan ini.
           </div>
         ) : (
           <>
@@ -1912,7 +2305,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
                   <p>
-                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.3) yang aktif.
+                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.4) yang aktif.
                   </p>
                 </div>
                 {onOpenSheetsSettings && (
@@ -2432,6 +2825,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
                   {pendingReportConfirm.kind === 'excel' ? (
                     <FileSpreadsheet className="h-4 w-4" />
+                  ) : pendingReportConfirm.kind === 'sheet-recap' ? (
+                    <Sheet className="h-4 w-4" />
                   ) : pendingReportConfirm.kind === 'send-email' ? (
                     <Mail className="h-4 w-4" />
                   ) : pendingReportConfirm.kind === 'send-whatsapp' ? (
@@ -2460,6 +2855,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   ? 'Apakah Anda yakin ingin mencetak & mengirim laporan ini melalui Email?'
                   : pendingReportConfirm.kind === 'send-whatsapp'
                   ? 'Apakah Anda yakin ingin mencetak & mengirim laporan ini melalui WhatsApp?'
+                  : pendingReportConfirm.kind === 'sheet-recap'
+                  ? 'Apakah Anda yakin ingin menyimpan rekap laporan ini ke tab "Rekap_Laporan" di Google Spreadsheet?'
                   : pendingReportConfirm.kind === 'excel'
                   ? 'Apakah Anda yakin ingin mencetak & mengunduh laporan Excel ini?'
                   : 'Apakah Anda yakin ingin mencetak & mengunduh laporan PDF ini?'}
@@ -2502,6 +2899,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       ? `${locations.length} ruangan (${items.reduce((acc, i) => acc + i.quantity, 0)} unit)`
                       : mode === 'room-summary'
                       ? `${locations.length} ruangan (${previewSummary.totalUnits} unit)`
+                      : mode === 'by-item-name'
+                      ? `${itemNameRecords.length} nama aset (${previewSummary.entryCount} entri, ${previewSummary.totalUnits} unit)`
+                      : mode === 'maintenance-history'
+                      ? `${filteredLogsPreview.length} catatan servis (${formatRupiah(previewSummary.totalServiceCost)})`
                       : `${previewSummary.entryCount} entri aset (${previewSummary.totalUnits} unit)`}
                   </strong>
                 </p>
@@ -2522,6 +2923,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     pendingReportConfirm.kind === 'excel' ||
                     pendingReportConfirm.kind === 'send-whatsapp'
                       ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : pendingReportConfirm.kind === 'sheet-recap'
+                      ? 'bg-teal-600 hover:bg-teal-700'
                       : pendingReportConfirm.kind === 'send-email'
                       ? 'bg-sky-600 hover:bg-sky-700'
                       : 'bg-violet-600 hover:bg-violet-700'
@@ -2533,6 +2936,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       ? 'Ya, Lanjutkan Kirim Email'
                       : pendingReportConfirm.kind === 'send-whatsapp'
                       ? 'Ya, Lanjutkan Kirim WA'
+                      : pendingReportConfirm.kind === 'sheet-recap'
+                      ? 'Ya, Simpan ke Tab Sheet'
                       : pendingReportConfirm.kind === 'excel'
                       ? 'Ya, Unduh Excel'
                       : 'Ya, Cetak Laporan'}

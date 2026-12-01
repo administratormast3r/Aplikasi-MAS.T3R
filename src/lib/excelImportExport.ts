@@ -8,8 +8,12 @@ import {
   MaintenanceLog,
   StoredUserRecord,
 } from '../types/inventory';
-import { buildSpreadsheetRows, parseTableData } from './googleSheetsSimple';
-import { TAB_NAMES } from './googleSheets';
+import {
+  buildSpreadsheetRows,
+  buildSpreadsheetSummaryTabs,
+  parseTableData,
+} from './googleSheetsSimple';
+import { SUMMARY_TAB_NAMES, TAB_NAMES } from './googleSheets';
 import { saveBytesFile } from './fileDownload';
 import {
   addDaysISO,
@@ -979,10 +983,17 @@ export function exportDatabaseSpreadsheetExcel(payload: {
 }): string {
   const { roomRows, itemRows, logRows, settingsRows, userRows } =
     buildSpreadsheetRows(payload);
+  const { itemNameSummaryRows, serviceScheduleRows } = buildSpreadsheetSummaryTabs(payload);
 
   const wb = XLSX.utils.book_new();
 
   const wsItems = XLSX.utils.aoa_to_sheet(itemRows);
+  for (let r = 1; r < itemRows.length; r++) {
+    for (const c of [1, 9, 12, 13]) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      wsItems[addr] = { t: 's', v: String(itemRows[r]?.[c] ?? ''), z: '@' };
+    }
+  }
   wsItems['!cols'] = [
     { wch: 18 },
     { wch: 16 },
@@ -1005,9 +1016,14 @@ export function exportDatabaseSpreadsheetExcel(payload: {
     { wch: 22 },
     { wch: 24 },
     { wch: 14 },
+    { wch: 24 },
   ];
 
   const wsRooms = XLSX.utils.aoa_to_sheet(roomRows);
+  for (let r = 1; r < roomRows.length; r++) {
+    const addr = XLSX.utils.encode_cell({ r, c: 1 });
+    wsRooms[addr] = { t: 's', v: String(roomRows[r]?.[1] ?? ''), z: '@' };
+  }
   wsRooms['!cols'] = [
     { wch: 18 },
     { wch: 16 },
@@ -1021,6 +1037,10 @@ export function exportDatabaseSpreadsheetExcel(payload: {
   ];
 
   const wsLogs = XLSX.utils.aoa_to_sheet(logRows);
+  for (let r = 1; r < logRows.length; r++) {
+    const addr = XLSX.utils.encode_cell({ r, c: 2 });
+    wsLogs[addr] = { t: 's', v: String(logRows[r]?.[2] ?? ''), z: '@' };
+  }
   wsLogs['!cols'] = [
     { wch: 18 },
     { wch: 18 },
@@ -1063,6 +1083,41 @@ export function exportDatabaseSpreadsheetExcel(payload: {
     XLSX.utils.book_append_sheet(wb, wsUsers, TAB_NAMES.USERS);
   }
 
+  const wsItemNameSummary = XLSX.utils.aoa_to_sheet(itemNameSummaryRows);
+  wsItemNameSummary['!cols'] = [
+    { wch: 28 },
+    { wch: 22 },
+    { wch: 14 },
+    { wch: 15 },
+    { wch: 12 },
+    { wch: 10 },
+    { wch: 16 },
+    { wch: 10 },
+    { wch: 18 },
+    { wch: 34 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsItemNameSummary, SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY);
+
+  const wsServiceSchedule = XLSX.utils.aoa_to_sheet(serviceScheduleRows);
+  for (let r = 1; r < serviceScheduleRows.length; r++) {
+    for (const c of [0, 6, 7]) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      wsServiceSchedule[addr] = { t: 's', v: String(serviceScheduleRows[r]?.[c] ?? ''), z: '@' };
+    }
+  }
+  wsServiceSchedule['!cols'] = [
+    { wch: 16 },
+    { wch: 26 },
+    { wch: 18 },
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 20 },
+    { wch: 22 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsServiceSchedule, SUMMARY_TAB_NAMES.SERVICE_SCHEDULE);
+
   const filename = `database-spreadsheet-MAS.T3R-${todayISO()}.xlsx`;
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
   saveBytesFile(
@@ -1104,22 +1159,31 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
   const wsSettings = XLSX.utils.aoa_to_sheet(settingsRows);
   const wsUsers = XLSX.utils.aoa_to_sheet(userRows);
 
-  // Pre-format kolom Nomor WhatsApp (kolom D / c=3) pada tab Pengguna sebagai Teks ('@')
-  // agar angka 0 di depan tidak terhapus saat admin mengetik nomor HP secara manual di Excel.
+  // Pre-format kolom Kode, Tanggal, & Nomor WhatsApp sebagai Teks ('@') agar nol di depan & ISO date terjaga
   for (let r = 1; r <= 200; r++) {
-    const addr = XLSX.utils.encode_cell({ r, c: 3 });
-    wsUsers[addr] = { t: 's', v: '', z: '@' };
+    for (const c of [1, 9, 12, 13]) {
+      wsItems[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' };
+    }
+    wsRooms[XLSX.utils.encode_cell({ r, c: 1 })] = { t: 's', v: '', z: '@' };
+    wsLogs[XLSX.utils.encode_cell({ r, c: 2 })] = { t: 's', v: '', z: '@' };
+    wsUsers[XLSX.utils.encode_cell({ r, c: 3 })] = { t: 's', v: '', z: '@' };
   }
-  const existingUsersRef = XLSX.utils.decode_range(wsUsers['!ref'] || 'A1:I1');
-  existingUsersRef.e.r = Math.max(existingUsersRef.e.r, 200);
-  wsUsers['!ref'] = XLSX.utils.encode_range(existingUsersRef);
+  const extendRef = (ws: XLSX.WorkSheet, fallbackRef: string) => {
+    const range = XLSX.utils.decode_range(ws['!ref'] || fallbackRef);
+    range.e.r = Math.max(range.e.r, 200);
+    ws['!ref'] = XLSX.utils.encode_range(range);
+  };
+  extendRef(wsItems, 'A1:V1');
+  extendRef(wsRooms, 'A1:I1');
+  extendRef(wsLogs, 'A1:I1');
+  extendRef(wsUsers, 'A1:I1');
 
   wsItems['!cols'] = [
     { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 20 },
     { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 16 },
     { wch: 15 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 26 },
     { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 22 }, { wch: 24 },
-    { wch: 14 },
+    { wch: 14 }, { wch: 24 },
   ];
   wsRooms['!cols'] = [
     { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 14 },

@@ -5,12 +5,16 @@ import {
   MaintenanceLog,
   StoredUserRecord,
 } from '../types/inventory';
-import { buildSpreadsheetRows, parseTableData } from './googleSheetsSimple';
+import {
+  buildSpreadsheetRows,
+  buildSpreadsheetSummaryTabs,
+  parseTableData,
+} from './googleSheetsSimple';
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v2.3
-// (Database 5-Tab, Kompatibel AppSheet, Nomor WA & Kode Teks (@), Email/WA)
+// MAS.T3R - Google Apps Script Web App v2.4
+// (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA)
 // =========================================================================
 // Tata Cara Memasang:
 // 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
@@ -19,6 +23,10 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // 4. "Jalankan sebagai": Saya | "Yang memiliki akses": Siapa saja (Anyone)
 // 5. Klik Terapkan, izinkan akses (Spreadsheet, MailApp, Drive), lalu salin URL Web App (.../exec)
 //
+// Integrasi Opsional Google AppSheet:
+// - Di Apps Script, buka Pemicu (Triggers) -> Tambah Pemicu ->
+//   Fungsi: onSpreadsheetChangeForAppSheet | Jenis peristiwa: Pada perubahan (On change)
+//
 // Integrasi Opsional WhatsApp Gateway Otomatis:
 // - Di Apps Script, buka Setelan Proyek -> Properti Skrip, tambahkan:
 //   WA_GATEWAY_URL   = URL endpoint gateway (misal Fonnte/Wablas/webhook sendiri)
@@ -26,12 +34,14 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '2.3';
+const SCRIPT_VERSION = '2.4';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
 const TAB_SETTINGS = 'Pengaturan';
 const TAB_USERS = 'Pengguna';
+const TAB_ITEM_SUMMARY = 'Rekap_Nama_Aset';
+const TAB_SERVICE_SCHEDULE = 'Jadwal_Servis';
 const REPORT_DRIVE_FOLDER = 'MAS.T3R - Laporan Terkirim';
 const MAX_CELL_CHARS = 49000;
 
@@ -163,9 +173,16 @@ function writeRows_(ss, name, rows) {
     } else if (name === TAB_ITEMS && maxCols >= 14) {
       sh.getRange(2, 2, fmtRows, 1).setNumberFormat('@');
       sh.getRange(2, 10, fmtRows, 1).setNumberFormat('@');
+      sh.getRange(2, 11, fmtRows, 1).setNumberFormat('#,##0');
       sh.getRange(2, 13, fmtRows, 2).setNumberFormat('@');
-    } else if (name === TAB_LOGS && maxCols >= 3) {
+    } else if (name === TAB_LOGS && maxCols >= 6) {
       sh.getRange(2, 3, fmtRows, 1).setNumberFormat('@');
+      sh.getRange(2, 6, fmtRows, 1).setNumberFormat('#,##0');
+    } else if (name === TAB_ITEM_SUMMARY && maxCols >= 9) {
+      sh.getRange(2, 3, fmtRows, 7).setNumberFormat('#,##0');
+    } else if (name === TAB_SERVICE_SCHEDULE && maxCols >= 8) {
+      sh.getRange(2, 1, fmtRows, 1).setNumberFormat('@');
+      sh.getRange(2, 7, fmtRows, 2).setNumberFormat('@');
     }
   } catch (fmtTextErr) {
     // Abaikan jika gagal memformat range
@@ -246,15 +263,41 @@ function normalizeSheetDateCell_(cell) {
   }
 }
 
+function addDaysYmd_(baseYmd, days) {
+  var m = String(baseYmd || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  var d = m
+    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    : new Date();
+  d.setDate(d.getDate() + Math.max(0, Math.round(Number(days) || 0)));
+  return Utilities.formatDate(d, Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd');
+}
+
 function onSpreadsheetChangeForAppSheet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return;
     var nowIso = new Date().toISOString();
     var todayYmd = nowIso.slice(0, 10);
+
+    // Bangun kamus lookup Ruangan (ID <-> Nama/Kode) agar ID Ruangan & Nama Ruangan sinkron
+    var roomNameById = {};
+    var roomIdByKey = {};
+    var shRooms = ss.getSheetByName(TAB_ROOMS);
+    if (shRooms && shRooms.getLastRow() >= 2) {
+      var rVals = shRooms.getRange(2, 1, shRooms.getLastRow() - 1, Math.min(3, shRooms.getLastColumn())).getDisplayValues();
+      for (var ri = 0; ri < rVals.length; ri++) {
+        var rId = String(rVals[ri][0] || '').trim();
+        var rCode = String(rVals[ri][1] || '').trim();
+        var rName = String(rVals[ri][2] || '').trim();
+        if (rId && rName) roomNameById[rId] = rName;
+        if (rId && rName) roomIdByKey[rName.toLowerCase()] = rId;
+        if (rId && rCode) roomIdByKey[rCode.toLowerCase()] = rId;
+      }
+    }
+
     var targetTabs = [
       { name: TAB_ROOMS, prefix: 'loc-', createdCol: 8, updatedCol: 9 },
-      { name: TAB_ITEMS, prefix: 'itm-', createdCol: 18, updatedCol: 19, legacyCol: 21 },
+      { name: TAB_ITEMS, prefix: 'itm-', createdCol: 18, updatedCol: 19, legacyCol: 21, roomNameCol: 22 },
       { name: TAB_LOGS, prefix: 'log-', createdCol: 9, updatedCol: 0 },
       { name: TAB_USERS, prefix: 'usr-', createdCol: 8, updatedCol: 9 }
     ];
@@ -289,6 +332,19 @@ function onSpreadsheetChangeForAppSheet(e) {
           if (!sh.getRange(rowNum, 5).getValue()) {
             sh.getRange(rowNum, 5).setValue('Lainnya');
           }
+          // Sinkronkan ID Ruangan (col 6) & Nama Ruangan (col 22)
+          var itemRoomId = String(sh.getRange(rowNum, 6).getDisplayValue() || '').trim();
+          var itemRoomName = cfg.roomNameCol ? String(sh.getRange(rowNum, cfg.roomNameCol).getDisplayValue() || '').trim() : '';
+          if (!itemRoomId && itemRoomName) {
+            var resolvedId = roomIdByKey[itemRoomName.toLowerCase()];
+            if (resolvedId) {
+              itemRoomId = resolvedId;
+              sh.getRange(rowNum, 6).setValue(resolvedId);
+            }
+          }
+          if (itemRoomId && cfg.roomNameCol && roomNameById[itemRoomId] && itemRoomName !== roomNameById[itemRoomId]) {
+            sh.getRange(rowNum, cfg.roomNameCol).setValue(roomNameById[itemRoomId]);
+          }
           if (!sh.getRange(rowNum, 7).getValue()) {
             sh.getRange(rowNum, 7).setValue(1);
           }
@@ -303,16 +359,27 @@ function onSpreadsheetChangeForAppSheet(e) {
           } else {
             normalizeSheetDateCell_(sh.getRange(rowNum, 10));
           }
-          if (sh.getRange(rowNum, 11).getValue() === '') {
+          var legacyFlagVal = cfg.legacyCol ? String(sh.getRange(rowNum, cfg.legacyCol).getDisplayValue() || '').trim() : '';
+          if (cfg.legacyCol && !legacyFlagVal) {
+            sh.getRange(rowNum, cfg.legacyCol).setValue('Tidak');
+          }
+          if (legacyFlagVal.toLowerCase() === 'ya') {
+            sh.getRange(rowNum, 11).setValue(0);
+          } else if (sh.getRange(rowNum, 11).getValue() === '') {
             sh.getRange(rowNum, 11).setValue(0);
           }
-          if (sh.getRange(rowNum, 12).getValue() === '') {
+          var intervalVal = Number(sh.getRange(rowNum, 12).getValue());
+          if (sh.getRange(rowNum, 12).getValue() === '' || isNaN(intervalVal)) {
+            intervalVal = 0;
             sh.getRange(rowNum, 12).setValue(0);
           }
           normalizeSheetDateCell_(sh.getRange(rowNum, 13));
           normalizeSheetDateCell_(sh.getRange(rowNum, 14));
-          if (cfg.legacyCol && !sh.getRange(rowNum, cfg.legacyCol).getValue()) {
-            sh.getRange(rowNum, cfg.legacyCol).setValue('Tidak');
+          if (intervalVal > 0 && !sh.getRange(rowNum, 14).getDisplayValue()) {
+            var lastSvcDisp = String(sh.getRange(rowNum, 13).getDisplayValue() || '').trim();
+            var acqDisp = String(sh.getRange(rowNum, 10).getDisplayValue() || '').trim();
+            var baseSvc = /^\\d{4}-\\d{2}-\\d{2}$/.test(lastSvcDisp) ? lastSvcDisp : (/^\\d{4}-\\d{2}-\\d{2}$/.test(acqDisp) ? acqDisp : todayYmd);
+            sh.getRange(rowNum, 14).setNumberFormat('@').setValue(addDaysYmd_(baseSvc, intervalVal));
           }
         } else if (cfg.name === TAB_LOGS) {
           if (!sh.getRange(rowNum, 3).getValue()) {
@@ -572,10 +639,50 @@ function doPost(e) {
 
     var ss = openTargetSpreadsheet_(body.spreadsheetId);
 
+    if (body.action === 'writeReportSheet') {
+      var targetTab = String(body.sheetName || 'Rekap_Laporan').replace(/[\\\\/?*\\[\\]:]/g, ' ').trim().slice(0, 60) || 'Rekap_Laporan';
+      var reportRows = Array.isArray(body.rows) ? body.rows : [];
+      var writeMode = body.writeMode === 'append' ? 'append' : 'replace';
+      var shReport = ensureSheet_(ss, targetTab);
+      if (writeMode === 'append' && shReport.getLastRow() > 0) {
+        var maxReportCols = 0;
+        for (var rr = 0; rr < reportRows.length; rr++) {
+          if (Array.isArray(reportRows[rr]) && reportRows[rr].length > maxReportCols) {
+            maxReportCols = reportRows[rr].length;
+          }
+        }
+        if (maxReportCols > 0 && reportRows.length > 0) {
+          var padded = [];
+          for (var rp = 0; rp < reportRows.length; rp++) {
+            var srcRp = Array.isArray(reportRows[rp]) ? reportRows[rp] : [];
+            var outRp = [];
+            for (var cp = 0; cp < maxReportCols; cp++) {
+              outRp.push(sanitizeCellValue_(cp < srcRp.length ? srcRp[cp] : ''));
+            }
+            padded.push(outRp);
+          }
+          shReport.getRange(shReport.getLastRow() + 2, 1, padded.length, maxReportCols).setValues(padded);
+        }
+      } else {
+        writeRows_(ss, targetTab, reportRows);
+      }
+      SpreadsheetApp.flush();
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        title: ss.getName(),
+        spreadsheetId: ss.getId(),
+        sheetName: targetTab,
+        spreadsheetUrl: ss.getUrl(),
+        writtenRowCount: reportRows.length,
+        syncedAt: new Date().toISOString()
+      });
+    }
+
     if (body.action === 'push') {
       try {
         var currentTitle = String(ss.getName() || '').trim();
-        if (/^(database[\s._-]*)?(mas[\s._-]*t3r|mast3r)$/i.test(currentTitle)) {
+        if (/^(database[\\s._-]*)?(mas[\\s._-]*t3r|mast3r)$/i.test(currentTitle)) {
           ss.rename('MAS.T3R');
         }
       } catch (renameErr) {
@@ -587,7 +694,13 @@ function doPost(e) {
         items: Array.isArray(body.itemRows) ? writeRows_(ss, TAB_ITEMS, body.itemRows) : 0,
         logs: Array.isArray(body.logRows) ? writeRows_(ss, TAB_LOGS, body.logRows) : 0,
         settings: Array.isArray(body.settingsRows) ? writeRows_(ss, TAB_SETTINGS, body.settingsRows) : 0,
-        users: Array.isArray(body.userRows) ? writeRows_(ss, TAB_USERS, body.userRows) : 0
+        users: Array.isArray(body.userRows) ? writeRows_(ss, TAB_USERS, body.userRows) : 0,
+        itemNameSummary: Array.isArray(body.itemNameSummaryRows)
+          ? writeRows_(ss, TAB_ITEM_SUMMARY, body.itemNameSummaryRows)
+          : 0,
+        serviceSchedule: Array.isArray(body.serviceScheduleRows)
+          ? writeRows_(ss, TAB_SERVICE_SCHEDULE, body.serviceScheduleRows)
+          : 0
       };
 
       SpreadsheetApp.flush();
@@ -741,14 +854,21 @@ export async function pushDatabaseViaAppsScript(
     );
   }
 
+  const syncedSettings: AppSettings = {
+    ...payload.settings,
+    lastSyncedAt: new Date().toISOString(),
+  };
+
   const { roomRows, itemRows, logRows, settingsRows, userRows } =
     buildSpreadsheetRows({
       ...payload,
-      settings: {
-        ...payload.settings,
-        lastSyncedAt: new Date().toISOString(),
-      },
+      settings: syncedSettings,
     });
+  const { itemNameSummaryRows, serviceScheduleRows } = buildSpreadsheetSummaryTabs({
+    settings: syncedSettings,
+    locations: payload.locations,
+    items: payload.items,
+  });
 
   // Use text/plain to prevent CORS preflight rejection by Google Apps Script Web App
   const res = await fetch(appsScriptUrl.trim(), {
@@ -764,6 +884,8 @@ export async function pushDatabaseViaAppsScript(
       logRows,
       settingsRows,
       userRows,
+      itemNameSummaryRows,
+      serviceScheduleRows,
     }),
   });
 
@@ -925,5 +1047,66 @@ export async function sendReportWhatsAppViaAppsScript(
     gatewaySent: Boolean(data.gatewaySent),
     gatewayConfigured: Boolean(data.gatewayConfigured),
     gatewayNote: data.gatewayNote ?? null,
+  };
+}
+
+export async function writeQuickRecapViaAppsScript(
+  appsScriptUrl: string,
+  payload: {
+    spreadsheetId?: string | null;
+    sheetName: string;
+    rows: (string | number)[][];
+    writeMode?: 'replace' | 'append';
+  }
+): Promise<{
+  spreadsheetTitle: string;
+  sheetName: string;
+  writtenRowCount: number;
+  spreadsheetUrl: string;
+}> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    throw new Error('URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...');
+  }
+
+  const res = await fetch(appsScriptUrl.trim(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'writeReportSheet',
+      spreadsheetId: payload.spreadsheetId || '',
+      sheetName: payload.sheetName,
+      rows: payload.rows,
+      writeMode: payload.writeMode ?? 'replace',
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Apps Script Web App mengembalikan HTTP ${res.status}.`);
+  }
+
+  const data = await parseAppsScriptJsonResponse<{
+    ok?: boolean;
+    error?: string;
+    title?: string;
+    spreadsheetId?: string;
+    sheetName?: string;
+    spreadsheetUrl?: string;
+    writtenRowCount?: number;
+  }>(res);
+
+  if (data.ok === false) {
+    throw new Error(data.error || 'Apps Script gagal menulis tab rekap laporan.');
+  }
+
+  const resolvedId = data.spreadsheetId || payload.spreadsheetId || '';
+  return {
+    spreadsheetTitle: normalizeLegacyBrandTitle(data.title, 'MAS.T3R'),
+    sheetName: data.sheetName || payload.sheetName,
+    writtenRowCount: data.writtenRowCount ?? payload.rows.length,
+    spreadsheetUrl:
+      data.spreadsheetUrl ||
+      (resolvedId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(resolvedId)}/edit` : ''),
   };
 }

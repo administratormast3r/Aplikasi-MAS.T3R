@@ -126,9 +126,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   canOpenAssets = true,
   userRoleLabel,
 }) => {
-  const [chartGroupBy, setChartGroupBy] = useState<'category' | 'room'>('category');
+  const [chartGroupBy, setChartGroupBy] = useState<'category' | 'room' | 'itemName'>('category');
   const [chartMetric, setChartMetric] = useState<'value' | 'units'>('value');
   const [alertTab, setAlertTab] = useState<'maintenance' | 'damaged'>('maintenance');
+  const [serviceListScope, setServiceListScope] = useState<'ALL' | 'URGENT' | 'SAFE'>('ALL');
+  const [showAllServiceCardRows, setShowAllServiceCardRows] = useState(false);
   const [maintenanceTableFilter, setMaintenanceTableFilter] =
     useState<MaintenanceFilter>('ALL');
   const [maintenanceRoomFilter, setMaintenanceRoomFilter] = useState<string>('ALL');
@@ -159,21 +161,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [items]
   );
 
-  const dueItems = useMemo(() => {
+  const scheduledServiceItems = useMemo(() => {
+    const urgencyRank: Record<string, number> = {
+      overdue: 0,
+      'due-soon': 1,
+      scheduled: 2,
+      none: 3,
+    };
     return items
       .map((item) => ({
         item,
         status: getMaintenanceStatus(item, settings.reminderDaysBefore),
       }))
-      .filter((e) => e.status.urgency === 'overdue' || e.status.urgency === 'due-soon')
-      .sort((a, b) => (a.status.daysRemaining ?? 9999) - (b.status.daysRemaining ?? 9999));
+      .filter(
+        (e) =>
+          e.status.urgency !== 'none' ||
+          e.item.maintenanceIntervalDays > 0 ||
+          Boolean(e.item.nextMaintenanceDate)
+      )
+      .sort((a, b) => {
+        const rankDiff =
+          (urgencyRank[a.status.urgency] ?? 9) - (urgencyRank[b.status.urgency] ?? 9);
+        if (rankDiff !== 0) return rankDiff;
+        return (a.status.daysRemaining ?? 99999) - (b.status.daysRemaining ?? 99999);
+      });
   }, [items, settings.reminderDaysBefore]);
+
+  const dueItems = useMemo(
+    () =>
+      scheduledServiceItems.filter(
+        (e) => e.status.urgency === 'overdue' || e.status.urgency === 'due-soon'
+      ),
+    [scheduledServiceItems]
+  );
 
   const overdueCount = useMemo(
     () => dueItems.filter((e) => e.status.urgency === 'overdue').length,
     [dueItems]
   );
   const dueSoonCount = dueItems.length - overdueCount;
+  const scheduledSafeCount = Math.max(0, scheduledServiceItems.length - dueItems.length);
+
+  const filteredServiceCardItems = useMemo(() => {
+    if (serviceListScope === 'URGENT') return dueItems;
+    if (serviceListScope === 'SAFE') {
+      return scheduledServiceItems.filter(
+        (e) => e.status.urgency !== 'overdue' && e.status.urgency !== 'due-soon'
+      );
+    }
+    return scheduledServiceItems;
+  }, [scheduledServiceItems, dueItems, serviceListScope]);
 
   const rusakRinganItems = useMemo(
     () => items.filter((i) => i.condition === 'Rusak Ringan'),
@@ -287,7 +324,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       for (const item of items) {
         const key = item.category || 'Lainnya';
         const prev = map.get(key) ?? { label: key, value: 0, units: 0, count: 0 };
-        prev.value += item.quantity * item.unitPrice;
+        prev.value += item.isLegacyAsset ? 0 : item.quantity * item.unitPrice;
+        prev.units += item.quantity;
+        prev.count += 1;
+        map.set(key, prev);
+      }
+    } else if (chartGroupBy === 'itemName') {
+      for (const item of items) {
+        const rawLabel = item.name.trim() || 'Tanpa Nama';
+        const key = rawLabel.toLowerCase();
+        const prev = map.get(key) ?? { label: rawLabel, value: 0, units: 0, count: 0 };
+        prev.value += item.isLegacyAsset ? 0 : item.quantity * item.unitPrice;
         prev.units += item.quantity;
         prev.count += 1;
         map.set(key, prev);
@@ -298,7 +345,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         const key = room ? room.id : 'unassigned';
         const label = room ? room.name : 'Tanpa Ruangan';
         const prev = map.get(key) ?? { label, value: 0, units: 0, count: 0 };
-        prev.value += item.quantity * item.unitPrice;
+        prev.value += item.isLegacyAsset ? 0 : item.quantity * item.unitPrice;
         prev.units += item.quantity;
         prev.count += 1;
         map.set(key, prev);
@@ -646,34 +693,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
             <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
           </div>
-          <p
-            className={`mt-3.5 font-mono-tabular text-xl sm:text-2xl font-extrabold ${
-              dueItems.length > 0
-                ? 'text-amber-700 dark:text-amber-400'
-                : 'text-emerald-700 dark:text-emerald-400'
-            }`}
-          >
-            {dueItems.length} aset
-          </p>
-          <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 truncate">
-            {dueItems.length > 0 ? (
-              <div className="flex items-center justify-between">
-                <span>
-                  Terlambat:{' '}
-                  <strong className="font-mono-tabular text-rose-700 dark:text-rose-300">
-                    {overdueCount}
-                  </strong>
-                </span>
-                <span>
-                  Segera:{' '}
-                  <strong className="font-mono-tabular text-amber-700 dark:text-amber-300">
-                    {dueSoonCount}
-                  </strong>
-                </span>
-              </div>
-            ) : (
-              <span>Semua jadwal servis terpantau aman</span>
+          <div className="mt-3.5 flex items-baseline gap-2">
+            <p
+              className={`font-mono-tabular text-xl sm:text-2xl font-extrabold ${
+                dueItems.length > 0
+                  ? 'text-amber-700 dark:text-amber-400'
+                  : 'text-emerald-700 dark:text-emerald-400'
+              }`}
+            >
+              {dueItems.length > 0 ? `${dueItems.length} mendesak` : `${scheduledServiceItems.length} terjadwal`}
+            </p>
+            {dueItems.length > 0 && (
+              <span className="font-mono-tabular text-xs font-semibold text-slate-500 dark:text-slate-400">
+                ({scheduledServiceItems.length} total)
+              </span>
             )}
+          </div>
+          <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 truncate">
+            <span>
+              Terlambat:{' '}
+              <strong className="font-mono-tabular text-rose-700 dark:text-rose-300">
+                {overdueCount}
+              </strong>{' '}
+              · Segera:{' '}
+              <strong className="font-mono-tabular text-amber-700 dark:text-amber-300">
+                {dueSoonCount}
+              </strong>
+            </span>
+            <span>
+              Aman:{' '}
+              <strong className="font-mono-tabular text-emerald-700 dark:text-emerald-300">
+                {scheduledSafeCount}
+              </strong>
+            </span>
           </div>
         </button>
 
@@ -1063,13 +1115,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                   {chartGroupBy === 'category'
                     ? 'Dikelompokkan berdasarkan Kategori Aset'
+                    : chartGroupBy === 'itemName'
+                    ? 'Dikelompokkan berdasarkan Nama Barang yang sama'
                     : 'Top Ruangan dengan aset terbesar'}
                 </p>
               </div>
             </div>
 
             <div className="flex flex-col sm:items-end gap-1.5 w-full sm:w-auto shrink-0">
-              <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+              <div className="grid grid-cols-3 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
                   onClick={() => setChartGroupBy('category')}
@@ -1091,6 +1145,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   }`}
                 >
                   Ruangan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartGroupBy('itemName')}
+                  className={`min-h-[38px] sm:min-h-[30px] rounded-lg px-2.5 py-1 transition-colors whitespace-nowrap ${
+                    chartGroupBy === 'itemName'
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Nama Barang
                 </button>
               </div>
 
@@ -1145,7 +1210,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <span className="break-words leading-snug">
                         {row.label}{' '}
                         <span className="font-mono-tabular text-[11px] font-normal text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                          ({row.count} jenis)
+                          ({row.count} {chartGroupBy === 'itemName' ? 'entri' : 'jenis'})
                         </span>
                       </span>
                     </div>
@@ -1202,7 +1267,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 }`}
               >
                 <Wrench className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Jadwal Servis ({dueItems.length})</span>
+                <span className="truncate">Jadwal Servis ({scheduledServiceItems.length})</span>
               </button>
               <button
                 type="button"
@@ -1231,60 +1296,139 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {alertTab === 'maintenance' ? (
-            dueItems.length === 0 ? (
-              <div className="py-10 text-center space-y-1.5">
-                <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500" />
-                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                  Semua perawatan terjadwal aman
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Tidak ada aset yang melewati atau mendekati tanggal servis rutin.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-2">
-                {dueItems.slice(0, 5).map(({ item, status }) => {
-                  const room = locationMap.get(item.locationId);
-                  const isOverdue = status.urgency === 'overdue';
+            <div className="space-y-3 mt-3">
+              {/* Filter scope so both urgent and upcoming scheduled service items are visible */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'ALL' as const, label: 'Semua Terjadwal', count: scheduledServiceItems.length },
+                  { id: 'URGENT' as const, label: 'Mendesak', count: dueItems.length },
+                  { id: 'SAFE' as const, label: 'Terjadwal Aman', count: scheduledSafeCount },
+                ].map((opt) => {
+                  const active = serviceListScope === opt.id;
                   return (
                     <button
-                      key={item.id}
+                      key={opt.id}
                       type="button"
-                      onClick={() => onSelectItem(item)}
-                      className="flex min-h-[58px] w-full items-center justify-between gap-3 py-2.5 px-2 -mx-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
+                      onClick={() => {
+                        setServiceListScope(opt.id);
+                        setShowAllServiceCardRows(false);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        active
+                          ? 'border-amber-500 bg-amber-500 text-white'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-                              isOverdue
-                                ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
-                                : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                            }`}
-                          >
-                            <AlertTriangle className="h-3 w-3 shrink-0" />
-                            <span>{status.label}</span>
-                          </span>
-                          <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
-                            {item.code}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {room?.name ?? 'Tanpa Ruangan'} · Jadwal{' '}
-                          <span className="font-mono-tabular">
-                            {formatDateID(item.nextMaintenanceDate)}
-                          </span>
-                        </p>
-                      </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                      <span>{opt.label}</span>
+                      <span
+                        className={`rounded px-1 font-mono-tabular text-[10px] ${
+                          active
+                            ? 'bg-white/25 text-white'
+                            : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {opt.count}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            )
+
+              {filteredServiceCardItems.length === 0 ? (
+                <div className="py-8 text-center space-y-1.5">
+                  <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500" />
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    {serviceListScope === 'URGENT'
+                      ? 'Tidak ada jadwal servis mendesak'
+                      : 'Belum ada aset dengan jadwal servis rutin'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {serviceListScope === 'URGENT'
+                      ? 'Seluruh jadwal servis yang ada saat ini masih aman sesuai tenggat.'
+                      : 'Atur interval perawatan rutin pada form Aset atau Edit Massal agar muncul di sini.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {(showAllServiceCardRows
+                      ? filteredServiceCardItems
+                      : filteredServiceCardItems.slice(0, 6)
+                    ).map(({ item, status }) => {
+                      const room = locationMap.get(item.locationId);
+                      const isOverdue = status.urgency === 'overdue';
+                      const isDueSoon = status.urgency === 'due-soon';
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onSelectItem(item)}
+                          className="flex min-h-[58px] w-full items-center justify-between gap-3 py-2.5 px-2 -mx-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+                                  isOverdue
+                                    ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
+                                    : isDueSoon
+                                    ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                                    : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
+                                }`}
+                              >
+                                {isOverdue ? (
+                                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                                ) : isDueSoon ? (
+                                  <Clock className="h-3 w-3 shrink-0" />
+                                ) : (
+                                  <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                )}
+                                <span>{status.label}</span>
+                              </span>
+                              <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
+                                {item.code}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {room?.name ?? 'Tanpa Ruangan'} · Jadwal{' '}
+                              <span className="font-mono-tabular">
+                                {formatDateID(item.nextMaintenanceDate)}
+                              </span>
+                              {item.maintenanceIntervalDays > 0 && (
+                                <span> · Setiap {item.maintenanceIntervalDays} hr</span>
+                              )}
+                            </p>
+                          </div>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {filteredServiceCardItems.length > 6 && (
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                      <span className="text-slate-500 dark:text-slate-400 font-mono-tabular">
+                        Menampilkan{' '}
+                        {showAllServiceCardRows ? filteredServiceCardItems.length : 6} dari{' '}
+                        {filteredServiceCardItems.length} jadwal
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllServiceCardRows((prev) => !prev)}
+                        className="font-bold text-teal-700 dark:text-teal-300 hover:underline"
+                      >
+                        {showAllServiceCardRows
+                          ? 'Tampilkan Ringkas'
+                          : `Lihat Semua (${filteredServiceCardItems.length})`}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           ) : damagedItems.length === 0 ? (
             <div className="py-10 text-center space-y-1.5">
               <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500" />

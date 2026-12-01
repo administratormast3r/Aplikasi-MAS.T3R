@@ -7,6 +7,7 @@ import {
   InventoryItem,
   ItemReportColumnKey,
   LocationRoom,
+  MaintenanceLog,
   ReportMode,
   RoomSummaryColumnKey,
   SignatureMode,
@@ -27,8 +28,11 @@ export interface ReportContext {
   settings: AppSettings;
   locations: LocationRoom[];
   items: InventoryItem[];
+  maintenanceLogs?: MaintenanceLog[];
   selectedLocationId?: string;
   selectedCategory?: string;
+  selectedDamagedCondition?: 'ALL' | 'Rusak Berat' | 'Rusak Ringan' | 'Perlu Perawatan';
+  selectedMaintenanceType?: 'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi';
   startDate?: string;
   endDate?: string;
   dateBasis?: 'created' | 'acquired';
@@ -87,6 +91,12 @@ export function getDefaultItemColumns(mode: ReportMode): ItemReportColumnKey[] {
   }
   if (mode === 'maintenance') {
     return ['no', 'code', 'name', 'brandModel', 'room', 'condition', 'nextMaintenance', 'maintenanceStatus'];
+  }
+  if (mode === 'damaged-items') {
+    return ['no', 'code', 'name', 'brandModel', 'room', 'quantity', 'condition', 'totalValue', 'notes'];
+  }
+  if (mode === 'legacy-assets') {
+    return ['no', 'code', 'name', 'brandModel', 'category', 'room', 'quantity', 'condition', 'notes'];
   }
   return ['no', 'code', 'name', 'brandModel', 'category', 'room', 'quantity', 'condition', 'totalValue'];
 }
@@ -233,6 +243,29 @@ export function getItemNameSummaryRecords(items: InventoryItem[]): ItemNameSumma
     .sort((a, b) => b.totalUnits - a.totalUnits || a.name.localeCompare(b.name, 'id'));
 }
 
+export function getFilteredMaintenanceLogs(
+  logs: MaintenanceLog[] = [],
+  startDate?: string,
+  endDate?: string,
+  typeFilter: 'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi' = 'ALL'
+): MaintenanceLog[] {
+  const from = startDate?.trim() || '';
+  const to = endDate?.trim() || '';
+  return logs
+    .filter((log) => {
+      if (typeFilter !== 'ALL' && log.type !== typeFilter) return false;
+      const logDate = toLocalDateISO(log.date);
+      if (from && (!logDate || logDate < from)) return false;
+      if (to && (!logDate || logDate > to)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const da = toLocalDateISO(a.date) || a.date || '';
+      const db = toLocalDateISO(b.date) || b.date || '';
+      return db.localeCompare(da) || (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+}
+
 function resolveReportMeta(ctx: ReportContext): {
   title: string;
   subtitle: string;
@@ -258,7 +291,7 @@ function resolveReportMeta(ctx: ReportContext): {
     };
   }
 
-  if (ctx.mode === 'by-category') {
+  if (ctx.mode === 'all-items' || ctx.mode === 'by-category') {
     const cat = ctx.selectedCategory?.trim() || 'ALL';
     const filtered =
       cat === 'ALL'
@@ -271,14 +304,14 @@ function resolveReportMeta(ctx: ReportContext): {
     return {
       title:
         cat === 'ALL'
-          ? 'Laporan Inventaris Semua Kategori Aset'
+          ? 'Laporan Semua Aset & Kategori Inventaris Sekolah'
           : `Laporan Inventaris Kategori: ${cat}`,
       subtitle:
         cat === 'ALL'
-          ? `Menampilkan seluruh ${filtered.length} entri aset dikelompokkan berdasarkan kategori`
+          ? `Semua Kategori · Total ${filtered.length} entri aset di ${ctx.locations.length} ruangan`
           : `Kategori Aset: ${cat} · Total ${filtered.length} entri aset`,
       filenameSlug:
-        cat === 'ALL' ? 'inventaris-semua-kategori' : `inventaris-kategori-${slugify(cat)}`,
+        cat === 'ALL' ? 'inventaris-semua-aset' : `inventaris-kategori-${slugify(cat)}`,
       filteredItems: filtered,
     };
   }
@@ -347,6 +380,72 @@ function resolveReportMeta(ctx: ReportContext): {
       subtitle: `Akumulasi jumlah unit, total entri, dan estimasi nilai dikelompokkan berdasarkan nama aset yang sama · Total ${sortedAll.length} entri`,
       filenameSlug: 'rekap-berdasarkan-nama-aset',
       filteredItems: sortedAll,
+    };
+  }
+
+  if (ctx.mode === 'damaged-items') {
+    const condFilter = ctx.selectedDamagedCondition ?? 'ALL';
+    const severityRank: Record<string, number> = {
+      'Rusak Berat': 0,
+      'Rusak Ringan': 1,
+      'Perlu Perawatan': 2,
+      Baik: 3,
+    };
+    const damaged = ctx.items
+      .filter((item) =>
+        condFilter === 'ALL' ? item.condition !== 'Baik' : item.condition === condFilter
+      )
+      .sort((a, b) => {
+        const diff = (severityRank[a.condition] ?? 9) - (severityRank[b.condition] ?? 9);
+        if (diff !== 0) return diff;
+        return a.code.localeCompare(b.code, 'id');
+      });
+    return {
+      title:
+        condFilter === 'ALL'
+          ? 'Laporan Aset Rusak & Perlu Perbaikan'
+          : `Laporan Aset Kondisi: ${condFilter}`,
+      subtitle: `Daftar sarana prasarana yang membutuhkan perbaikan, perawatan, atau tindak lanjut penghapusan · Total ${damaged.length} entri aset`,
+      filenameSlug:
+        condFilter === 'ALL'
+          ? 'laporan-aset-rusak-perbaikan'
+          : `laporan-aset-${slugify(condFilter)}`,
+      filteredItems: damaged,
+    };
+  }
+
+  if (ctx.mode === 'legacy-assets') {
+    const legacy = ctx.items
+      .filter((item) => Boolean(item.isLegacyAsset))
+      .sort((a, b) => a.code.localeCompare(b.code, 'id'));
+    return {
+      title: 'Laporan Daftar Barang Lama / Aset Lama (Rp 0)',
+      subtitle: `Inventaris lama tanpa nominal pembelian untuk verifikasi & penilaian aset · Total ${legacy.length} entri aset`,
+      filenameSlug: 'laporan-aset-lama',
+      filteredItems: legacy,
+    };
+  }
+
+  if (ctx.mode === 'maintenance-history') {
+    const typeFilter = ctx.selectedMaintenanceType ?? 'ALL';
+    const from = ctx.startDate || '';
+    const to = ctx.endDate || '';
+    const periodLabel =
+      from && to
+        ? `Periode ${formatDateID(from)} s.d. ${formatDateID(to)}`
+        : 'Seluruh Periode';
+    const typeLabel = typeFilter === 'ALL' ? 'Semua Jenis' : typeFilter;
+    const matchedLogs = getFilteredMaintenanceLogs(
+      ctx.maintenanceLogs ?? [],
+      ctx.startDate,
+      ctx.endDate,
+      typeFilter
+    );
+    return {
+      title: 'Laporan Riwayat Servis & Biaya Perawatan',
+      subtitle: `${periodLabel} · Jenis: ${typeLabel} · Total ${matchedLogs.length} catatan servis`,
+      filenameSlug: 'laporan-riwayat-biaya-servis',
+      filteredItems: ctx.items,
     };
   }
 
@@ -542,7 +641,10 @@ export function getRoomCellText(
   const brokenUnits = roomItems
     .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
     .reduce((acc, i) => acc + i.quantity, 0);
-  const totalValue = roomItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+  const totalValue = roomItems.reduce(
+    (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+    0
+  );
 
   switch (col) {
     case 'no':
@@ -778,7 +880,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   );
 
   const totalQtyAll = meta.filteredItems.reduce((acc, i) => acc + i.quantity, 0);
-  const totalValAll = meta.filteredItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+  const totalValAll = meta.filteredItems.reduce(
+    (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+    0
+  );
 
   // Pre-compute Summary & Signature exact dimensions so single-page scaling reserves accurate space
   const goodUnitsSummary = meta.filteredItems
@@ -794,8 +899,22 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   const itemNameRecords =
     ctx.mode === 'by-item-name' ? getItemNameSummaryRecords(meta.filteredItems) : [];
 
+  const filteredMaintenanceLogs =
+    ctx.mode === 'maintenance-history'
+      ? getFilteredMaintenanceLogs(
+          ctx.maintenanceLogs ?? [],
+          ctx.startDate,
+          ctx.endDate,
+          ctx.selectedMaintenanceType ?? 'ALL'
+        )
+      : [];
+  const totalServiceCost = filteredMaintenanceLogs.reduce(
+    (acc, l) => acc + Math.max(0, l.cost || 0),
+    0
+  );
+
   const showPriceInfo =
-    ctx.mode === 'by-item-name'
+    ctx.mode === 'by-item-name' || ctx.mode === 'maintenance-history'
       ? true
       : ctx.mode === 'room-summary'
       ? getEffectiveRoomColumns(ctx).includes('totalValue')
@@ -808,6 +927,8 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       ? `Rekapitulasi: ${sortedLocations.length} ruangan · ${meta.filteredItems.length} jenis aset · ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
       : ctx.mode === 'by-item-name'
       ? `Rekapitulasi: ${itemNameRecords.length} nama aset berbeda · ${meta.filteredItems.length} entri · Total ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
+      : ctx.mode === 'maintenance-history'
+      ? `Rekapitulasi: ${filteredMaintenanceLogs.length} catatan servis · Total Biaya Perawatan: ${formatRupiah(totalServiceCost)}`
       : `Rekapitulasi: ${meta.filteredItems.length} entri aset · Total ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
   );
 
@@ -988,7 +1109,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       sumBroken += roomItems
         .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
         .reduce((acc, i) => acc + i.quantity, 0);
-      sumVal += roomItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+      sumVal += roomItems.reduce(
+        (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+        0
+      );
 
       return activeCols.map((k) =>
         sanitizePdfText(String(getRoomCellText(k, room, index, roomItems, true)))
@@ -1157,6 +1281,104 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       },
       alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
       columnStyles,
+    };
+
+    let finalFontSize = defaultFontSize;
+    let finalCellPadding = defaultCellPadding;
+
+    if (isSinglePage) {
+      const fit = resolveSinglePageAutoTableStyle(
+        tableStartY,
+        marginX,
+        defaultFontSize,
+        defaultCellPadding,
+        maxFinalYNormal,
+        maxFinalYCompact,
+        baseTableConfig
+      );
+      finalFontSize = fit.fontSize;
+      finalCellPadding = fit.cellPadding;
+      useCompactBottom = fit.compactBottom;
+    }
+
+    autoTable(doc, {
+      ...baseTableConfig,
+      startY: tableStartY,
+      styles: {
+        ...baseTableConfig.styles,
+        fontSize: finalFontSize,
+        cellPadding: finalCellPadding,
+        ...(isSinglePage ? { minCellHeight: 0 } : {}),
+      },
+      margin: { left: marginX, right: marginX, bottom: isSinglePage ? 17 : 16 },
+    });
+  } else if (ctx.mode === 'maintenance-history') {
+    const itemMap = new Map(ctx.items.map((i) => [i.id, i]));
+    const headers = ['No', 'Tanggal', 'Aset', 'Ruangan', 'Jenis', 'Teknisi', 'Hasil', 'Biaya (Rp)'];
+    const dataRows = filteredMaintenanceLogs.map((log, index) => {
+      const asset = itemMap.get(log.itemId);
+      const room = asset ? locationMap.get(asset.locationId) : undefined;
+      return [
+        String(index + 1),
+        sanitizePdfText(formatDateID(log.date)),
+        sanitizePdfText(asset ? `${asset.code} - ${asset.name}` : log.itemId || '-'),
+        sanitizePdfText(room ? room.name : '-'),
+        sanitizePdfText(log.type),
+        sanitizePdfText(log.technician || '-'),
+        sanitizePdfText(log.resultCondition),
+        sanitizePdfText(formatRupiah(log.cost || 0)),
+      ];
+    });
+
+    const body =
+      dataRows.length > 0
+        ? dataRows
+        : [
+            [
+              {
+                content: 'Belum ada catatan riwayat servis pada periode ini.',
+                colSpan: headers.length,
+                styles: { halign: 'center' as const, textColor: [100, 116, 139] as [number, number, number], fontStyle: 'italic' as const },
+              },
+            ],
+          ];
+
+    const footerRow = [
+      '',
+      '',
+      `TOTAL (${filteredMaintenanceLogs.length} servis)`,
+      '',
+      '',
+      '',
+      '',
+      sanitizePdfText(formatRupiah(totalServiceCost)),
+    ];
+
+    const defaultFontSize = 7.6;
+    const defaultCellPadding = 1.9;
+    const baseTableConfig = {
+      head: [headers],
+      body,
+      foot: dataRows.length > 0 ? [footerRow] : undefined,
+      showFoot: 'lastPage' as const,
+      styles: {
+        fontSize: defaultFontSize,
+        cellPadding: defaultCellPadding,
+        textColor: [30, 41, 59] as [number, number, number],
+        valign: 'middle' as const,
+        overflow: 'linebreak' as const,
+      },
+      headStyles: { fillColor: [13, 148, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+      footStyles: {
+        fillColor: [240, 253, 250] as [number, number, number],
+        textColor: [15, 118, 110] as [number, number, number],
+        fontStyle: 'bold' as const,
+      },
+      alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
+      columnStyles: {
+        0: { halign: 'center' as const },
+        7: { halign: 'right' as const },
+      },
     };
 
     let finalFontSize = defaultFontSize;
@@ -1594,7 +1816,10 @@ export function exportReportToExcel(ctx: ReportContext): string {
       sumBroken += roomItems
         .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
         .reduce((acc, i) => acc + i.quantity, 0);
-      sumVal += roomItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+      sumVal += roomItems.reduce(
+        (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+        0
+      );
 
       rows.push(activeCols.map((k) => getRoomCellText(k, room, index, roomItems, false)));
     });
@@ -1639,6 +1864,50 @@ export function exportReportToExcel(ctx: ReportContext): string {
     if (records.length > 0) {
       rows.push(['', 'TOTAL', '', sumEntries, sumUnits, sumVal, '']);
     }
+  } else if (ctx.mode === 'maintenance-history') {
+    const logs = getFilteredMaintenanceLogs(
+      ctx.maintenanceLogs ?? [],
+      ctx.startDate,
+      ctx.endDate,
+      ctx.selectedMaintenanceType ?? 'ALL'
+    );
+    const itemMap = new Map(ctx.items.map((i) => [i.id, i]));
+    colCount = 10;
+    tableStartRowIndex = rows.length;
+    rows.push([
+      'No',
+      'Tanggal',
+      'Kode Aset',
+      'Nama Aset',
+      'Ruangan',
+      'Jenis Perawatan',
+      'Teknisi / Petugas',
+      'Kondisi Hasil',
+      'Biaya (Rp)',
+      'Catatan',
+    ]);
+    let totalCost = 0;
+    logs.forEach((log, idx) => {
+      const asset = itemMap.get(log.itemId);
+      const room = asset ? locationMap.get(asset.locationId) : undefined;
+      const costVal = Math.max(0, log.cost || 0);
+      totalCost += costVal;
+      rows.push([
+        idx + 1,
+        formatDateID(log.date),
+        asset?.code ?? '-',
+        asset?.name ?? (log.itemId || '-'),
+        room?.name ?? '-',
+        log.type,
+        log.technician || '-',
+        log.resultCondition,
+        costVal,
+        log.notes || '-',
+      ]);
+    });
+    if (logs.length > 0) {
+      rows.push(['', 'TOTAL', '', `${logs.length} Catatan Servis`, '', '', '', '', totalCost, '']);
+    }
   } else {
     const activeCols = getEffectiveItemColumns(ctx);
     const colDefMap = new Map(ITEM_REPORT_COLUMNS.map((c) => [c.key, c]));
@@ -1657,7 +1926,10 @@ export function exportReportToExcel(ctx: ReportContext): string {
 
     if (meta.filteredItems.length > 0) {
       const totalUnits = meta.filteredItems.reduce((acc, i) => acc + i.quantity, 0);
-      const totalValue = meta.filteredItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+      const totalValue = meta.filteredItems.reduce(
+        (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+        0
+      );
       const totalRow = activeCols.map((k, idx) => {
         if (idx === 0) return '';
         if (k === 'name' || (idx === 1 && !activeCols.includes('name'))) return 'TOTAL';
@@ -1760,7 +2032,10 @@ export function buildQuickRecapSheetRows(ctx: ReportContext): {
 
     const showRoomPriceInfo = activeCols.includes('totalValue');
     const totalUnits = ctx.items.reduce((acc, i) => acc + i.quantity, 0);
-    const totalValue = ctx.items.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+    const totalValue = ctx.items.reduce(
+      (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+      0
+    );
     rows.push([]);
     rows.push(
       showRoomPriceInfo
@@ -1779,6 +2054,52 @@ export function buildQuickRecapSheetRows(ctx: ReportContext): {
             `${totalUnits} Total Unit`,
           ]
     );
+  } else if (ctx.mode === 'by-item-name') {
+    const records = getItemNameSummaryRecords(ctx.items);
+    rows.push(['No', 'Nama Barang (Sama)', 'Kategori', 'Jml Entri', 'Total Unit', 'Total Nilai (Rp)', 'Kondisi Fisik']);
+    let sumEntries = 0;
+    let sumUnits = 0;
+    let sumVal = 0;
+    records.forEach((rec, idx) => {
+      sumEntries += rec.itemCount;
+      sumUnits += rec.totalUnits;
+      sumVal += rec.totalValue;
+      rows.push([idx + 1, rec.name, rec.category, rec.itemCount, rec.totalUnits, rec.totalValue, rec.conditionsText]);
+    });
+    dataRowCount = records.length;
+    rows.push([]);
+    rows.push(['RINGKASAN', `${records.length} Nama Aset`, `${sumEntries} Entri`, `${sumUnits} Total Unit`, 'Total Nilai:', sumVal]);
+  } else if (ctx.mode === 'maintenance-history') {
+    const logs = getFilteredMaintenanceLogs(
+      ctx.maintenanceLogs ?? [],
+      ctx.startDate,
+      ctx.endDate,
+      ctx.selectedMaintenanceType ?? 'ALL'
+    );
+    const itemMap = new Map(ctx.items.map((i) => [i.id, i]));
+    rows.push(['No', 'Tanggal', 'Kode Aset', 'Nama Aset', 'Ruangan', 'Jenis', 'Teknisi', 'Hasil', 'Biaya (Rp)', 'Catatan']);
+    let totalCost = 0;
+    logs.forEach((log, idx) => {
+      const asset = itemMap.get(log.itemId);
+      const room = asset ? locationMap.get(asset.locationId) : undefined;
+      const costVal = Math.max(0, log.cost || 0);
+      totalCost += costVal;
+      rows.push([
+        idx + 1,
+        formatDateID(log.date),
+        asset?.code ?? '-',
+        asset?.name ?? (log.itemId || '-'),
+        room?.name ?? '-',
+        log.type,
+        log.technician || '-',
+        log.resultCondition,
+        costVal,
+        log.notes || '-',
+      ]);
+    });
+    dataRowCount = logs.length;
+    rows.push([]);
+    rows.push(['RINGKASAN', `${logs.length} Catatan Servis`, 'Total Biaya Perawatan:', totalCost]);
   } else {
     const activeCols = getEffectiveItemColumns(ctx);
     const colDefMap = new Map(ITEM_REPORT_COLUMNS.map((c) => [c.key, c]));
@@ -1798,7 +2119,7 @@ export function buildQuickRecapSheetRows(ctx: ReportContext): {
       activeCols.includes('unitPrice') || activeCols.includes('totalValue');
     const totalUnits = meta.filteredItems.reduce((acc, i) => acc + i.quantity, 0);
     const totalValue = meta.filteredItems.reduce(
-      (acc, i) => acc + i.quantity * i.unitPrice,
+      (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
       0
     );
     rows.push([]);

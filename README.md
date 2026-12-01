@@ -21,15 +21,17 @@
   - **Kartu Informasi Sinkronisasi & Tanggal Global** tampil di bagian atas menu utama (status koneksi, jadwal auto-kirim atau mode Manual, tanggal aktif, dan tombol **Kelola Link Sheet** yang mengarah ke sub-menu *Kelola Database*; disembunyikan saat membuka *Pengaturan Umum* dan *Kelola Database*).
   - Mengklik **logo**, **judul MAS.T3R**, atau **nama unit sekolah** pada bilah atas maupun bilah samping langsung membawa pengguna ke halaman **Dashboard / Beranda**.
 - **Dashboard Eksekutif**:
-  - Menampilkan banner **MAS.T3R** (nama dan kepanjangan instansi tanpa terpotong), ringkasan **Total Semua Aset di Semua Ruangan** (total unit fisik, jenis barang, ruangan terisi, serta jumlah Aset Lama), 4 kartu KPI utama, Ringkasan Kondisi Kesehatan Aset interaktif, grafik donat kondisi, dan monitor jadwal perawatan (**Overdue**, **Due Soon**, **Aman**).
-  - **Card Sebaran Nilai & Jumlah Aset**: seluruh label kategori/ruangan tampil utuh tanpa terpotong dengan tombol pengubah tampilan tersusun **atas-bawah** (**Kategori / Ruangan** di atas, **Nilai (Rp) / Jumlah Unit** di bawah).
+  - Menampilkan banner **MAS.T3R** (nama dan kepanjangan instansi tanpa terpotong), ringkasan **Total Semua Aset di Semua Ruangan** (total unit fisik, jenis barang, ruangan terisi, serta jumlah Aset Lama), 4 kartu KPI utama (termasuk KPI Jadwal Perawatan yang merangkum mendesak vs total terjadwal), Ringkasan Kondisi Kesehatan Aset interaktif, dan grafik donat kondisi.
+  - **Daftar Jadwal Servis Lengkap di Beranda**: menampilkan seluruh aset yang memiliki jadwal perawatan (tidak hanya yang mendesak), dilengkapi filter cepat **Semua Terjadwal**, **Mendesak**, dan **Terjadwal Aman** beserta informasi interval hari servis dan tombol perluasan daftar.
+  - **Card Sebaran Nilai & Jumlah Aset**: seluruh label kategori, ruangan, maupun nama barang tampil utuh tanpa terpotong dengan tombol pengubah tampilan tersusun **atas-bawah** (**Kategori / Ruangan / Nama Barang** di atas, **Nilai (Rp) / Jumlah Unit** di bawah).
 - **Manajemen Aset, Rekap Nama Sama, Input Cepat Berjadwal s.d. 3 Tahun & Kartu Servis**:
   - **Rekap Jumlah Aset Berdasarkan Nama yang Sama**: di menu **Aset**, tersedia tombol **Rekap Nama Aset** serta tab pemilih (**Daftar Entri** vs **Jumlah per Nama Sama**) untuk melihat akumulasi entri, sebaran ruangan, total unit fisik, rincian kondisi, dan total estimasi nilai untuk aset dengan nama yang sama (mendukung cakupan *Sesuai Filter* maupun *Semua Aset* serta tombol cepat **Lihat Entri**).
   - **Interval Perawatan hingga 3 Tahun**: dukungan interval perawatan rutin dari **30 hari** hingga **3 Tahun (1095 hari)** pada form Tambah/Edit Aset maupun Input Cepat per Ruang.
   - **Barang Lama / Aset Lama**: pilihan aset lama pada Input Aset & Input Cepat sehingga harga perolehan tidak wajib diisi (`Rp 0`), tercermin di Dashboard, Detail, Laporan, Excel, dan Spreadsheet.
   - **Input Cepat per Ruang**: pilih 1 ruangan lalu input banyak barang beruntun dilengkapi input **Jadwal Perawatan Rutin** (30 hari s.d. 3 tahun & tanggal servis terakhir) dan pilihan **Aset Lama**.
   - **Cetak Kartu Monitoring Perbaikan / Servis**: unduh PDF A4 kartu gantung peralatan (mis. untuk AC/mesin) lengkap dengan lubang gantung, QR code aset, jadwal perawatan rutin terintegrasi, riwayat servis, dan tabel isian manual lapangan.
-  - **Header Tabel Klik-Urut, Salin Aset, Bulk Edit Merek & Bulk Delete**: klik judul kolom tabel untuk mengurutkan data naik/turun, salin aset dengan kode berurutan melanjutkan nomor terakhir, ubah lokasi/kondisi/merek secara massal, serta hapus banyak aset sekaligus (**Bulk Delete**).
+  - **Input Cepat Perawatan di Header (`Catat Servis`) & Menu `Action ▾`**: catat pekerjaan servis/perbaikan tanpa harus membuka Detail Aset lewat tombol **`Catat Servis`** di header menu Aset atau pilihan **`Catat Servis / Perawatan`** di dalam tombol **`Action ▾`** tiap baris/kartu aset. Kolom **Petugas / Teknisi** sengaja dikosongkan secara bawaan agar fleksibel diisi oleh teknisi internal maupun pihak ke-3.
+  - **Header Tabel Klik-Urut, Salin Aset, Bulk Edit Lengkap & Bulk Delete**: klik judul kolom tabel untuk mengurutkan data naik/turun, salin aset dengan kode berurutan melanjutkan nomor terakhir, ubah secara massal lewat **Edit Massal** (lokasi, kondisi, merek, **harga satuan / Aset Lama `Rp 0`**, dan **jadwal servis** dengan interval preset s.d. 3 tahun beserta tanggal servis terakhir/berikutnya), serta hapus banyak aset sekaligus (**Bulk Delete**).
   - **Impor Excel Validasi & Anti-Duplikat**: template `.xlsx` multi-sheet per ruangan dilengkapi sheet `Referensi_Input` dengan **Data Validation Dropdown List** dan deduplikasi otomatis sehingga unggah ulang file berisi data lama + baru hanya memasukkan baris yang belum ada.
 - **Manajemen Lokasi & Ruangan (PIC)**:
   - Pendataan ruangan lengkap dengan **Penanggung Jawab (PIC)**, header kolom tabel klik-urut, **Aksi Massal (Edit Massal & Bulk Delete)**, **Salin** ruangan, PDF per ruangan, serta template impor Excel ber-**Data Validation Dropdown** dan deduplikasi otomatis.
@@ -43,9 +45,9 @@
   - **Interval Auto-Kirim Bebas & Hasil Cek Koneksi**: pada **Pengaturan → Kelola Database**, pengguna bebas menentukan interval pengiriman otomatis dalam satuan **Menit** atau **Jam** (maksimal 7 hari / 10.080 menit), atau `0` untuk **Mode Manual**. Menekan tombol **Cek Koneksi** langsung menampilkan kartu hasil status koneksi tepat di bawah tombol.
   - **Nomor Urut Otomatis Tersinkronisasi**: counter kode aset & ruangan otomatis menyesuaikan nomor tertinggi dari daftar — baik saat unggah/impor data maupun **otomatis menyesuaikan turun setiap kali barang atau ruangan dihapus** (satuan maupun *Bulk Delete*).
   - **PWA Service Worker Push Reminders**: pengingat jadwal perawatan rutin dikirim periodik melalui Service Worker PWA + tombol uji pengingat manual di Pengaturan.
-- **Laporan Resmi A4 Portrait, Kartu Servis, Buku Panduan PDF Rapi & Kirim Email / WhatsApp (Apps Script v2.3)**:
+- **Laporan Resmi A4 Portrait, Kartu Servis, Buku Panduan PDF Rapi & Kirim Email / WhatsApp (Apps Script v2.4)**:
   - Seluruh ekspor PDF (**Buku Panduan** mulai Bab 1 di halaman 2, **Kartu Monitoring Servis**, **Rekap Per Ruangan**, **Laporan A4 Normal / 1 Lembar**, serta **Stiker Barcode T&J 121 / A4**) dilengkapi sanitasi teks WinAnsi & pengukuran tinggi dinamis sehingga bebas simbol rusak maupun teks bertumpuk.
-  - 7 mode laporan (**Per Ruangan**, **Cetak Rekap Per Ruangan**, **Per Kategori**, **Per Tanggal**, **Semua Aset**, **Perawatan Rutin**, serta **Rekap Jumlah Berdasarkan Nama Aset** dalam format pratinjau tabel/kartu, PDF A4 Normal/1 Lembar, dan Excel `.xlsx`) lengkap dengan kop sekolah, pemilih kolom A4 Portrait, baris **TOTAL**, dan blok tanda tangan 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD).
+  - **9 mode laporan terpadu** (**Per Ruangan**, **Cetak Rekap Per Ruangan**, **Semua Aset & Per Kategori** dengan filter kategori atau semua aset, **Per Tanggal**, **Rekap Jumlah Berdasarkan Nama Aset**, **Perawatan Rutin**, **Riwayat & Biaya Servis**, **Aset Rusak & Perlu Perbaikan**, serta **Daftar Aset Lama (Rp 0)** dalam format pratinjau tabel/kartu, PDF A4 Normal/1 Lembar, Excel `.xlsx`, serta tombol **Simpan Rekap ke Tab Sheet** `Rekap_Laporan`) lengkap dengan kop sekolah, pemilih kolom A4 Portrait, baris **TOTAL**, dan blok tanda tangan 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD).
   - **Kirim Laporan via Email atau WhatsApp (Opsi `wa.me` Tanpa Token atau Gateway Langsung)**: langsung dari menu **Laporan** (**Kirim Email**, **Kirim WhatsApp**), pengguna dapat memasukkan email atau nomor WhatsApp tujuan (`08...` maupun `+628...` otomatis dinormalisasi ke `628...`). Email mengirim lampiran **PDF A4** lewat `MailApp`. Untuk **WhatsApp**, tersedia pilihan **Pakai `wa.me` (Tanpa Token)** maupun **Langsung Tanpa Buka WA (Fonnte / Wablas / Webhook HTTPS)** yang tervalidasi aman.
 - **Pengguna, Cek Password, Nomor WhatsApp (Angka 0 Terjaga) & RBAC**:
   - Input **Nomor WhatsApp** tersedia di menu **Pengguna & Role**, **Profil Pengguna** (lengkap dengan tautan **Buka Chat WA**), dan formulir **Daftar Akun / Admin Awal** pada halaman Login, dengan pemformatan Teks (`@`) di Google Sheets & Excel agar **angka `0` di depan (`0812...`) tetap terjaga**.
@@ -65,34 +67,37 @@
 
 ---
 
-## Skema Database Google Spreadsheet, Excel & Google AppSheet (5 Tab)
+## Skema Database Google Spreadsheet, Excel & Google AppSheet (5 Tab Inti + 2 Tab Rekap Otomatis)
 
-Gunakan tombol **Unduh File Excel Database** atau **Unduh Template 5-Tab** (`MAS.T3R`) dari menu **Pengaturan → Kelola Database**, lalu simpan sebagai Google Spreadsheet **`MAS.T3R`** dan hubungkan ke **Google AppSheet** sebagai Data Source:
+Gunakan tombol **Unduh Excel Database** (7 tab lengkap dengan rekap) atau **Unduh Excel Kosongan** (template 5 tab inti bersih `MAS.T3R`) dari menu **Pengaturan → Kelola Database**, lalu simpan sebagai Google Spreadsheet **`MAS.T3R`** dan hubungkan ke **Google AppSheet** sebagai Data Source:
 
 1. **`Ruangan`** *(9 Kolom)*: `ID` *(Key)*, `Kode Ruangan` *(format Teks `@`)*, `Nama Ruangan` *(Label)*, `Kategori`, `Lantai`, `Penanggung Jawab (PIC)`, `Catatan`, `Dibuat`, `Diperbarui`
-2. **`Aset`** *(21 Kolom)*: `ID` *(Key)*, `Kode Aset` *(format Teks `@`)*, `Nama Aset` *(Label)*, `Merek / Tipe`, `Kategori`, `ID Ruangan`, `Jumlah`, `Satuan`, `Kondisi`, `Tanggal Perolehan` *(format Teks `@`)*, `Harga Satuan`, `Interval Servis (Hari)`, `Servis Terakhir` *(format Teks `@`)*, `Jadwal Servis Berikutnya` *(format Teks `@`)*, `Catatan`, `ID Foto Drive`, `Link Foto Drive`, `Dibuat`, `Diperbarui`, `Foto Lokal (Base64)`, `Aset Lama` (`Ya`/`Tidak`)
+2. **`Aset`** *(22 Kolom)*: `ID` *(Key)*, `Kode Aset` *(format Teks `@`)*, `Nama Aset` *(Label)*, `Merek / Tipe`, `Kategori`, `ID Ruangan`, `Jumlah`, `Satuan`, `Kondisi`, `Tanggal Perolehan` *(format Teks `@`)*, `Harga Satuan` *(otomatis `0` jika Aset Lama)*, `Interval Servis (Hari)`, `Servis Terakhir` *(format Teks `@`)*, `Jadwal Servis Berikutnya` *(format Teks `@`)*, `Catatan`, `ID Foto Drive`, `Link Foto Drive`, `Dibuat`, `Diperbarui`, `Foto Lokal (Base64)`, `Aset Lama` (`Ya`/`Tidak`), `Nama Ruangan` *(sinkron otomatis dari tab `Ruangan`)*
 3. **`Riwayat_Perawatan`** *(9 Kolom)*: `ID` *(Key)*, `ID Aset`, `Tanggal` *(format Teks `@`)*, `Jenis Perawatan`, `Petugas / Teknisi`, `Biaya (Rp)`, `Kondisi Hasil`, `Catatan`, `Dibuat`
-4. **`Pengaturan`** *(2 Kolom)*: `Kunci` *(Key)*, `Nilai`
+4. **`Pengaturan`** *(2 Kolom)*: `Kunci` *(Key)*, `Nilai` *(menyimpan identitas sekolah, prefix nomor urut, interval sync, ID/judul spreadsheet, dan JSON `reportSignatures`)*
 5. **`Pengguna`** *(9 Kolom)*: `UID` *(Key)*, `Email`, `Nama Lengkap` *(Label)*, `Nomor WhatsApp` *(format Teks `@` menjaga angka `0` di depan)*, `Role`, `Status`, `Password_Hash`, `Dibuat`, `Diperbarui`
+6. **`Rekap_Nama_Aset`** *(Tab Rekap Otomatis — 9 Kolom)*: `Nama Barang`, `Kategori`, `Jumlah Entri`, `Sebaran Ruangan`, `Total Unit`, `Kondisi Baik`, `Perlu Perawatan`, `Rusak`, `Total Nilai (Rp)`
+7. **`Jadwal_Servis`** *(Tab Rekap Otomatis — 9 Kolom)*: `Kode Aset`, `Nama Aset`, `Ruangan`, `Kondisi`, `Interval (Hari)`, `Servis Terakhir`, `Jadwal Berikutnya`, `Status Jadwal`, `Prioritas`
 
-### Script Google Apps Script (`Code.gs` v2.3) untuk Sync Aplikasi MAS.T3R, AppSheet & Kirim Laporan
+### Script Google Apps Script (`Code.gs` v2.4) untuk Sync Aplikasi MAS.T3R, AppSheet & Kirim Laporan
 
 Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), simpan, lalu **Terapkan → Deployment baru → Aplikasi web** (*Jalankan sebagai: Saya*, *Akses: Siapa saja*). Jika memakai Google AppSheet, tambahkan juga pemicu (*Trigger*) **On change** untuk fungsi `onSpreadsheetChangeForAppSheet`:
 
-- Sumber kode lengkap & terbaru (`v2.3`) tersedia langsung di dalam aplikasi (di menu **Pengaturan → Kelola Database**) dan didefinisikan di `src/lib/appsScriptTemplate.ts`.
-- Endpoint `doGet` mendukung `?action=ping` untuk cek koneksi dan `?action=pull` untuk menarik seluruh 5 tab (`Ruangan`, `Aset` 21 kolom, `Riwayat_Perawatan`, `Pengaturan`, `Pengguna` 9 kolom termasuk `Nomor WhatsApp` dengan pemulihan angka `0` di depan).
+- Sumber kode lengkap & terbaru (`v2.4`) tersedia langsung di dalam aplikasi (di menu **Pengaturan → Kelola Database**) dan didefinisikan di `src/lib/appsScriptTemplate.ts`.
+- Endpoint `doGet` mendukung `?action=ping` untuk cek koneksi dan `?action=pull` untuk menarik seluruh 5 tab inti (`Ruangan`, `Aset` 22 kolom, `Riwayat_Perawatan`, `Pengaturan`, `Pengguna` 9 kolom termasuk `Nomor WhatsApp` dengan pemulihan angka `0` di depan).
 - Endpoint `doPost` mendukung:
-  - Simpan penuh seluruh 5 tab secara atomik dengan format Teks (`@`) pada kolom `Kode Ruangan`, `Kode Aset`, `Tanggal Perolehan`, `Servis Terakhir`, `Jadwal Servis Berikutnya`, `Tanggal` perawatan, dan `Nomor WhatsApp` agar angka `0` di depan & tanggal ISO tetap tersimpan utuh, sekaligus menjaga penamaan spreadsheet menjadi **`MAS.T3R`**.
+  - `action: 'push'`: simpan penuh 5 tab inti + 2 tab rekap otomatis (`Rekap_Nama_Aset` & `Jadwal_Servis`) secara atomik dengan format Teks (`@`) pada `Kode Ruangan`, `Kode Aset`, `Tanggal Perolehan`, `Servis Terakhir`, `Jadwal Servis Berikutnya`, `Tanggal` perawatan, `Nomor WhatsApp`, serta kolom `Jadwal_Servis`, dan format angka `#,##0` pada nominal harga/biaya/nilai; sekaligus menjaga penamaan spreadsheet menjadi **`MAS.T3R`**.
+  - `action: 'writeReportSheet'`: menulis rekap cepat laporan aktif dari menu **Laporan** langsung ke tab `Rekap_Laporan` (`replace` atau `append`).
   - `action: 'sendReportEmail'`: mengirim laporan PDF A4 resmi + ringkasan HTML melalui `MailApp.sendEmail` dengan `replyTo` email pengguna pengirim.
   - `action: 'sendReportWhatsApp'`: menormalisasi nomor tujuan ke format `62...`, menyimpan lampiran PDF ke folder Drive `'MAS.T3R - Laporan Terkirim'`, mengembalikan status transparan `gatewayConfigured` + tautan `wa.me/62...` untuk diluncurkan langsung oleh aplikasi, atau mengirim langsung melalui `WA_GATEWAY_URL` di Script Properties.
-- Fungsi `onSpreadsheetChangeForAppSheet(e)` otomatis melengkapi kolom `ID`/`UID`, format teks (`@`) pada kode/tanggal/Nomor WhatsApp, normalisasi tanggal `YYYY-MM-DD`, timestamp ISO, serta nilai default (`Kategori`, `Lantai`, `Jumlah`, `Satuan`, `Kondisi`, `Aset Lama = Tidak`, `Role/Status = pending`) apabila ada baris baru yang ditambahkan dari antarmuka **Google AppSheet** maupun edit langsung di Spreadsheet.
+- Fungsi `onSpreadsheetChangeForAppSheet(e)` otomatis melengkapi kolom `ID`/`UID`, format teks (`@`) pada kode/tanggal/Nomor WhatsApp, menyinkronkan **`ID Ruangan` ↔ `Nama Ruangan`** lewat tab `Ruangan`, memaksa `Harga Satuan = 0` jika `Aset Lama = 'Ya'`, menghitung `Jadwal Servis Berikutnya` otomatis bila `Interval Servis (Hari) > 0` (hingga 1095 hari), normalisasi tanggal `YYYY-MM-DD`, timestamp ISO, serta nilai default apabila ada baris baru yang ditambahkan dari antarmuka **Google AppSheet** maupun edit langsung di Spreadsheet.
 
 ---
 
 ## Teknologi yang Digunakan
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React
-- **Database & Auth Sync**: Google Spreadsheet **MAS.T3R** 5-Tab, Google AppSheet, Google Apps Script Web App v2.3 (`doGet` / `doPost` JSON + `MailApp` / Drive PDF)
+- **Database & Auth Sync**: Google Spreadsheet **MAS.T3R** (5 Tab Inti + 2 Tab Rekap Otomatis), Google AppSheet, Google Apps Script Web App v2.4 (`doGet` / `doPost` JSON + `writeReportSheet` + `MailApp` / Drive PDF)
 - **Offline Cache & Push**: IndexedDB (`idb`), PWA Service Worker (`vite-plugin-pwa`)
 - **Dokumen, Excel & QR**: `jspdf`, `jspdf-autotable`, `exceljs`, `xlsx`, `qrcode`, `jsqr`
 - **Mobile**: Capacitor Android (`@capacitor/android`, `@capacitor/local-notifications`)

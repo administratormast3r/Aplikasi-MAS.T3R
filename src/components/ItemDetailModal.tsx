@@ -119,7 +119,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
         itemId: item.id,
         date: logDate || todayISO(),
         type: logType,
-        technician: technician.trim() || 'Petugas Sarpras',
+        technician: technician.trim() || '-',
         cost: costNum,
         resultCondition,
         notes: notes.trim() || 'Perawatan rutin selesai dilaksanakan.',

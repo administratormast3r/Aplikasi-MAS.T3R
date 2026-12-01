@@ -63,7 +63,10 @@ export type ReportMode =
   | 'all-items'
   | 'room-summary'
   | 'maintenance'
-  | 'by-item-name';
+  | 'by-item-name'
+  | 'damaged-items'
+  | 'legacy-assets'
+  | 'maintenance-history';
 
 export type SignatureMode = 'image' | 'qr' | 'blank';
 

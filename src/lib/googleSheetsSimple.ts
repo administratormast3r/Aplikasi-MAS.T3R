@@ -14,7 +14,12 @@ import {
 } from '../types/inventory';
 import { isValidAppsScriptUrl } from './appsScriptTemplate';
 import { TAB_NAMES } from './googleSheets';
-import { dedupeById, generateId, normalizePhonePreserveLeadingZero } from './utils';
+import {
+  dedupeById,
+  generateId,
+  getMaintenanceStatus,
+  normalizePhonePreserveLeadingZero,
+} from './utils';
 
 export function buildSpreadsheetRows(payload: {
   settings: AppSettings;
@@ -48,6 +53,8 @@ export function buildSpreadsheetRows(payload: {
     ]),
   ];
 
+  const locationNameMap = new Map(payload.locations.map((r) => [r.id, r.name]));
+
   const itemRows: (string | number)[][] = [
     [
       'ID',
@@ -71,6 +78,7 @@ export function buildSpreadsheetRows(payload: {
       'Diperbarui',
       'Foto Lokal (Base64)',
       'Aset Lama',
+      'Nama Ruangan',
     ],
     ...payload.items.map((i) => [
       i.id,
@@ -83,7 +91,7 @@ export function buildSpreadsheetRows(payload: {
       i.unit,
       i.condition,
       i.acquiredDate,
-      i.unitPrice,
+      i.isLegacyAsset ? 0 : i.unitPrice,
       i.maintenanceIntervalDays,
       i.lastMaintenanceDate ?? '',
       i.nextMaintenanceDate ?? '',
@@ -96,6 +104,7 @@ export function buildSpreadsheetRows(payload: {
       i.updatedAt,
       i.photoDataUrl && i.photoDataUrl.length <= 48000 ? i.photoDataUrl : '',
       i.isLegacyAsset ? 'Ya' : 'Tidak',
+      locationNameMap.get(i.locationId) ?? '',
     ]),
   ];
 
@@ -241,6 +250,140 @@ export function buildSpreadsheetRows(payload: {
   ];
 
   return { roomRows, itemRows, logRows, settingsRows, userRows };
+}
+
+export function buildSpreadsheetSummaryTabs(payload: {
+  settings: AppSettings;
+  locations: LocationRoom[];
+  items: InventoryItem[];
+}) {
+  const locationMap = new Map(payload.locations.map((r) => [r.id, r]));
+
+  const nameMap = new Map<
+    string,
+    {
+      name: string;
+      categories: Set<string>;
+      roomNames: Set<string>;
+      entryCount: number;
+      totalUnits: number;
+      goodUnits: number;
+      careUnits: number;
+      brokenUnits: number;
+      totalValue: number;
+    }
+  >();
+
+  for (const item of payload.items) {
+    const cleanName = item.name.trim() || 'Tanpa Nama';
+    const key = cleanName.toLowerCase();
+    const acc = nameMap.get(key) || {
+      name: cleanName,
+      categories: new Set<string>(),
+      roomNames: new Set<string>(),
+      entryCount: 0,
+      totalUnits: 0,
+      goodUnits: 0,
+      careUnits: 0,
+      brokenUnits: 0,
+      totalValue: 0,
+    };
+
+    if (item.category) acc.categories.add(item.category);
+    const rName = locationMap.get(item.locationId)?.name;
+    if (rName) acc.roomNames.add(rName);
+
+    const qty = Math.max(0, item.quantity || 0);
+    const val = item.isLegacyAsset ? 0 : Math.max(0, item.unitPrice || 0);
+    acc.entryCount += 1;
+    acc.totalUnits += qty;
+    acc.totalValue += qty * val;
+    if (item.condition === 'Baik') acc.goodUnits += qty;
+    else if (item.condition === 'Perlu Perawatan') acc.careUnits += qty;
+    else acc.brokenUnits += qty;
+
+    nameMap.set(key, acc);
+  }
+
+  const sortedNames = Array.from(nameMap.values()).sort(
+    (a, b) => b.totalUnits - a.totalUnits || a.name.localeCompare(b.name, 'id')
+  );
+
+  const itemNameSummaryRows: (string | number)[][] = [
+    [
+      'Nama Aset',
+      'Kategori',
+      'Jumlah Entri',
+      'Jumlah Ruangan',
+      'Total Unit',
+      'Baik',
+      'Perlu Perawatan',
+      'Rusak',
+      'Total Nilai (Rp)',
+      'Daftar Ruangan',
+    ],
+    ...sortedNames.map((r) => [
+      r.name,
+      r.categories.size > 0 ? Array.from(r.categories).join(', ') : 'Lainnya',
+      r.entryCount,
+      r.roomNames.size,
+      r.totalUnits,
+      r.goodUnits,
+      r.careUnits,
+      r.brokenUnits,
+      r.totalValue,
+      r.roomNames.size > 0 ? Array.from(r.roomNames).join(', ') : '-',
+    ]),
+  ];
+
+  const reminderDays = payload.settings.reminderDaysBefore || 14;
+  const urgencyRank: Record<string, number> = {
+    overdue: 0,
+    'due-soon': 1,
+    scheduled: 2,
+    none: 3,
+  };
+  const scheduledItems = payload.items
+    .filter((item) => item.maintenanceIntervalDays > 0 || Boolean(item.nextMaintenanceDate))
+    .map((item) => ({
+      item,
+      status: getMaintenanceStatus(item, reminderDays),
+    }))
+    .sort((a, b) => {
+      const rankDiff =
+        (urgencyRank[a.status.urgency] ?? 9) - (urgencyRank[b.status.urgency] ?? 9);
+      if (rankDiff !== 0) return rankDiff;
+      return (a.item.nextMaintenanceDate ?? '9999-12-31').localeCompare(
+        b.item.nextMaintenanceDate ?? '9999-12-31'
+      );
+    });
+
+  const serviceScheduleRows: (string | number)[][] = [
+    [
+      'Kode Aset',
+      'Nama Aset',
+      'Merek / Tipe',
+      'Ruangan',
+      'Kondisi',
+      'Interval Servis (Hari)',
+      'Servis Terakhir',
+      'Jadwal Servis Berikutnya',
+      'Status Perawatan',
+    ],
+    ...scheduledItems.map(({ item, status }) => [
+      item.code,
+      item.name,
+      item.brandModel || '-',
+      locationMap.get(item.locationId)?.name ?? '-',
+      item.condition,
+      item.maintenanceIntervalDays,
+      item.lastMaintenanceDate ?? '',
+      item.nextMaintenanceDate ?? '',
+      status.label,
+    ]),
+  ];
+
+  return { itemNameSummaryRows, serviceScheduleRows };
 }
 
 function normalizeUserRole(raw: unknown): UserRole {
@@ -654,6 +797,10 @@ export function parseTableData(
       settingsPatch.itemCodeCounter = Math.max(0, Number(val) || 0);
     if (key === 'roomCodeCounter' && val !== undefined && val !== '')
       settingsPatch.roomCodeCounter = Math.max(0, Number(val) || 0);
+    if (key === 'spreadsheetId' && val)
+      settingsPatch.spreadsheetId = String(val).trim();
+    if (key === 'spreadsheetTitle' && val)
+      settingsPatch.spreadsheetTitle = String(val).trim();
     if (key === 'appsScriptUrl' && val && isValidAppsScriptUrl(String(val)))
       settingsPatch.appsScriptUrl = String(val).trim();
     if (key === 'driveFolderId' && val)

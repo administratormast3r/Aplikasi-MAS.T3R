@@ -73,6 +73,7 @@ import {
   dedupeById,
   extractHighestSequentialNumber,
   formatDateID,
+  formatRupiah,
   generateId,
   getMaintenanceStatus,
   normalizeLegacyBrandTitle,
@@ -1596,6 +1597,11 @@ export default function App() {
       locationId?: string;
       condition?: InventoryItem['condition'];
       brandModel?: string;
+      unitPrice?: number;
+      isLegacyAsset?: boolean;
+      maintenanceIntervalDays?: number;
+      lastMaintenanceDate?: string | null;
+      nextMaintenanceDate?: string | null;
     }
   ) => {
     if (!userProfile || !perms.canWriteAssets || itemIds.length === 0) return;
@@ -1614,6 +1620,22 @@ export default function App() {
             updates.condition !== undefined ? updates.condition : item.condition,
           brandModel:
             updates.brandModel !== undefined ? updates.brandModel : item.brandModel,
+          unitPrice:
+            updates.unitPrice !== undefined ? updates.unitPrice : item.unitPrice,
+          isLegacyAsset:
+            updates.isLegacyAsset !== undefined ? updates.isLegacyAsset : item.isLegacyAsset,
+          maintenanceIntervalDays:
+            updates.maintenanceIntervalDays !== undefined
+              ? updates.maintenanceIntervalDays
+              : item.maintenanceIntervalDays,
+          lastMaintenanceDate:
+            updates.lastMaintenanceDate !== undefined
+              ? updates.lastMaintenanceDate
+              : item.lastMaintenanceDate,
+          nextMaintenanceDate:
+            updates.nextMaintenanceDate !== undefined
+              ? updates.nextMaintenanceDate
+              : item.nextMaintenanceDate,
           updatedAt: nowIso,
         };
         updatedList.push(nextItem);
@@ -1643,6 +1665,20 @@ export default function App() {
     }
     if (updates.brandModel !== undefined) {
       changedParts.push(`merek → ${updates.brandModel || '(kosong)'}`);
+    }
+    if (updates.unitPrice !== undefined || updates.isLegacyAsset !== undefined) {
+      changedParts.push(
+        updates.isLegacyAsset
+          ? 'harga → Aset Lama (Rp 0)'
+          : `harga → ${formatRupiah(updates.unitPrice ?? 0)}`
+      );
+    }
+    if (updates.maintenanceIntervalDays !== undefined) {
+      changedParts.push(
+        updates.maintenanceIntervalDays > 0
+          ? `jadwal servis → Setiap ${updates.maintenanceIntervalDays} hari`
+          : 'jadwal servis → Tanpa Jadwal'
+      );
     }
     showToast(
       `${updatedList.length} aset berhasil diperbarui (${changedParts.join(', ')}).`
@@ -2072,7 +2108,7 @@ export default function App() {
     setItems((prev) =>
       dedupeById(prev.map((i) => (i.id === updatedItem.id ? updatedItem : i)))
     );
-    setDetailItem(updatedItem);
+    setDetailItem((prev) => (prev && prev.id === updatedItem.id ? updatedItem : prev));
     markDirtyOrPush();
     showToast(`Perawatan "${updatedItem.name}" dicatat & jadwal diperbarui.`);
   };
@@ -3566,6 +3602,10 @@ export default function App() {
                     canBulkEdit={perms.canWriteAssets}
                     onBulkUpdateItems={handleBulkUpdateItems}
                     onBulkDeleteItems={handleBulkDeleteItems}
+                    onRecordMaintenance={
+                      perms.canWriteAssets ? handleRecordMaintenance : undefined
+                    }
+                    currentUserName={userProfile.displayName}
                     recentItemIds={recentItemIds}
                   />
                 </>
@@ -3624,6 +3664,7 @@ export default function App() {
                   settings={settings}
                   locations={locations}
                   items={items}
+                  maintenanceLogs={maintenanceLogs}
                   onSaveSettings={handleSaveSettings}
                   onOpenBatchQR={() =>
                     setBatchQrState({

@@ -1089,10 +1089,10 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">
-                  Unduh File Excel Database &amp; Kosongan 5-Tab (.xlsx)
+                  Unduh File Excel Database &amp; Kosongan (.xlsx)
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Tersedia format <strong>Database Kosongan</strong> (header 5 tab bersih tanpa data contoh) maupun <strong>Database Aktif</strong> (<strong>Aset</strong>, <strong>Ruangan</strong>, <strong>Riwayat_Perawatan</strong>, <strong>Pengaturan</strong>, <strong>Pengguna</strong>).
+                  Tersedia format <strong>Database Kosongan</strong> (header 5 tab inti bersih, <strong>Aset</strong> 22 kolom) maupun <strong>Database Aktif</strong> (5 tab inti + <strong>Rekap_Nama_Aset</strong> &amp; <strong>Jadwal_Servis</strong>).
                 </p>
               </div>
             </div>

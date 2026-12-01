@@ -123,4 +123,4 @@ Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), s
 
 ## Pembuat
 
-Dikembangkan oleh **Antonius Seno Pratomo, S.Kom** · **MAS.T3R** (Versi 1.0 · Tahun 2026).
+Dikembangkan oleh **Antonius Seno Pratomo, S.Kom.** · **MAS.T3R** (Versi 1.0 · Tahun 2026).

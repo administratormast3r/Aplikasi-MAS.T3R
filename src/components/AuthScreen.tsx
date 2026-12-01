@@ -586,8 +586,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       : 'grid-cols-2 sm:grid-cols-5';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-teal-950 to-indigo-950 flex items-center justify-center p-3 sm:p-5">
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 overflow-hidden rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-white/15 dark:border-slate-800">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-teal-950 to-indigo-950 flex items-center justify-center p-3 sm:p-5 lg:p-6">
+      <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 overflow-hidden rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-white/15 dark:border-slate-800">
         {/* Left Brand, App Info, Interactive Connection Status & Developer */}
         <div className="lg:col-span-5 bg-gradient-to-br from-teal-700 via-emerald-700 to-cyan-800 p-5 sm:p-6 lg:p-7 text-white flex flex-col justify-between gap-5">
           <div className="space-y-4">

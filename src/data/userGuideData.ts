@@ -55,15 +55,15 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'beranda',
     chapter: 'Bab 2',
-    title: 'Beranda, Logo Sidebar Besar, Kartu Sinkron & Navigasi Mobile 5-Tombol',
+    title: 'Beranda Full 1 Layar, Logo Sidebar Besar & Navigasi Mobile 5-Tombol',
     summary:
-      'Ringkasan eksekutif MAS.T3R dengan logo bilah samping besar sejajar batas teks, kartu Informasi Sinkronisasi Spreadsheet khusus di sidebar di atas tombol Pindai QR, navigasi bawah mobile 5-tombol (+ tombol Menu), header ringkas, dan Sebaran Nilai.',
+      'Ringkasan eksekutif MAS.T3R dengan tata letak penuh 1 layar, logo bilah samping besar sejajar batas teks, kartu Informasi Sinkronisasi di atas Pindai QR, navigasi bawah mobile 5-tombol (+ Menu), dan Sebaran Nilai.',
     accentColor: 'teal',
     steps: [
       {
-        title: 'Logo Sidebar Proporsional & Kartu Info Sinkronisasi di Atas Pindai QR',
+        title: 'Tampilan Penuh 1 Layar, Logo Sidebar Proporsional & Kartu Sinkron',
         description:
-          'Di bilah samping (sidebar), logo aplikasi tampil lebih besar seimbang setinggi batas tulisan MAS.T3R dan kepanjangannya di sebelahnya. Tepat di bawah identitas brand dan persis di atas tombol "Pindai QR", tampil kartu Informasi Sinkronisasi Spreadsheet (status aktif/manual & pintasan Kelola Link Sheet), sementara di layar utama kartu tersebut dihapus agar area kerja lebih lapang.',
+          'Seluruh halaman MAS.T3R memanfaatkan lebar penuh 1 layar di desktop maupun tablet. Di bilah samping (sidebar), logo aplikasi tampil seimbang setinggi teks MAS.T3R dan kepanjangannya, disertai kartu Informasi Sinkronisasi Spreadsheet tepat di atas tombol "Pindai QR".',
       },
       {
         title: 'Navigasi Mobile 5-Tombol (+ Menu), Header Ringkas & Pengaturan Dropdown',
@@ -121,9 +121,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'aset',
     chapter: 'Bab 4',
-    title: 'Manajemen Aset, Tombol Action ▾ Terpadu, Interval 3 Tahun & Kartu Servis',
+    title: 'Manajemen Aset, Tombol Action ▾, Tabel Kontras & Kartu Servis PDF',
     summary:
-      'Input aset baru atau Aset Lama (tanpa harga beli), Input Cepat per Ruang berjadwal hingga 3 tahun (1095 hari), tabel desktop & daftar HP dengan 1 tombol Action ▾ terpadu per barang, impor Excel Rupiah akurat, serta Bulk Edit & Bulk Delete.',
+      'Input aset baru atau Aset Lama, Input Cepat per Ruang berjadwal hingga 3 tahun (1095 hari), tabel penuh 1 layar berkontras jelas di Mode Terang & Gelap dengan 1 tombol Action ▾ terpadu, Kartu Monitoring Servis PDF anti-tumpuk, serta impor Excel Rupiah akurat.',
     accentColor: 'indigo',
     steps: [
       {
@@ -132,14 +132,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Aktifkan opsi "Barang Lama / Aset Lama" pada Tambah Aset atau Input Cepat jika harga pembelian tidak perlu diisi (otomatis Rp 0). Interval perawatan rutin pada form Tambah/Edit Aset maupun Input Cepat mendukung rentang hingga 3 tahun (1095 hari), cocok untuk pengecekan jangka menengah maupun tahunan.',
       },
       {
-        title: 'Input Cepat per Ruang Lengkap dengan Jadwal Perawatan Rutin (s.d. 3 Tahun)',
+        title: 'Tabel Daftar Aset Kontras Mode Terang/Gelap & Input Cepat 3 Tahun',
         description:
-          'Pada menu "Input Cepat per Ruang", tersedia input Interval Perawatan Rutin (30 hari hingga 3 tahun / 1095 hari), Tanggal Servis Terakhir, preview otomatis Tanggal Servis Berikutnya, serta opsi "Aset Lama" agar pendataan banyak barang dalam 1 ruangan langsung terjadwal rapi.',
+          'Tabel Daftar Aset kini mengisi penuh lebar layar dengan garis pemisah dan warna baris yang nyaman di Mode Terang maupun Mode Gelap (tanpa baris putih menyilaukan). Menu "Input Cepat per Ruang" tetap dilengkapi Interval Perawatan hingga 3 tahun, Tanggal Servis Terakhir, dan opsi "Aset Lama".',
       },
       {
-        title: '1 Tombol "Action ▾" per Aset di Tabel Desktop & Tampilan Daftar HP',
+        title: '1 Tombol "Action ▾" Terpadu & Cetak Kartu Servis PDF A4 Rapi',
         description:
-          'Seluruh tindakan pada setiap aset — Detail Aset, Salin / Duplikat Aset (kode otomatis lanjut nomor terakhir), Cetak Kartu Servis, hingga Label QR Aset — masuk ke dalam 1 tombol "Action ▾" di ujung kanan baris tabel atau penuh lebar di kartu HP (tinggi sentuh 44px) agar nyaman diketuk.',
+          'Seluruh tindakan pada setiap aset — Detail Aset, Salin / Duplikat Aset (kode otomatis lanjut nomor terakhir), Cetak Kartu Servis (PDF A4 dengan blok detail, jadwal rutin & kop terukur rapi tanpa teks menumpuk), hingga Label QR Aset — masuk ke dalam 1 tombol "Action ▾" di ujung kanan baris tabel atau penuh lebar di kartu HP (44px).',
       },
       {
         title: 'Aksi Massal & Impor Ulang Excel Bersih (Format Rupiah & Ruangan Cadangan)',
@@ -182,9 +182,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'spreadsheet',
     chapter: 'Bab 6',
-    title: 'Kelola Database MAS.T3R, Apps Script v2.3 & Unduh Excel Kosongan 5-Tab',
+    title: 'Kelola Database MAS.T3R, Apps Script v2.3 (AppSheet) & Excel 5-Tab',
     summary:
-      'Dikelola terpusat di Pengaturan → Kelola Database dengan interval auto-kirim bebas (Menit / Jam atau 0 = Manual), kirim database langsung via Apps Script v2.3 (format teks @ pada Kode, Tanggal & No. WA 08), hasil Cek Koneksi di bawah tombol, serta Unduh Excel Kosongan 5-Tab bersih.',
+      'Dikelola terpusat di Pengaturan → Kelola Database dengan interval auto-kirim bebas, kirim database via Apps Script v2.3 (format teks @ & trigger onSpreadsheetChangeForAppSheet untuk Google AppSheet), hasil Cek Koneksi di bawah tombol, serta Unduh Excel Kosongan 5-Tab bersih.',
     accentColor: 'emerald',
     steps: [
       {
@@ -198,13 +198,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Ketikkan angka interval auto-kirim sesuai keinginan dan pilih satuan Menit atau Jam (maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Ketika Anda menekan tombol "Cek Koneksi", status berhasil/gagal beserta rincian jumlah data tampil langsung tepat di bawah baris tombol tersebut.',
       },
       {
-        title: 'Pasang Apps Script v2.3 & Unduh Excel Kosongan vs Excel Database (.xlsx)',
+        title: 'Pasang Apps Script v2.3 + Trigger AppSheet & Unduh Excel Kosongan 5-Tab',
         description:
-          'Salin kode Apps Script v2.3 (menyimpan stempel waktu sinkronisasi akurat & memformat kolom Kode, Tanggal, dan Nomor WhatsApp sebagai Teks "@" agar angka 0 di depan serta tanggal ISO tidak berubah; mendukung pembacaan angka Rupiah & pencocokan header persis). Di bagian bawah tersedia tombol "Unduh Excel Kosongan" (5-tab header bersih siap isi) dan "Unduh Excel Database" (berisi data aktif saat ini).',
+          'Salin kode Apps Script v2.3 yang memformat kolom Kode, Tanggal, dan Nomor WhatsApp sebagai Teks "@" serta dilengkapi fungsi trigger "onSpreadsheetChangeForAppSheet" (otomatis mengisi ID/UID, format teks @, tanggal YYYY-MM-DD, dan nilai default ketika ada input baru dari Google AppSheet). Di bagian bawah tersedia tombol "Unduh Excel Kosongan" (5-tab bersih) dan "Unduh Excel Database".',
       },
     ],
     tips: [
-      'Gunakan "Unduh Excel Kosongan" saat menyiapkan database Google Spreadsheet baru dari nol agar tidak ada data contoh dummy yang ikut terbawa.',
+      'Jika Anda menghubungkan Spreadsheet MAS.T3R ke Google AppSheet, pasang pemicu (Trigger) "On change" di Apps Script pada fungsi onSpreadsheetChangeForAppSheet agar ID, format tanggal, dan nilai default selalu terisi otomatis.',
     ],
   },
   {
@@ -294,20 +294,20 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'laporan',
     chapter: 'Bab 10',
-    title: 'Laporan A4 (2 Baris Tombol Kanan), Konfirmasi Cetak & Kirim Email / WA',
+    title: 'Laporan A4 PDF Anti-Tumpuk, Konfirmasi Cetak & Kirim Email / WA',
     summary:
-      'Mencetak laporan resmi PDF A4 Portrait (Normal atau 1 Lembar Bingkai), Barcode TTD kustom, tata letak 2 baris tombol sebelah kanan, dialog konfirmasi laci bawah sebelum setiap proses cetak/unduh/kirim, serta proxy WA Gateway HTTPS yang tervalidasi.',
+      'Mencetak laporan resmi PDF A4 Portrait (Normal atau 1 Lembar Bingkai) tanpa teks bertumpuk pada kop, ringkasan, maupun 3 TTD Pejabat, Barcode TTD kustom, tata letak 2 baris tombol sebelah kanan, dialog konfirmasi laci bawah, serta proxy WA Gateway HTTPS.',
     accentColor: 'violet',
     steps: [
       {
         title: 'Pilih 6 Mode Laporan, Kolom Terpisah, Harga Kondisional & Barcode TTD Upload',
         description:
-          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih 6 mode laporan yang tersedia. Kolom "Nama Barang" dan "Merek / Tipe" berdiri di kolom berbeda, sementara blok 3 Pejabat penandatangan mendukung Barcode TTD gambar hasil unggah maupun QR otomatis.',
+          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih 6 mode laporan yang tersedia. Kolom "Nama Barang" dan "Merek / Tipe" berdiri di kolom berbeda dengan pratinjau tabel yang nyaman di Mode Terang & Gelap, sementara blok 3 Pejabat mendukung Barcode TTD gambar maupun QR otomatis.',
       },
       {
-        title: 'Format PDF (Normal vs 1 Lembar) & Dialog Konfirmasi Sebelum Cetak / Unduh',
+        title: 'PDF A4 Rapi (Normal vs 1 Lembar) & Dialog Konfirmasi Sebelum Cetak / Unduh',
         description:
-          'Tersedia pilihan Cetak Normal (Multi-Halaman) dan Buat 1 Lembar (Siap Bingkai & Pajang) dengan tombol "Unduh PDF", "Unduh Excel", "Kirim Email", dan "Kirim WhatsApp" tertata 2 baris di kanan. Setiap kali Anda menekan tombol cetak, unduh, maupun kirim, sistem menampilkan dialog konfirmasi bergaya laci bawah di HP lengkap dengan ringkasan judul laporan, ruangan, dan jumlah data.',
+          'Tersedia pilihan Cetak Normal (Multi-Halaman) dan Buat 1 Lembar (Siap Bingkai & Pajang) dengan tombol "Unduh PDF", "Unduh Excel", "Kirim Email", dan "Kirim WhatsApp" tertata 2 baris di kanan. Tinggi kop sekolah, baris ringkasan, dan blok tanda tangan 3 pejabat dihitung dinamis agar hasil PDF A4 maupun Rekap Ruangan bersih tanpa teks menumpuk.',
       },
       {
         title: 'Kirim Email / WhatsApp (wa.me Tanpa Token atau WA Gateway HTTPS Aman)',
@@ -316,7 +316,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Periksa judul laporan, ruangan, format PDF (Normal / 1 Lembar), serta status TTD pejabat di dialog konfirmasi sebelum menekan tombol lanjut agar hasil cetak selalu tepat.',
+      'Buku Panduan PDF juga dicetak dengan Bab 1 dimulai dari halaman ke-2 agar halaman pertama bersih khusus sampul dan Daftar Isi.',
     ],
   },
 ];

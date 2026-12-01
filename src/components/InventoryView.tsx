@@ -856,7 +856,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       ) : (
         <>
           {/* Mobile & Tablet Vertical List View (no text cut-off) */}
-          <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-indigo-200/80 bg-white lg:hidden">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-white dark:bg-slate-900 lg:hidden">
             {paginatedItems.map((item) => {
               const room = locationMap.get(item.locationId);
               const { bucket, status: mStatus } = getMaintenanceFilterBucket(
@@ -870,10 +870,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   key={item.id}
                   className={`p-3.5 sm:p-4 space-y-2.5 transition-colors ${
                     bulkMode && isSelected
-                      ? 'bg-indigo-50/70'
+                      ? 'bg-indigo-50/70 dark:bg-indigo-950/60'
                       : isRecent
-                      ? 'bg-emerald-50/40'
-                      : 'bg-white'
+                      ? 'bg-emerald-50/40 dark:bg-emerald-950/35'
+                      : 'bg-white dark:bg-slate-900 odd:bg-slate-50/40 dark:odd:bg-slate-900 even:bg-white dark:even:bg-slate-800/35'
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -1038,10 +1038,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Desktop Structured Table (full content, no clipped columns) */}
-          <div className="hidden lg:block overflow-hidden rounded-2xl border border-indigo-200/80 bg-white">
+          <div className="hidden lg:block overflow-hidden rounded-2xl border border-indigo-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="overflow-x-auto">
               <table className="w-full table-auto text-left text-xs xl:text-sm">
-                <thead className="border-b border-indigo-100 bg-indigo-50/60 text-xs font-semibold text-indigo-950">
+                <thead className="border-b border-indigo-200/80 dark:border-slate-700 bg-indigo-50/80 dark:bg-slate-800/90 text-xs font-semibold text-indigo-950 dark:text-slate-100">
                   <tr>
                     {bulkMode && (
                       <th className="w-10 px-2.5 py-3 text-center">
@@ -1051,7 +1051,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           checked={allVisibleSelected}
                           onChange={toggleSelectAllVisible}
                           aria-label="Pilih semua aset yang tampil"
-                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                         />
                       </th>
                     )}
@@ -1075,17 +1075,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleHeaderSort(col.key)}
-                            className={`inline-flex items-center gap-1 font-semibold hover:text-indigo-700 transition-colors ${
+                            className={`inline-flex items-center gap-1 font-semibold hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors ${
                               col.align === 'right' ? 'flex-row-reverse' : ''
-                            } ${active ? 'text-indigo-700' : 'text-indigo-950'}`}
+                            } ${active ? 'text-indigo-700 dark:text-indigo-300' : 'text-indigo-950 dark:text-slate-100'}`}
                             title={`Urutkan berdasarkan ${col.label}`}
                           >
                             <span>{col.label}</span>
                             {active ? (
                               sortDir === 'asc' ? (
-                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
                               ) : (
-                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
                               )
                             ) : (
                               <ArrowUpDown className="h-3 w-3 shrink-0 opacity-45" />
@@ -1094,10 +1094,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </th>
                       );
                     })}
-                    <th className="px-2.5 xl:px-3.5 py-3 text-right">Aksi</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-right text-indigo-950 dark:text-slate-100">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
                   {paginatedItems.map((item) => {
                     const room = locationMap.get(item.locationId);
                     const { bucket, status: mStatus } = getMaintenanceFilterBucket(
@@ -1111,10 +1111,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         key={item.id}
                         className={`transition-colors ${
                           bulkMode && isSelected
-                            ? 'bg-indigo-50/70'
+                            ? 'bg-indigo-50/80 dark:bg-indigo-950/60'
                             : isRecent
-                            ? 'bg-emerald-50/45 hover:bg-emerald-50/80'
-                            : 'hover:bg-slate-50/80'
+                            ? 'bg-emerald-50/50 hover:bg-emerald-50/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55'
+                            : 'even:bg-slate-50/60 hover:bg-indigo-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80'
                         }`}
                       >
                         {bulkMode && (
@@ -1140,52 +1140,52 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               <img
                                 src={item.photoDataUrl}
                                 alt={item.name}
-                                className="h-9 w-9 rounded-lg object-cover border border-slate-200 shrink-0 mt-0.5"
+                                className="h-9 w-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 mt-0.5"
                               />
                             ) : (
-                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 shrink-0 mt-0.5">
+                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 shrink-0 mt-0.5">
                                 <Package className="h-4 w-4" />
                               </div>
                             )}
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="font-semibold text-slate-900 hover:text-indigo-700 leading-snug break-words">
+                                <p className="font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-300 leading-snug break-words">
                                   {item.name}
                                 </p>
                                 {isRecent && (
-                                  <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
+                                  <span className="inline-flex items-center rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-100 dark:bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
                                     Baru
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-slate-500 break-words">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
                                 {item.brandModel || item.category}
                               </p>
                             </div>
                           </button>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-indigo-700 whitespace-nowrap">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
                           {item.code}
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 min-w-[115px]">
-                          <p className="font-medium text-slate-900 leading-snug break-words">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 dark:text-slate-300 min-w-[115px]">
+                          <p className="font-medium text-slate-900 dark:text-slate-100 leading-snug break-words">
                             {room?.name ?? 'Tanpa Ruangan'}
                           </p>
-                          <p className="text-[11px] text-slate-500 break-words">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
                             {room ? `${room.category} · ${room.floor}` : '-'}
                           </p>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular font-semibold text-slate-900 whitespace-nowrap">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {item.quantity} {item.unit}
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top">
                           <span
                             className={`text-xs font-semibold ${
                               item.condition === 'Baik'
-                                ? 'text-emerald-700'
+                                ? 'text-emerald-700 dark:text-emerald-300'
                                 : item.condition === 'Perlu Perawatan'
-                                ? 'text-amber-700'
-                                : 'text-rose-700'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-rose-700 dark:text-rose-400'
                             }`}
                           >
                             {item.condition}
@@ -1196,10 +1196,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <span
                               className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                                 bucket === 'OVERDUE'
-                                  ? 'bg-rose-100 text-rose-800'
+                                  ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300'
                                   : bucket === 'DUE_SOON'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-emerald-100 text-emerald-800'
+                                  ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
+                                  : 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300'
                               }`}
                             >
                               {bucket === 'OVERDUE'
@@ -1208,25 +1208,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                 ? 'Due Soon'
                                 : 'Aman'}
                             </span>
-                            <span className="font-mono-tabular text-[11px] text-slate-700">
+                            <span className="font-mono-tabular text-[11px] text-slate-700 dark:text-slate-200">
                               {formatDateID(item.nextMaintenanceDate)}
                             </span>
                           </div>
                           <p
                             className={`mt-0.5 text-[11px] font-medium leading-snug break-words ${
                               bucket === 'OVERDUE'
-                                ? 'text-rose-700'
+                                ? 'text-rose-700 dark:text-rose-400'
                                 : bucket === 'DUE_SOON'
-                                ? 'text-amber-700'
-                                : 'text-slate-500'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-slate-500 dark:text-slate-400'
                             }`}
                           >
                             {mStatus.label}
                           </p>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular text-xs font-semibold text-slate-800 whitespace-nowrap">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                           {item.isLegacyAsset && item.unitPrice === 0 ? (
-                            <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                            <span className="inline-flex items-center rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/70 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
                               Aset Lama
                             </span>
                           ) : (

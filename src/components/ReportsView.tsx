@@ -846,7 +846,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
                 Ekspor Laporan Otomatis (A4 Portrait PDF &amp; Excel)
               </h1>
-              <p className="mt-1 text-xs text-slate-600 leading-relaxed max-w-3xl">
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Format PDF dicetak dalam kertas A4 Portrait lengkap dengan kop sekolah, kolom pilihan Anda, ringkasan total, nomor halaman, dan blok tanda tangan pejabat.
               </p>
             </div>
@@ -1358,8 +1358,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Live Preview Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        <div className="border-b border-slate-100 dark:border-slate-800 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               Pratinjau Data Laporan ({activeColCount} Kolom)
@@ -1451,7 +1451,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               {/* Desktop Table for Room Summary Preview */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-100">
                     <tr>
                       {selectedRoomCols.map((colKey) => {
                         const col = roomColMap.get(colKey);
@@ -1468,11 +1468,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       })}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
                     {sortedLocations.map((loc, idx) => {
                       const rItems = items.filter((i) => i.locationId === loc.id);
                       return (
-                        <tr key={loc.id} className="hover:bg-slate-50/70 transition-colors">
+                        <tr key={loc.id} className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80 transition-colors">
                           {selectedRoomCols.map((colKey) => {
                             const col = roomColMap.get(colKey);
                             const rawVal = getRoomCellText(colKey, loc, idx, rItems, false);
@@ -1487,12 +1487,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                     : ''
                                 } ${
                                   colKey === 'code'
-                                    ? 'font-mono-tabular font-semibold text-teal-700 whitespace-nowrap'
+                                    ? 'font-mono-tabular font-semibold text-teal-700 dark:text-teal-300 whitespace-nowrap'
                                     : colKey === 'name'
-                                    ? 'font-medium text-slate-900'
+                                    ? 'font-medium text-slate-900 dark:text-slate-100'
                                     : colKey === 'brokenUnits' && Number(rawVal) > 0
-                                    ? 'text-rose-700 font-bold'
-                                    : 'text-slate-600'
+                                    ? 'text-rose-700 dark:text-rose-400 font-bold'
+                                    : 'text-slate-600 dark:text-slate-300'
                                 }`}
                               >
                                 {displayVal}
@@ -1503,7 +1503,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       );
                     })}
                   </tbody>
-                  <tfoot className="bg-teal-50/80 border-t-2 border-teal-200 text-xs sm:text-sm font-bold text-teal-900">
+                  <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
                     <tr>
                       {selectedRoomCols.map((colKey, idx) => {
                         const col = roomColMap.get(colKey);
@@ -1599,7 +1599,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {/* Desktop Table for Item Report Preview */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-100">
                   <tr>
                     {selectedItemCols.map((colKey) => {
                       const col = itemColMap.get(colKey);
@@ -1616,11 +1616,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
                   {previewItems.map((item, idx) => {
                     const room = locationMap.get(item.locationId);
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={item.id} className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80 transition-colors">
                         {selectedItemCols.map((colKey) => {
                           const col = itemColMap.get(colKey);
                           const rawVal = getItemCellText(
@@ -1640,10 +1640,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           const condBadge =
                             colKey === 'condition'
                               ? item.condition === 'Baik'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                                 : item.condition === 'Perlu Perawatan'
-                                ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                                ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                                : 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                               : null;
                           return (
                             <td
@@ -1654,10 +1654,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                   : ''
                               } ${
                                 colKey === 'code'
-                                  ? 'font-mono-tabular font-semibold text-teal-700 whitespace-nowrap'
+                                  ? 'font-mono-tabular font-semibold text-teal-700 dark:text-teal-300 whitespace-nowrap'
                                   : colKey === 'name'
-                                  ? 'font-medium text-slate-900'
-                                  : 'text-slate-600'
+                                  ? 'font-medium text-slate-900 dark:text-slate-100'
+                                  : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {condBadge ? (
@@ -1676,7 +1676,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-teal-50/80 border-t-2 border-teal-200 text-xs sm:text-sm font-bold text-teal-900">
+                <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
                   <tr>
                     {selectedItemCols.map((colKey, idx) => {
                       const col = itemColMap.get(colKey);

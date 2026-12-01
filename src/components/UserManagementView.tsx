@@ -345,7 +345,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   };
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5 w-full">
       {/* Header & Spreadsheet / AppSheet Overview */}
       <section className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/75 via-white to-indigo-50/40 p-5 sm:p-6 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

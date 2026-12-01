@@ -24,59 +24,59 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   beranda: {
-    title: 'Tangkapan Layar: Beranda, Navigasi Mobile 5-Tombol, Logo Besar & Kartu Sinkron',
+    title: 'Tangkapan Layar: Beranda Full 1 Layar, Navigasi 5-Tombol & Kartu Sinkron',
     caption:
-      'Logo di sidebar tampil besar sejajar teks, kartu Sinkronisasi Spreadsheet berada di atas Pindai QR, header ringkas, Sebaran Nilai tanpa terpotong, serta bilah navigasi bawah 5-tombol (Beranda, Aset, Lokasi, Laporan, Menu) di layar HP.',
+      'Seluruh halaman menyesuaikan lebar penuh 1 layar. Logo di sidebar tampil besar sejajar teks, kartu Sinkronisasi Spreadsheet berada di atas Pindai QR, header ringkas, Sebaran Nilai tanpa terpotong, serta bilah navigasi bawah 5-tombol di layar HP.',
     callouts: [
       '[1] Sidebar: Logo Besar Seimbang Teks + Kartu Sinkronisasi Sheet di Atas Tombol Pindai QR',
-      '[2] Bilah Atas Ringkas + Total Semua Aset di Semua Ruangan & 4 Kartu KPI Utama',
+      '[2] Tampilan Full 1 Layar + Total Semua Aset di Semua Ruangan & 4 Kartu KPI Utama',
       '[3] Card Sebaran Nilai Anti-Terpotong + Navigasi Bawah Mobile 5-Tombol & Laci Bawah',
     ],
   },
   lokasi: {
-    title: 'Tangkapan Layar: Lokasi (Action ▾ 44px), Tampilan Kartu HP & Impor Excel Akurat',
+    title: 'Tangkapan Layar: Lokasi (Action ▾ 44px), Tabel Mode Gelap & Impor Excel Akurat',
     caption:
-      'Seluruh aksi ruangan (Lihat Aset, Edit, Salin, QR, PDF, Hapus) diringkas dalam 1 tombol Action ▾ (44px penuh di HP). Pembacaan kolom Excel memprioritaskan judul persis (Nama/Kode Ruangan vs ID Ruangan) dan aman diunggah ulang setelah penghapusan.',
+      'Seluruh aksi ruangan diringkas dalam 1 tombol Action ▾ (44px penuh di HP) dengan tabel penuh 1 layar berkontras jelas di Mode Terang maupun Mode Gelap. Impor ulang Excel memprioritaskan judul persis dan aman pasca penghapusan.',
     callouts: [
       '[1] Bilah Cari (Nama, Kode, PIC) + Pindai QR, Grid 2-Tombol Mobile & Aksi Massal',
-      '[2] 1 Tombol "Action ▾" Terpadu (Kartu Vertikal HP) + Impor Ulang Excel Anti-Salah Lewat',
-      '[3] Penanda "Baru" di Baris Teratas, Kontrol Batas Data & Laci Bawah Mobile',
+      '[2] 1 Tombol "Action ▾" Terpadu + Tabel Mode Terang/Gelap Kontras Tinggi',
+      '[3] Penanda "Baru" di Baris Teratas, Impor Ulang Excel & Laci Bawah Mobile',
     ],
   },
   aset: {
-    title: 'Tangkapan Layar: Daftar Aset (Action ▾), Harga Rupiah Excel & Kartu Mobile 44px',
+    title: 'Tangkapan Layar: Daftar Aset Full Layar, Tabel Kontras & Kartu Servis PDF Rapi',
     caption:
-      'Menu Aset menampilkan 1 tombol Action ▾ terpadu (tinggi 44px di kartu HP), Aksi Massal bergaya laci bawah, Input Cepat s.d. 3 Tahun, serta impor Excel akurat untuk format harga Rupiah ("Rp 1.500.000,-") dan kolom "Ruangan" vs "ID Ruangan".',
+      'Menu Aset menampilkan tabel full 1 layar berkontras jelas (Mode Terang & Gelap), 1 tombol Action ▾ terpadu (tinggi 44px di HP), Input Cepat s.d. 3 Tahun, Kartu Servis PDF anti-tumpuk, serta impor Excel Rupiah akurat.',
     callouts: [
       '[1] Grid Tombol Mobile + Aksi Massal, Cetak Barcode T&J 121, Input Cepat (3 Thn) & Tambah Aset',
-      '[2] Filter Tanggal & Nilai Perolehan, Ruangan, Kondisi & Status Perawatan',
-      '[3] 1 Tombol "Action ▾" Terpadu + Impor Excel Rupiah & Re-Upload Bersih Pasca Hapus',
+      '[2] Tabel Kontras Mode Gelap/Terang + Filter Tanggal, Nilai, Kondisi & Status Perawatan',
+      '[3] 1 Tombol "Action ▾" (Kartu Servis PDF Rapi) + Impor Excel Rupiah & Re-Upload Bersih',
     ],
   },
   'qr-tj121': {
     title: 'Tangkapan Layar: Pindai QR Kamera/Galeri & Cetak Stiker T&J No. 121 (Stabil di HP)',
     caption:
-      'Pemindai QR via kamera maupun unggah foto galeri (dengan pesan error jelas jika foto tidak terbaca), pencetakan massal stiker Tom & Jerry No. 121 / A4 dengan slot awal 1–10, serta unduhan PDF/PNG stabil di HP maupun desktop.',
+      'Pemindai QR via kamera maupun unggah foto galeri (dengan pesan error jelas jika foto tidak terbaca), pencetakan massal stiker Tom & Jerry No. 121 / A4 tanpa teks terpotong, serta unduhan PDF/PNG stabil di HP maupun desktop.',
     callouts: [
       '[1] Pilih Data Barcode, Format Kertas (T&J 121 / A4) & Pindai QR Kamera / Galeri Ber-Validasi',
       '[2] Pratinjau Grid 10 Stiker Tom & Jerry No. 121 dengan Penomoran Slot Awal 1–10',
-      '[3] Unduh PDF Multi-Lembar & PNG 254 DPI (Simpan Biner Stabil HP/Desktop) & Cetak',
+      '[3] Unduh PDF Multi-Lembar Anti-Tumpuk & PNG 254 DPI (Stabil HP/Desktop) & Cetak',
     ],
   },
   spreadsheet: {
-    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Apps Script v2.3 & Excel 5-Tab Bersih',
+    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Apps Script v2.3 & AppSheet Trigger',
     caption:
-      'Kelola Database di dropdown Pengaturan mendukung interval auto-kirim bebas, Apps Script v2.3 (format teks "@" Kode, Tanggal, No. WA 08), hasil Cek Koneksi di bawah tombol, serta Unduh Excel Kosongan & Database dengan pembacaan Rupiah akurat.',
+      'Kelola Database full layar mendukung interval auto-kirim bebas, Apps Script v2.3 (format teks "@" Kode, Tanggal, No. WA 08 + onSpreadsheetChangeForAppSheet untuk AppSheet), hasil Cek Koneksi di bawah tombol, serta Unduh Excel Kosongan 5-Tab.',
     callouts: [
       '[1] Pengaturan Interval Auto-Kirim Bebas (Menit / Jam / 0 = Manual) + Preset Cepat',
-      '[2] Link Spreadsheet MAS.T3R, Apps Script v2.3 & Hasil Cek Koneksi Langsung di Bawah Tombol',
+      '[2] Link Spreadsheet MAS.T3R, Apps Script v2.3 (Support AppSheet) & Hasil Cek Koneksi',
       '[3] Unduh Excel Kosongan 5-Tab & Excel Database (Stabil di HP + Siap Restore Case-Insensitive)',
     ],
   },
   pengaturan: {
-    title: 'Tangkapan Layar: Pengaturan Umum Responsif 375px, Upload Barcode TTD & Push PWA',
+    title: 'Tangkapan Layar: Pengaturan Umum Responsif, Tema Gelap & Upload Barcode TTD',
     caption:
-      'Dropdown Pengaturan dengan tata letak responsif hingga layar ponsel 375px (kolom prefix & nomor urut otomatis tersusun rapi tanpa tumpang-tindih), Tema Gelap penuh, serta Upload Barcode TTD (PNG/JPG) atau QR otomatis.',
+      'Dropdown Pengaturan dengan tata letak full 1 layar & responsif hingga layar ponsel 375px (kolom prefix & nomor urut otomatis tersusun rapi), Tema Gelap penuh menyeluruh, serta Upload Barcode TTD (PNG/JPG) atau QR otomatis.',
     callouts: [
       '[1] Pengaturan Umum Ringkas, Identitas Sekolah, Tema Gelap & Notifikasi Push PWA',
       '[2] Logo Kustom (Setelah Login) & Prefix Kode Responsif 375px (Deteksi Nomor Tertinggi)',
@@ -88,7 +88,7 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     caption:
       'Tambah/Edit akun dan Reset Password tampil nyaman sebagai dialog laci bawah (bottom-sheet) 44px di HP dengan Cek Password & WA 08 terjaga. Penghapusan akun selesai 1 klik konfirmasi, sementara ikon Profil mengatur pengirim Laporan.',
     callouts: [
-      '[1] 4 Peran RBAC & Sinkron 9 Kolom Pengguna Spreadsheet MAS.T3R (WA Format Teks)',
+      '[1] 4 Peran RBAC & Sinkron 9 Kolom Pengguna Spreadsheet/AppSheet (WA Format Teks)',
       '[2] Modal Laci Bawah HP (44px) + Cek Password + Hapus Akun Langsung 1-Klik',
       '[3] Menu Ikon Pengguna (Sebelah Pengaturan): Edit Profil, WA & Ubah Password',
     ],
@@ -104,13 +104,13 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   laporan: {
-    title: 'Tangkapan Layar: Laporan A4 (2 Baris Tombol), Konfirmasi Laci Bawah & WA HTTPS',
+    title: 'Tangkapan Layar: Laporan A4 PDF Anti-Tumpuk, Konfirmasi Laci Bawah & WA HTTPS',
     caption:
-      'Menata Unduh PDF, Unduh Excel, Kirim Email, dan Kirim WhatsApp menjadi 2 baris di kanan dengan Barcode TTD upload/otomatis, dialog konfirmasi bergaya laci bawah di HP sebelum proses, dan validasi proxy WA Gateway HTTPS.',
+      'Laporan PDF A4 Portrait (Normal / 1 Lembar) dengan tata letak dinamis anti-tumpuk pada kop, tabel, ringkasan, dan 3 blok TTD pejabat, tombol 2 baris sebelah kanan, dialog konfirmasi laci bawah HP, dan proxy WA Gateway HTTPS.',
     callouts: [
-      '[1] Tombol Aksi Laporan: Rekap Ruangan, Barcode T&J 121, Kirim Email / WA & Pejabat TTD',
+      '[1] Tombol Aksi Laporan: Rekap Ruangan PDF Rapi, Barcode T&J 121, Kirim Email/WA & TTD',
       '[2] 2 Baris Tombol Kanan + Dialog Konfirmasi Laci Bawah (44px) Sebelum Cetak / Kirim',
-      '[3] Pratinjau Laporan + 3 TTD Pejabat & Proxy Server WA Gateway HTTPS Tervalidasi',
+      '[3] Pratinjau Laporan Full Layar + 3 TTD Pejabat & PDF A4 Anti-Tumpuk',
     ],
   },
 };
@@ -275,10 +275,7 @@ export async function renderGuideChapterScreenshot(
     ctx.fillStyle = c;
     ctx.fill();
   });
-  const displaySchool =
-    settings.schoolName && !settings.schoolName.toLowerCase().includes('citra raya')
-      ? settings.schoolName
-      : 'Sekolah Tarakanita';
+  const displaySchool = settings.schoolName || 'Sekolah Tarakanita';
   ctx.fillStyle = '#cbd5e1';
   ctx.font = '600 12px Inter, system-ui, sans-serif';
   ctx.fillText(
@@ -1094,12 +1091,12 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, exAstX, astFootY, halfAstW, 84, 11, '#ecfdf5', '#6ee7b7', 1.2);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Pembacaan Excel Harga Rupiah & Kolom Ruangan Presisi', exAstX + 14, astFootY + 20);
+    ctx.fillText('Mode Gelap Kontras Tinggi, Kartu Servis & Excel Rupiah Presisi', exAstX + 14, astFootY + 20);
     ctx.fillStyle = '#047857';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Format "Rp 1.500.000,-" & desimal koma ("2.750.500,50") dibaca persis tanpa salah kali.', exAstX + 14, astFootY + 40);
-    ctx.fillText('• Kolom "Ruangan" diprioritaskan agar tidak tertukar dengan kolom "ID Ruangan".', exAstX + 14, astFootY + 57);
-    ctx.fillText('• Mendukung Ruangan Cadangan otomatis & laporan rinci jika ada baris dilewati.', exAstX + 14, astFootY + 73);
+    ctx.fillText('• Tabel Daftar Aset tampil kontras nyaman di Mode Terang & Gelap (tanpa baris putih silau).', exAstX + 14, astFootY + 40);
+    ctx.fillText('• Format "Rp 1.500.000,-" dibaca persis, kolom "Ruangan" prioritas, & Ruangan Cadangan otomatis.', exAstX + 14, astFootY + 57);
+    ctx.fillText('• Cetak Kartu Servis PDF A4 & halaman menyesuaikan full 1 layar desktop secara proporsional.', exAstX + 14, astFootY + 73);
   } else if (sectionId === 'qr-tj121') {
     roundRect(ctx, mcX, bodyY, mcW, 474, 13, '#ffffff', '#cbd5e1', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1238,10 +1235,10 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, spFootY, mcW, 58, 11, '#f0fdfa', '#5eead4', 1.2);
     ctx.fillStyle = '#134e4a';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Ekspor Stabil HP, Validasi Rupiah & Restore 5-Tab Fleksibel', mcX + 14, spFootY + 21);
+    ctx.fillText('Apps Script v2.3, Trigger Google AppSheet & Ekspor Excel 5-Tab Stabil', mcX + 14, spFootY + 21);
     ctx.fillStyle = '#0f766e';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Unduh Excel (.xlsx) aman di browser HP tanpa terpotong.   ·   • Mendukung pembacaan harga Rupiah, header persis & Restore 5-Tab case-insensitive (Aset/Barang, Users).', mcX + 14, spFootY + 42);
+    ctx.fillText('• Trigger onSpreadsheetChangeForAppSheet melengkapi ID, teks (@), tanggal & default saat input dari AppSheet.   ·   • Unduh Excel aman & Restore 5-tab fleksibel.', mcX + 14, spFootY + 42);
   } else if (sectionId === 'pengaturan') {
     roundRect(ctx, mcX, bodyY, mcW, 136, 12, '#fff1f2', '#fecdd3', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1626,10 +1623,10 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, repFootY, mcW, 58, 11, '#f5f3ff', '#c4b5fd', 1.2);
     ctx.fillStyle = '#4c1d95';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Laci Bawah HP (44px) & Validasi Proxy Server WA Gateway HTTPS', mcX + 14, repFootY + 21);
+    ctx.fillText('PDF A4 Anti-Tumpuk, Laci Bawah HP (44px) & Validasi WA Gateway HTTPS', mcX + 14, repFootY + 21);
     ctx.fillStyle = '#5b21b6';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Dialog konfirmasi cetak, unduh & kirim WA/Email tampil sebagai bottom-sheet nyaman di HP.   ·   • Proxy WA Gateway hanya mengizinkan endpoint HTTPS domain publik.', mcX + 14, repFootY + 42);
+    ctx.fillText('• Kop, tabel, ringkasan & 3 TTD PDF diukur dinamis tanpa teks menumpuk.   ·   • Dialog konfirmasi bottom-sheet HP & proxy WA Gateway HTTPS domain publik.', mcX + 14, repFootY + 42);
   }
 
   return canvas.toDataURL('image/png');

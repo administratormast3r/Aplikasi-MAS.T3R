@@ -206,7 +206,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
   const zoomedUrl = zoomedSectionId ? screenshots[zoomedSectionId] : undefined;
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5 w-full">
       {/* Header & Download PDF Action */}
       <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/75 via-white to-teal-50/50 p-6 sm:p-8 text-center space-y-4">
         <div className="flex flex-col items-center justify-center space-y-3.5">
@@ -217,12 +217,12 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="space-y-1 max-w-2xl">
+          <div className="space-y-1 max-w-3xl">
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
               Buku Panduan Pengguna {settings.appName}
             </h1>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan berurutan dari awal hingga akhir ({settings.schoolName}) beserta tangkapan layar beranotasi terbaru untuk tampilan Web Desktop &amp; Handphone (navigasi bawah 5-tombol + Menu &amp; dialog laci bawah 44px): Halaman Login (Logo tetap MAS.T3R, auto-hide tab Link Sheet &amp; WA Gateway HTTPS beserta tata caranya), Sidebar &amp; Beranda, Manajemen Lokasi &amp; Aset (1 tombol Action ▾, impor ulang Excel Rupiah akurat pasca penghapusan + Ruangan Cadangan &amp; detail skip, Interval 3 Tahun, Kartu Servis), Pindai QR Kamera/Galeri &amp; T&amp;J 121, Kelola Database (Apps Script v2.3 &amp; Excel Kosongan 5-Tab), Pejabat Barcode TTD, Pengguna &amp; Hapus Akun 1-Klik, Backup/Restore (.json/.xlsx), hingga Laporan Resmi A4 (2 baris tombol kanan &amp; konfirmasi cetak/kirim).
+              Panduan berurutan dari awal hingga akhir ({settings.schoolName}) beserta tangkapan layar beranotasi terbaru untuk tampilan penuh 1 layar Desktop &amp; Handphone (navigasi bawah 5-tombol + Menu &amp; dialog laci bawah 44px): Halaman Login (Logo tetap MAS.T3R, auto-hide tab Link Sheet &amp; WA Gateway HTTPS), Sidebar &amp; Beranda, Manajemen Lokasi &amp; Aset (1 tombol Action ▾, tabel berkontras di Mode Gelap &amp; Terang, impor ulang Excel Rupiah akurat, Interval 3 Tahun, Kartu Servis PDF rapi), Pindai QR Kamera/Galeri &amp; T&amp;J 121, Kelola Database (Apps Script v2.3 + Trigger AppSheet &amp; Excel Kosongan 5-Tab), Pejabat Barcode TTD, Pengguna &amp; Hapus Akun 1-Klik, Backup/Restore (.json/.xlsx), hingga Laporan Resmi A4 PDF anti-tumpuk.
             </p>
           </div>
           <button

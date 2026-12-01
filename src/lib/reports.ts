@@ -20,6 +20,7 @@ import {
 } from './utils';
 import { saveBytesFile } from './fileDownload';
 import { createDefaultReportSignatures, DEFAULT_LOGO_PATH } from '../data/seedData';
+import { sanitizePdfText } from './pdfText';
 
 export interface ReportContext {
   mode: ReportMode;
@@ -560,6 +561,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
   const marginX = 14;
+  const usableWidth = pageWidth - marginX * 2; // 182mm
   let startX = marginX;
 
   if (isSinglePage) {
@@ -575,6 +577,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   const logoSrc = ctx.settings.customLogo || DEFAULT_LOGO_PATH;
   const resolvedLogo = await loadImageForPdf(logoSrc);
   const logoTop = isSinglePage ? 12 : 11;
+  let logoBottom = logoTop;
   if (resolvedLogo) {
     try {
       const box = isSinglePage ? 14 : 15;
@@ -590,48 +593,88 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         drawH
       );
       startX = marginX + (isSinglePage ? 17.5 : 19);
+      logoBottom = logoTop + box;
     } catch {
       startX = marginX;
     }
   }
 
+  const safeAppName = sanitizePdfText(ctx.settings.appName || 'MAS.T3R');
+  const safeSchoolName = sanitizePdfText(ctx.settings.schoolName || safeAppName);
+  const safeSchoolSub = sanitizePdfText(ctx.settings.schoolSubtitle || safeAppName);
+  const headerMaxW = Math.max(70, pageWidth - marginX - startX);
+
+  const schoolNameSize = isSinglePage ? 11.8 : 12.2;
+  const schoolSubSize = isSinglePage ? 8.2 : 8.5;
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(isSinglePage ? 12 : 12.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text(ctx.settings.schoolName || ctx.settings.appName, startX, isSinglePage ? 16.5 : 16);
+  doc.setFontSize(schoolNameSize);
+  const schoolNameLines = doc.splitTextToSize(safeSchoolName, headerMaxW) as string[];
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(isSinglePage ? 8.2 : 8.5);
+  doc.setFontSize(schoolSubSize);
+  const schoolSubLines = doc.splitTextToSize(safeSchoolSub, headerMaxW) as string[];
+  const printDateLines = doc.splitTextToSize(
+    sanitizePdfText(`Dicetak pada: ${formatDateID(todayISO())} · Aplikasi: ${safeAppName}`),
+    headerMaxW
+  ) as string[];
+
+  let kopY = isSinglePage ? 16 : 15.8;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(schoolNameSize);
+  doc.setTextColor(15, 23, 42);
+  doc.text(schoolNameLines, startX, kopY);
+  kopY += schoolNameLines.length * 4.5 + 0.4;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(schoolSubSize);
   doc.setTextColor(71, 85, 105);
-  doc.text(ctx.settings.schoolSubtitle || ctx.settings.appName, startX, isSinglePage ? 20.8 : 21);
-  doc.text(
-    `Dicetak pada: ${formatDateID(todayISO())} · Aplikasi: ${ctx.settings.appName}`,
-    startX,
-    isSinglePage ? 24.8 : 25.5
-  );
+  doc.text(schoolSubLines, startX, kopY);
+  kopY += schoolSubLines.length * 3.7 + 0.4;
+
+  doc.text(printDateLines, startX, kopY);
+  const headerTextBottom = kopY + (printDateLines.length - 1) * 3.6;
 
   doc.setDrawColor(13, 148, 136);
   doc.setLineWidth(0.6);
-  const dividerY = isSinglePage ? 28.5 : 29.5;
+  const dividerY = Math.max(
+    isSinglePage ? 28.5 : 29.5,
+    headerTextBottom + 2.2,
+    logoBottom + 2.2
+  );
   doc.line(marginX, dividerY, pageWidth - marginX, dividerY);
 
+  const titleFontSize = isSinglePage ? 9.8 : 10.4;
+  const subFontSize = isSinglePage ? 8.0 : 8.4;
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(isSinglePage ? 10 : 10.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text(meta.title, marginX, isSinglePage ? 34 : 36);
+  doc.setFontSize(titleFontSize);
+  const titleLines = doc.splitTextToSize(sanitizePdfText(meta.title), usableWidth) as string[];
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(isSinglePage ? 8 : 8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(meta.subtitle, marginX, isSinglePage ? 38.5 : 41);
+  doc.setFontSize(subFontSize);
+  const subtitleLines = doc.splitTextToSize(
+    sanitizePdfText(meta.subtitle),
+    usableWidth
+  ) as string[];
 
-  const tableStartY = isSinglePage ? 42 : 45;
+  let metaY = dividerY + 5.0;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(titleFontSize);
+  doc.setTextColor(15, 23, 42);
+  doc.text(titleLines, marginX, metaY);
+  metaY += titleLines.length * 4.2 + 0.6;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(subFontSize);
+  doc.setTextColor(71, 85, 105);
+  doc.text(subtitleLines, marginX, metaY);
+  const metaBottomY = metaY + (subtitleLines.length - 1) * 3.7;
+
+  const tableStartY = metaBottomY + 3.2;
   const footerLineY = isSinglePage ? pageHeight - 15 : pageHeight - 11.5;
   const footerTextY = isSinglePage ? pageHeight - 11.5 : pageHeight - 7.5;
-  const bottomLimitY = isSinglePage ? footerLineY - 2 : pageHeight - 14;
-  const maxFinalYNormal = bottomLimitY - 58;
-  const maxFinalYCompact = bottomLimitY - 43;
-  let useCompactBottom = false;
+  const bottomLimitY = isSinglePage ? footerLineY - 2.5 : pageHeight - 14;
 
   const sortedLocations = [...ctx.locations].sort((a, b) =>
     a.code.localeCompare(b.code, 'id') || a.name.localeCompare(b.name, 'id')
@@ -640,12 +683,185 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   const totalQtyAll = meta.filteredItems.reduce((acc, i) => acc + i.quantity, 0);
   const totalValAll = meta.filteredItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
 
+  // Pre-compute Summary & Signature exact dimensions so single-page scaling reserves accurate space
+  const goodUnitsSummary = meta.filteredItems
+    .filter((i) => i.condition === 'Baik')
+    .reduce((acc, i) => acc + i.quantity, 0);
+  const careUnitsSummary = meta.filteredItems
+    .filter((i) => i.condition === 'Perlu Perawatan')
+    .reduce((acc, i) => acc + i.quantity, 0);
+  const brokenUnitsSummary = meta.filteredItems
+    .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
+    .reduce((acc, i) => acc + i.quantity, 0);
+
+  const showPriceInfo =
+    ctx.mode === 'room-summary'
+      ? getEffectiveRoomColumns(ctx).includes('totalValue')
+      : getEffectiveItemColumns(ctx).includes('unitPrice') ||
+        getEffectiveItemColumns(ctx).includes('totalValue');
+
+  const priceSuffix = showPriceInfo ? ` · Nilai: ${formatRupiah(totalValAll)}` : '';
+  const summaryLine = sanitizePdfText(
+    ctx.mode === 'room-summary'
+      ? `Rekapitulasi: ${sortedLocations.length} ruangan · ${meta.filteredItems.length} jenis aset · ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
+      : `Rekapitulasi: ${meta.filteredItems.length} entri aset · Total ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
+  );
+
+  const measureSummaryLayout = (compact: boolean) => {
+    const fontSize = compact ? 7.2 : 8.1;
+    const lineH = compact ? 3.5 : 3.9;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(fontSize);
+    const lines = doc.splitTextToSize(summaryLine, usableWidth - 6) as string[];
+    const boxHeight = Math.max(compact ? 8 : 10, 3.6 + lines.length * lineH + 2.4);
+    const gap = compact ? 2.5 : isSinglePage ? 4.0 : 5.5;
+    return { fontSize, lineH, lines, boxHeight, gap };
+  };
+
+  const sigConfig = {
+    ...createDefaultReportSignatures(),
+    ...(ctx.settings.reportSignatures ?? {}),
+  };
+
+  const cityLabel = sigConfig.reportCity?.trim() || '';
+  const dateSignatureHeading = sanitizePdfText(
+    cityLabel ? `${cityLabel}, ${formatDateID(todayISO())}` : formatDateID(todayISO())
+  );
+
+  const colWidth = usableWidth / 3; // ~60.6mm
+  const colCenters = [
+    marginX + colWidth * 0.5,
+    marginX + colWidth * 1.5,
+    marginX + colWidth * 2.5,
+  ];
+  const sigTextMaxW = colWidth - 5;
+
+  interface MeasuredSigColumn {
+    centerX: number;
+    topLines: string[];
+    roleLines: string[];
+    hasPersonName: boolean;
+    nameLines: string[];
+    nameMaxLineW: number;
+    nipLines: string[];
+  }
+
+  const measureSignatureBlock = (compact: boolean) => {
+    const sigFontSize = compact ? 7.3 : 8.1;
+    const nipFontSize = compact ? 6.5 : 7.1;
+    const sigLineH = compact ? 3.4 : 3.8;
+    const nipLineH = compact ? 3.1 : 3.4;
+
+    const rawCols = [
+      {
+        centerX: colCenters[0],
+        topLine: 'Mengetahui,',
+        roleLine: 'Kepala Sekolah',
+        personName: sigConfig.principalName,
+        personNip: sigConfig.principalNip,
+      },
+      {
+        centerX: colCenters[1],
+        topLine: 'Menyetujui,',
+        roleLine: 'Wakil Kepsek Bid. Sarpras',
+        personName: sigConfig.vicePrincipalSarprasName,
+        personNip: sigConfig.vicePrincipalNip,
+      },
+      {
+        centerX: colCenters[2],
+        topLine: dateSignatureHeading,
+        roleLine: 'Admin Input Sarana Prasarana',
+        personName: sigConfig.adminSarprasName,
+        personNip: sigConfig.adminSarprasNip,
+      },
+    ];
+
+    const measuredCols: MeasuredSigColumn[] = rawCols.map((c) => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(sigFontSize);
+      const topLines = doc.splitTextToSize(sanitizePdfText(c.topLine), sigTextMaxW) as string[];
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(sigFontSize);
+      const roleLines = doc.splitTextToSize(sanitizePdfText(c.roleLine), sigTextMaxW) as string[];
+
+      const cleanName = sanitizePdfText(c.personName).trim();
+      const hasPersonName = Boolean(cleanName);
+      const displayName = hasPersonName ? cleanName : '........................................';
+      const nameLines = doc.splitTextToSize(displayName, sigTextMaxW) as string[];
+      const nameMaxLineW = Math.max(0, ...nameLines.map((ln) => doc.getTextWidth(ln)));
+
+      const cleanNip = sanitizePdfText(c.personNip).trim();
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(nipFontSize);
+      const nipLines = cleanNip
+        ? (doc.splitTextToSize(`NIP/NIK. ${cleanNip}`, sigTextMaxW) as string[])
+        : [];
+
+      return {
+        centerX: c.centerX,
+        topLines,
+        roleLines,
+        hasPersonName,
+        nameLines,
+        nameMaxLineW,
+        nipLines,
+      };
+    });
+
+    const maxTopLines = Math.max(1, ...measuredCols.map((m) => m.topLines.length));
+    const maxRoleLines = Math.max(1, ...measuredCols.map((m) => m.roleLines.length));
+    const maxNameLines = Math.max(1, ...measuredCols.map((m) => m.nameLines.length));
+    const maxNipLines = Math.max(0, ...measuredCols.map((m) => m.nipLines.length));
+
+    const roleOffset = maxTopLines * sigLineH + 0.6;
+    const areaOffset = roleOffset + maxRoleLines * sigLineH + (compact ? 1.5 : 2.2);
+    const areaHeight = compact ? 13.5 : 19.5;
+    const nameOffset = areaOffset + areaHeight + (compact ? 3.2 : 4.2);
+    const nameBottomOffset = nameOffset + (maxNameLines - 1) * sigLineH;
+    const underlineOffset = nameBottomOffset + 1.2;
+    const nipOffset = underlineOffset + (compact ? 3.4 : 3.9);
+    const blockHeight =
+      maxNipLines > 0
+        ? nipOffset + (maxNipLines - 1) * nipLineH + 1.5
+        : underlineOffset + 2.0;
+    const gap = compact ? 3.0 : isSinglePage ? 4.5 : 7.5;
+
+    return {
+      sigFontSize,
+      nipFontSize,
+      sigLineH,
+      measuredCols,
+      roleOffset,
+      areaOffset,
+      areaHeight,
+      nameOffset,
+      underlineOffset,
+      nipOffset,
+      blockHeight,
+      gap,
+    };
+  };
+
+  const summaryNormal = measureSummaryLayout(false);
+  const summaryCompact = measureSummaryLayout(true);
+  const sigNormal = measureSignatureBlock(false);
+  const sigCompact = measureSignatureBlock(true);
+
+  const maxFinalYNormal =
+    bottomLimitY -
+    (summaryNormal.gap + summaryNormal.boxHeight + sigNormal.gap + sigNormal.blockHeight);
+  const maxFinalYCompact =
+    bottomLimitY -
+    (summaryCompact.gap + summaryCompact.boxHeight + sigCompact.gap + sigCompact.blockHeight);
+  let useCompactBottom = false;
+
   if (ctx.mode === 'room-summary') {
     const activeCols = getEffectiveRoomColumns(ctx);
     const colDefMap = new Map(ROOM_SUMMARY_COLUMNS.map((c) => [c.key, c]));
     const headers = activeCols.map((k) => {
       const def = colDefMap.get(k);
-      return def?.shortLabel || def?.label || k;
+      return sanitizePdfText(def?.shortLabel || def?.label || k);
     });
 
     let sumItemTypes = 0;
@@ -670,7 +886,9 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         .reduce((acc, i) => acc + i.quantity, 0);
       sumVal += roomItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
 
-      return activeCols.map((k) => String(getRoomCellText(k, room, index, roomItems, true)));
+      return activeCols.map((k) =>
+        sanitizePdfText(String(getRoomCellText(k, room, index, roomItems, true)))
+      );
     });
 
     const body =
@@ -694,7 +912,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       if (k === 'goodUnits') return String(sumGood);
       if (k === 'careUnits') return String(sumCare);
       if (k === 'brokenUnits') return String(sumBroken);
-      if (k === 'totalValue') return formatRupiah(sumVal);
+      if (k === 'totalValue') return sanitizePdfText(formatRupiah(sumVal));
       return '';
     });
     if (!footerRow.includes('TOTAL') && footerRow.length > 1) {
@@ -775,13 +993,15 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
     const colDefMap = new Map(ITEM_REPORT_COLUMNS.map((c) => [c.key, c]));
     const headers = activeCols.map((k) => {
       const def = colDefMap.get(k);
-      return def?.shortLabel || def?.label || k;
+      return sanitizePdfText(def?.shortLabel || def?.label || k);
     });
     const dataRows = meta.filteredItems.map((item, index) => {
       const room = locationMap.get(item.locationId);
       return activeCols.map((k) =>
-        String(
-          getItemCellText(k, item, index, room, ctx.settings.reminderDaysBefore, true)
+        sanitizePdfText(
+          String(
+            getItemCellText(k, item, index, room, ctx.settings.reminderDaysBefore, true)
+          )
         )
       );
     });
@@ -803,7 +1023,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       if (idx === 0) return '';
       if (k === 'name' || (idx === 1 && !activeCols.includes('name'))) return 'TOTAL';
       if (k === 'quantity') return `${totalQtyAll} unit`;
-      if (k === 'totalValue') return formatRupiah(totalValAll);
+      if (k === 'totalValue') return sanitizePdfText(formatRupiah(totalValAll));
       return '';
     });
     if (!footerRow.includes('TOTAL') && footerRow.length > 1) {
@@ -904,78 +1124,51 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   let cursorY =
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 60;
 
-  const summaryBoxHeight = useCompactBottom ? 8 : 11;
-  const summaryGap = useCompactBottom ? 2.5 : isSinglePage ? 4.5 : 6;
+  const activeSummary = useCompactBottom ? summaryCompact : summaryNormal;
+  const activeSig = useCompactBottom ? sigCompact : sigNormal;
   const pageBottomThreshold = isSinglePage ? bottomLimitY : pageHeight - 16;
 
-  if (cursorY + summaryGap + summaryBoxHeight > pageBottomThreshold) {
+  if (cursorY + activeSummary.gap + activeSummary.boxHeight > pageBottomThreshold) {
     doc.addPage();
     cursorY = 18;
   } else {
-    cursorY += summaryGap;
+    cursorY += activeSummary.gap;
   }
-
-  const goodUnitsSummary = meta.filteredItems
-    .filter((i) => i.condition === 'Baik')
-    .reduce((acc, i) => acc + i.quantity, 0);
-  const careUnitsSummary = meta.filteredItems
-    .filter((i) => i.condition === 'Perlu Perawatan')
-    .reduce((acc, i) => acc + i.quantity, 0);
-  const brokenUnitsSummary = meta.filteredItems
-    .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
-    .reduce((acc, i) => acc + i.quantity, 0);
 
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.3);
-  doc.roundedRect(marginX, cursorY, pageWidth - marginX * 2, summaryBoxHeight, 1.5, 1.5, 'FD');
-
-  const showPriceInfo =
-    ctx.mode === 'room-summary'
-      ? getEffectiveRoomColumns(ctx).includes('totalValue')
-      : getEffectiveItemColumns(ctx).includes('unitPrice') ||
-        getEffectiveItemColumns(ctx).includes('totalValue');
+  doc.roundedRect(
+    marginX,
+    cursorY,
+    usableWidth,
+    activeSummary.boxHeight,
+    1.5,
+    1.5,
+    'FD'
+  );
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(useCompactBottom ? 7.2 : 8.2);
+  doc.setFontSize(activeSummary.fontSize);
   doc.setTextColor(15, 23, 42);
-  const priceSuffix = showPriceInfo ? ` · Nilai: ${formatRupiah(totalValAll)}` : '';
-  const summaryLine =
-    ctx.mode === 'room-summary'
-      ? `Rekapitulasi: ${sortedLocations.length} ruangan · ${meta.filteredItems.length} jenis aset · ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
-      : `Rekapitulasi: ${meta.filteredItems.length} entri aset · Total ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`;
-  doc.text(summaryLine, marginX + 3, cursorY + (useCompactBottom ? 5.2 : 6.7), {
-    maxWidth: pageWidth - marginX * 2 - 6,
-  });
-  cursorY += summaryBoxHeight;
+  doc.text(activeSummary.lines, marginX + 3, cursorY + (useCompactBottom ? 4.8 : 5.6));
+  cursorY += activeSummary.boxHeight;
 
-  // Signature Block (3 columns: Kepala Sekolah, Wakasek Bid. Sarpras, Admin Input Sarpras)
-  const sigConfig = {
-    ...createDefaultReportSignatures(),
-    ...(ctx.settings.reportSignatures ?? {}),
-  };
-
-  const sigBlockHeight = useCompactBottom ? 29 : isSinglePage ? 38 : 46;
-  const sigGap = useCompactBottom ? 3.5 : isSinglePage ? 5.5 : 8;
+  // Signature Block (3 synchronized columns: Kepala Sekolah, Wakasek Bid. Sarpras, Admin Input Sarpras)
   const sigBottomThreshold = isSinglePage ? bottomLimitY : pageHeight - 14;
 
-  if (cursorY + sigGap + sigBlockHeight > sigBottomThreshold) {
+  if (cursorY + activeSig.gap + activeSig.blockHeight > sigBottomThreshold) {
     doc.addPage();
     cursorY = 20;
   } else if (isSinglePage && doc.getNumberOfPages() === 1) {
-    // Balance framed single-page layout by anchoring signature block cleanly near bottom
-    cursorY = Math.max(cursorY + sigGap, bottomLimitY - sigBlockHeight);
+    // Balance framed single-page layout by anchoring signature block cleanly above footer
+    cursorY = Math.max(
+      cursorY + activeSig.gap,
+      bottomLimitY - activeSig.blockHeight
+    );
   } else {
-    cursorY += sigGap;
+    cursorY += activeSig.gap;
   }
-
-  const usableWidth = pageWidth - marginX * 2; // 182mm
-  const colWidth = usableWidth / 3;
-  const colCenters = [
-    marginX + colWidth * 0.5,
-    marginX + colWidth * 1.5,
-    marginX + colWidth * 2.5,
-  ];
 
   const [principalAsset, viceAsset, adminAsset] = await Promise.all([
     resolveSignatureAssetForPdf(
@@ -985,7 +1178,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       'Kepala Sekolah',
       sigConfig.principalName,
       sigConfig.principalNip,
-      ctx.settings.schoolName,
+      safeSchoolName,
       meta.title
     ),
     resolveSignatureAssetForPdf(
@@ -995,7 +1188,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       'Wakil Kepala Sekolah Bidang Sarana Prasarana',
       sigConfig.vicePrincipalSarprasName,
       sigConfig.vicePrincipalNip,
-      ctx.settings.schoolName,
+      safeSchoolName,
       meta.title
     ),
     resolveSignatureAssetForPdf(
@@ -1005,41 +1198,33 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       'Admin Input Sarana Prasarana',
       sigConfig.adminSarprasName,
       sigConfig.adminSarprasNip,
-      ctx.settings.schoolName,
+      safeSchoolName,
       meta.title
     ),
   ]);
 
-  const cityLabel = sigConfig.reportCity?.trim() || '';
-  const dateSignatureHeading = cityLabel
-    ? `${cityLabel}, ${formatDateID(todayISO())}`
-    : formatDateID(todayISO());
+  const sigAssets = [principalAsset, viceAsset, adminAsset];
 
-  const drawSignatureColumn = (
-    centerX: number,
-    topLine: string,
-    roleLine: string,
-    personName: string,
-    personNip: string,
-    asset: { kind: 'image' | 'qr' | 'blank'; info: LoadedImageInfo | null }
-  ) => {
-    const sigFontSize = useCompactBottom ? 7.4 : 8.2;
+  activeSig.measuredCols.forEach((col, idx) => {
+    const asset = sigAssets[idx];
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(sigFontSize);
+    doc.setFontSize(activeSig.sigFontSize);
     doc.setTextColor(51, 65, 85);
-    doc.text(topLine, centerX, cursorY, { align: 'center' });
+    doc.text(col.topLines, col.centerX, cursorY, { align: 'center' });
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(sigFontSize);
+    doc.setFontSize(activeSig.sigFontSize);
     doc.setTextColor(15, 23, 42);
-    doc.text(roleLine, centerX, cursorY + (useCompactBottom ? 3.5 : 4.2), { align: 'center' });
+    doc.text(col.roleLines, col.centerX, cursorY + activeSig.roleOffset, {
+      align: 'center',
+    });
 
-    const areaTop = cursorY + (useCompactBottom ? 5 : 6.5);
-    const areaHeight = useCompactBottom ? 12.5 : 19;
-
-    if (asset.info) {
+    const areaTop = cursorY + activeSig.areaOffset;
+    if (asset?.info) {
       if (asset.kind === 'qr') {
-        const maxQrH = useCompactBottom ? 11.5 : 16.5;
+        const labelReserve = 3.2;
+        const maxQrH = activeSig.areaHeight - labelReserve;
         const maxQrW = useCompactBottom ? 26 : 32;
         const ratio = asset.info.width / Math.max(1, asset.info.height);
         let drawW = maxQrH * ratio;
@@ -1051,21 +1236,21 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         doc.addImage(
           asset.info.dataUrl,
           asset.info.format,
-          centerX - drawW / 2,
+          col.centerX - drawW / 2,
           areaTop + Math.max(0.2, (maxQrH - drawH) / 2),
           drawW,
           drawH
         );
         doc.setFont('helvetica', 'italic');
-        doc.setFontSize(useCompactBottom ? 5.5 : 6.2);
+        doc.setFontSize(useCompactBottom ? 5.5 : 6.1);
         doc.setTextColor(100, 116, 139);
-        doc.text('TTD QR Terverifikasi', centerX, areaTop + areaHeight + 0.3, {
+        doc.text('TTD QR Terverifikasi', col.centerX, areaTop + activeSig.areaHeight - 0.4, {
           align: 'center',
         });
       } else {
         const maxW = useCompactBottom ? 26 : 34;
-        const maxH = useCompactBottom ? 11 : 16.5;
-        const ratio = asset.info.width / asset.info.height;
+        const maxH = activeSig.areaHeight - 1.5;
+        const ratio = asset.info.width / Math.max(1, asset.info.height);
         let drawW = maxW;
         let drawH = drawW / ratio;
         if (drawH > maxH) {
@@ -1075,67 +1260,42 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         doc.addImage(
           asset.info.dataUrl,
           asset.info.format,
-          centerX - drawW / 2,
-          areaTop + (areaHeight - drawH) / 2,
+          col.centerX - drawW / 2,
+          areaTop + (activeSig.areaHeight - drawH) / 2,
           drawW,
           drawH
         );
       }
     }
 
-    const nameY = cursorY + (useCompactBottom ? 22 : 30.5);
+    const nameY = cursorY + activeSig.nameOffset;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(sigFontSize);
+    doc.setFontSize(activeSig.sigFontSize);
     doc.setTextColor(15, 23, 42);
-    const displayName = personName.trim()
-      ? personName.trim()
-      : '........................................';
-    doc.text(displayName, centerX, nameY, { align: 'center', maxWidth: colWidth - 4 });
+    doc.text(col.nameLines, col.centerX, nameY, { align: 'center' });
 
-    if (personName.trim()) {
-      const textWidth = Math.min(colWidth - 8, doc.getTextWidth(displayName) + 2);
+    if (col.hasPersonName) {
+      const underlineW = Math.min(colWidth - 8, col.nameMaxLineW + 2);
+      const underlineY = cursorY + activeSig.underlineOffset;
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.25);
-      doc.line(centerX - textWidth / 2, nameY + 1, centerX + textWidth / 2, nameY + 1);
+      doc.line(
+        col.centerX - underlineW / 2,
+        underlineY,
+        col.centerX + underlineW / 2,
+        underlineY
+      );
     }
 
-    if (personNip.trim()) {
+    if (col.nipLines.length > 0) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(useCompactBottom ? 6.6 : 7.2);
+      doc.setFontSize(activeSig.nipFontSize);
       doc.setTextColor(71, 85, 105);
-      doc.text(`NIP/NIK. ${personNip.trim()}`, centerX, nameY + (useCompactBottom ? 4 : 4.8), {
+      doc.text(col.nipLines, col.centerX, cursorY + activeSig.nipOffset, {
         align: 'center',
-        maxWidth: colWidth - 4,
       });
     }
-  };
-
-  drawSignatureColumn(
-    colCenters[0],
-    'Mengetahui,',
-    'Kepala Sekolah',
-    sigConfig.principalName,
-    sigConfig.principalNip,
-    principalAsset
-  );
-
-  drawSignatureColumn(
-    colCenters[1],
-    'Menyetujui,',
-    'Wakil Kepsek Bid. Sarpras',
-    sigConfig.vicePrincipalSarprasName,
-    sigConfig.vicePrincipalNip,
-    viceAsset
-  );
-
-  drawSignatureColumn(
-    colCenters[2],
-    dateSignatureHeading,
-    'Admin Input Sarana Prasarana',
-    sigConfig.adminSarprasName,
-    sigConfig.adminSarprasNip,
-    adminAsset
-  );
+  });
 
   // Page footer (and frame border if single-page overflows) on every page
   const pageCount = doc.getNumberOfPages();
@@ -1156,7 +1316,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `${ctx.settings.schoolName || ctx.settings.appName} · ${ctx.settings.appName}`,
+      sanitizePdfText(`${safeSchoolName} · ${safeAppName}`),
       marginX,
       footerTextY
     );

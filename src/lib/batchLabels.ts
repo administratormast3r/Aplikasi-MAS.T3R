@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { AppSettings, InventoryItem, LocationRoom } from '../types/inventory';
 import { saveBytesFile, saveDataUrlFile } from './fileDownload';
 import { todayISO } from './utils';
+import { fitPdfSingleLine, sanitizePdfText, wrapPdfMaxLines } from './pdfText';
 
 export type LabelTargetScope = 'items' | 'rooms' | 'both';
 export type LabelPaperFormat = 'tj121' | 'a4';
@@ -267,16 +268,25 @@ export async function exportBatchLabelsPDF(
       doc.rect(x + 0.6, y + 0.6, geom.labelW - 1.2, headerH, 'F');
 
       doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.8);
+      const typeUpper = sanitizePdfText(entry.typeLabel).toUpperCase();
+      const typeW = doc.getTextWidth(typeUpper);
+
       doc.setFontSize(6.8);
       doc.setTextColor(255, 255, 255);
-      doc.text(options.schoolName.slice(0, 34), x + 2.5, y + 4.5);
+      const fittedSchool = fitPdfSingleLine(
+        doc,
+        options.schoolName,
+        geom.labelW - 6 - typeW
+      );
+      doc.text(fittedSchool, x + 2.5, y + 4.5);
 
       doc.setFontSize(5.8);
-      doc.text(entry.typeLabel.toUpperCase(), x + geom.labelW - 2.5, y + 4.4, {
+      doc.text(typeUpper, x + geom.labelW - 2.5, y + 4.4, {
         align: 'right',
       });
 
-      // QR Code on left (27x27mm)
+      // QR Code on left (26.5x26.5mm)
       const qrDataUrl = qrCache.get(`${entry.typeLabel}:${entry.code}`);
       const qrSize = 26.5;
       const qrX = x + 2.2;
@@ -287,40 +297,34 @@ export async function exportBatchLabelsPDF(
 
       // Text details on right
       const textX = qrX + qrSize + 2.6;
-      const maxTextW = geom.labelW - (textX - x) - 2;
+      const maxTextW = geom.labelW - (textX - x) - 2.2;
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.8);
       doc.setTextColor(100, 116, 139);
-      doc.text(`LABEL ${entry.typeLabel.toUpperCase()}`, textX, y + headerH + 5);
+      doc.text(`LABEL ${typeUpper}`, textX, y + headerH + 4.8);
 
       doc.setFont('courier', 'bold');
-      doc.setFontSize(8.8);
+      doc.setFontSize(8.4);
       doc.setTextColor(15, 23, 42);
-      doc.text(entry.code.slice(0, 18), textX, y + headerH + 9.5, {
-        maxWidth: maxTextW,
-      });
+      const fittedCode = fitPdfSingleLine(doc, entry.code, maxTextW);
+      doc.text(fittedCode, textX, y + headerH + 9.2);
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.8);
+      doc.setFontSize(7.6);
       doc.setTextColor(15, 23, 42);
-      const titleLines = wrapTextLines(entry.title, 22, 2);
-      doc.text(titleLines[0] || '', textX, y + headerH + 14.8, {
-        maxWidth: maxTextW,
-      });
+      const titleLines = wrapPdfMaxLines(doc, entry.title, maxTextW, 2);
+      doc.text(titleLines[0] || '', textX, y + headerH + 14.3);
       if (titleLines[1]) {
-        doc.text(titleLines[1], textX, y + headerH + 18.6, {
-          maxWidth: maxTextW,
-        });
+        doc.text(titleLines[1], textX, y + headerH + 18.0);
       }
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.5);
+      doc.setFontSize(6.4);
       doc.setTextColor(71, 85, 105);
-      const subY = titleLines[1] ? y + headerH + 23.8 : y + headerH + 21.5;
-      doc.text(entry.subtitle.slice(0, 28), textX, subY, {
-        maxWidth: maxTextW,
-      });
+      const subY = titleLines[1] ? y + headerH + 22.8 : y + headerH + 20.5;
+      const fittedSub = fitPdfSingleLine(doc, entry.subtitle, maxTextW);
+      doc.text(fittedSub, textX, subY);
     }
   }
 

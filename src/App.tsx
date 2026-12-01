@@ -3412,7 +3412,7 @@ export default function App() {
             </header>
 
             {/* Active Page View */}
-            <main className="mx-auto w-full max-w-7xl p-3.5 sm:p-6 lg:p-8">
+            <main className="w-full p-3.5 sm:p-5 lg:p-6">
 
               {(perms.canManageGoogleSheets || perms.canWriteAssets) &&
                 isSheetConnected &&

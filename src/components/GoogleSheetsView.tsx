@@ -549,7 +549,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   };
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 w-full">
       {/* Header Banner */}
       <section className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50 p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3.5">

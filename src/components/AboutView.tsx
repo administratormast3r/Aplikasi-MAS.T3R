@@ -30,20 +30,20 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset (Action ▾), Interval 3 Tahun & Impor Excel Rupiah Akurat',
-      desc: 'Semua aksi per baris/kartu Aset dirangkum ke dalam 1 tombol Action ▾. Mendukung Aset Lama, Input Cepat hingga 3 tahun, pembacaan format Rupiah (Rp 1.500.000,-), serta impor ulang Excel bersih pasca hapus data dengan detail alasan skip & Ruangan Cadangan.',
+      title: 'Daftar Aset (Action ▾), Mode Gelap Kontras & Impor Excel Rupiah Akurat',
+      desc: 'Semua aksi per baris/kartu Aset dirangkum ke dalam 1 tombol Action ▾ dengan tabel berkontras tinggi di Mode Terang & Gelap. Mendukung Aset Lama, Input Cepat hingga 3 tahun, pembacaan format Rupiah (Rp 1.500.000,-), serta impor ulang Excel bersih pasca hapus data.',
       badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200',
     },
     {
       icon: Building2,
       title: 'Lokasi & Ruangan (Action ▾), Aksi Massal & Impor Ruangan Tervalidasi',
-      desc: 'Seluruh tombol aksi ruangan terintegrasi rapi dalam 1 tombol Action ▾. Mendukung tabel desktop penuh, daftar kartu HP vertikal, Aksi Massal, serta impor ulang Excel ruangan akurat dengan opsi abaikan cek duplikat.',
+      desc: 'Seluruh tombol aksi ruangan terintegrasi rapi dalam 1 tombol Action ▾. Mendukung tabel penuh 1 layar berkontras jelas, daftar kartu HP vertikal, Aksi Massal, serta impor ulang Excel ruangan akurat dengan opsi abaikan cek duplikat.',
       badgeClass: 'bg-amber-100 text-amber-700 border-amber-200',
     },
     {
       icon: Smartphone,
-      title: 'Tampilan Mobile Ergonomis: Navigasi 5-Tombol & Dialog Laci Bawah',
-      desc: 'Bilah navigasi bawah 5-tombol (termasuk tombol Menu pembuka laci samping), bilah cari adaptif, tombol aksi 2-kolom, dialog laci bawah (bottom-sheet) ramah sentuhan 44px, dan pengunduhan PDF/Excel yang stabil di browser HP.',
+      title: 'Tampilan Full 1 Layar & Mobile Ergonomis (5-Tombol + Laci Bawah)',
+      desc: 'Seluruh halaman menyesuaikan lebar penuh 1 layar di desktop maupun tablet, serta menyediakan bilah navigasi bawah 5-tombol (termasuk Menu), tombol aksi 2-kolom, dialog laci bawah 44px, dan pengunduhan PDF/Excel yang stabil di HP.',
       badgeClass: 'bg-teal-100 text-teal-700 border-teal-200',
     },
     {
@@ -55,7 +55,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     {
       icon: QrCode,
       title: 'Pindai QR Kamera/Galeri & Stiker Barcode Tom & Jerry No. 121 / A4',
-      desc: 'Pemindaian stiker QR langsung lewat kamera perangkat maupun unggah gambar galeri dengan deteksi error jelas, serta cetak massal label QR di kertas stiker T&J No. 121 maupun A4.',
+      desc: 'Pemindaian stiker QR langsung lewat kamera perangkat maupun unggah gambar galeri dengan deteksi error jelas, serta cetak massal label QR di kertas stiker T&J No. 121 maupun A4 tanpa teks terpotong atau bertumpuk.',
       badgeClass: 'bg-purple-100 text-purple-700 border-purple-200',
     },
     {
@@ -66,20 +66,20 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: FileSpreadsheet,
-      title: 'Laporan A4 (2 Baris Tombol Kanan), Konfirmasi Cetak & Kirim Email/WA',
-      desc: 'Laporan PDF A4 Portrait (Normal / 1 Lembar), 2 baris tombol di kanan anti-terpotong, Barcode TTD upload, serta dialog konfirmasi cetak/kirim sebelum proses Unduh PDF, Unduh Excel, Kirim Email & WhatsApp.',
+      title: 'Ekspor PDF Rapi Anti-Tumpuk (Laporan A4, Kartu Servis & Panduan)',
+      desc: 'Seluruh cetakan PDF (Laporan A4 Normal / 1 Lembar, Kartu Monitoring Servis, Rekap Ruangan, dan Buku Panduan Bab 1 mulai halaman 2) menggunakan sanitasi teks & tata letak dinamis sehingga tidak ada tulisan menumpuk. Dilengkapi Barcode TTD & kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet Apps Script v2.3, Excel Kosongan & Restore 5-Tab',
-      desc: 'Kirim database ke Google Spreadsheet via Apps Script v2.3 (stempel waktu sync & format teks @ pada Kode, Tanggal, No. WA 08), Unduh Excel Kosongan 5-tab, serta Restore .json/.xlsx fleksibel.',
+      title: 'Spreadsheet Apps Script v2.3, Trigger AppSheet & Excel 5-Tab',
+      desc: 'Kirim database ke Google Spreadsheet via Apps Script v2.3 (stempel waktu sync, format teks @ pada Kode, Tanggal & No. WA 08, serta trigger onSpreadsheetChangeForAppSheet untuk Google AppSheet), Unduh Excel Kosongan 5-tab, & Restore .json/.xlsx.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-10">
+    <div className="space-y-6 w-full pb-10">
       {/* Executive Hero Banner */}
       <section className="rounded-2xl border border-teal-700/20 bg-gradient-to-br from-teal-700 via-teal-600 to-cyan-700 p-6 sm:p-8 text-white shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
@@ -124,12 +124,12 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="space-y-1 max-w-2xl">
+          <div className="space-y-1 max-w-3xl">
             <h2 className="text-sm sm:text-base font-bold text-slate-900">
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan 10 bab interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, lengkap dengan tangkapan layar terbaru dan ekspor PDF.
+              Panduan 10 bab interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, lengkap dengan tangkapan layar terbaru dan ekspor PDF rapi (Bab 1 dimulai dari halaman 2).
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">
@@ -229,10 +229,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
         </div>
         <div className="space-y-1 text-xs sm:text-sm text-slate-700 leading-relaxed">
           <p className="font-bold text-slate-900">
-            Arsitektur Responsif Web &amp; Handphone (PWA Service Worker &amp; Cloud No-Code)
+            Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh agar nyaman dibuka melalui browser Web Desktop (tabel lengkap &amp; klik-urut tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, bilah cari adaptif, dialog laci bawah sentuh 44px, serta pengunduhan file biner PDF/Excel yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi, &amp; notifikasi push jadwal perawatan. Seluruh data, foto ringan, log servis, akun pengguna, dan pengaturan disinkronkan ke Google Spreadsheet / AppSheet melalui Apps Script.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi, &amp; notifikasi push jadwal perawatan. Seluruh data, log servis, akun pengguna, dan pengaturan disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.3.
           </p>
         </div>
       </section>

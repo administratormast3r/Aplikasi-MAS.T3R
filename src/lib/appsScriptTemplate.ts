@@ -221,13 +221,37 @@ function saveReportPdfToDrive_(pdfBlob) {
   }
 }
 
-// Opsional untuk pengguna AppSheet: pasang Installable Trigger "On change"
-// pada fungsi onSpreadsheetChangeForAppSheet(e) untuk melengkapi ID & default otomatis
+// Opsional untuk pengguna Google AppSheet: pasang Installable Trigger "On change"
+// pada fungsi onSpreadsheetChangeForAppSheet(e) untuk melengkapi ID, format teks (@),
+// normalisasi tanggal YYYY-MM-DD, dan nilai default otomatis di 4 tab data utama.
+function normalizeSheetDateCell_(cell) {
+  if (!cell) return;
+  var val = cell.getValue();
+  if (!val) {
+    cell.setNumberFormat('@');
+    return;
+  }
+  var isoDate = '';
+  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
+    isoDate = Utilities.formatDate(val, Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd');
+  } else {
+    var disp = String(cell.getDisplayValue() || '').trim();
+    if (/^\\d{4}-\\d{2}-\\d{2}/.test(disp)) {
+      isoDate = disp.slice(0, 10);
+    }
+  }
+  cell.setNumberFormat('@');
+  if (isoDate && cell.getDisplayValue() !== isoDate) {
+    cell.setValue(isoDate);
+  }
+}
+
 function onSpreadsheetChangeForAppSheet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return;
     var nowIso = new Date().toISOString();
+    var todayYmd = nowIso.slice(0, 10);
     var targetTabs = [
       { name: TAB_ROOMS, prefix: 'loc-', createdCol: 8, updatedCol: 9 },
       { name: TAB_ITEMS, prefix: 'itm-', createdCol: 18, updatedCol: 19, legacyCol: 21 },
@@ -251,16 +275,70 @@ function onSpreadsheetChangeForAppSheet(e) {
         if (cfg.updatedCol > 0 && !sh.getRange(rowNum, cfg.updatedCol).getValue()) {
           sh.getRange(rowNum, cfg.updatedCol).setValue(nowIso);
         }
-        if (cfg.legacyCol && !sh.getRange(rowNum, cfg.legacyCol).getValue()) {
-          sh.getRange(rowNum, cfg.legacyCol).setValue('Tidak');
-        }
-        if (cfg.name === TAB_USERS) {
+
+        if (cfg.name === TAB_ROOMS) {
+          sh.getRange(rowNum, 2).setNumberFormat('@');
+          if (!sh.getRange(rowNum, 4).getValue()) {
+            sh.getRange(rowNum, 4).setValue('Ruang Kelas');
+          }
+          if (!sh.getRange(rowNum, 5).getValue()) {
+            sh.getRange(rowNum, 5).setValue('Lantai 1');
+          }
+        } else if (cfg.name === TAB_ITEMS) {
+          sh.getRange(rowNum, 2).setNumberFormat('@');
+          if (!sh.getRange(rowNum, 5).getValue()) {
+            sh.getRange(rowNum, 5).setValue('Lainnya');
+          }
+          if (!sh.getRange(rowNum, 7).getValue()) {
+            sh.getRange(rowNum, 7).setValue(1);
+          }
+          if (!sh.getRange(rowNum, 8).getValue()) {
+            sh.getRange(rowNum, 8).setValue('Unit');
+          }
+          if (!sh.getRange(rowNum, 9).getValue()) {
+            sh.getRange(rowNum, 9).setValue('Baik');
+          }
+          if (!sh.getRange(rowNum, 10).getValue()) {
+            sh.getRange(rowNum, 10).setNumberFormat('@').setValue(todayYmd);
+          } else {
+            normalizeSheetDateCell_(sh.getRange(rowNum, 10));
+          }
+          if (sh.getRange(rowNum, 11).getValue() === '') {
+            sh.getRange(rowNum, 11).setValue(0);
+          }
+          if (sh.getRange(rowNum, 12).getValue() === '') {
+            sh.getRange(rowNum, 12).setValue(0);
+          }
+          normalizeSheetDateCell_(sh.getRange(rowNum, 13));
+          normalizeSheetDateCell_(sh.getRange(rowNum, 14));
+          if (cfg.legacyCol && !sh.getRange(rowNum, cfg.legacyCol).getValue()) {
+            sh.getRange(rowNum, cfg.legacyCol).setValue('Tidak');
+          }
+        } else if (cfg.name === TAB_LOGS) {
+          if (!sh.getRange(rowNum, 3).getValue()) {
+            sh.getRange(rowNum, 3).setNumberFormat('@').setValue(todayYmd);
+          } else {
+            normalizeSheetDateCell_(sh.getRange(rowNum, 3));
+          }
+          if (sh.getRange(rowNum, 6).getValue() === '') {
+            sh.getRange(rowNum, 6).setValue(0);
+          }
+          if (!sh.getRange(rowNum, 7).getValue()) {
+            sh.getRange(rowNum, 7).setValue('Baik');
+          }
+        } else if (cfg.name === TAB_USERS) {
           var phoneCell = sh.getRange(rowNum, 4);
           var rawPhone = phoneCell.getDisplayValue();
           var fixedPhone = preserveLeadingZeroPhone_(rawPhone);
           phoneCell.setNumberFormat('@');
           if (fixedPhone && fixedPhone !== rawPhone) {
             phoneCell.setValue(fixedPhone);
+          }
+          if (!sh.getRange(rowNum, 5).getValue()) {
+            sh.getRange(rowNum, 5).setValue('pending');
+          }
+          if (!sh.getRange(rowNum, 6).getValue()) {
+            sh.getRange(rowNum, 6).setValue('pending');
           }
         }
       }

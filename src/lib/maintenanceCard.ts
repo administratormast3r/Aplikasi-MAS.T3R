@@ -15,6 +15,7 @@ import {
   todayISO,
 } from './utils';
 import { DEFAULT_LOGO_PATH } from '../data/seedData';
+import { fitPdfSingleLine, sanitizePdfText } from './pdfText';
 
 interface LoadedImageInfo {
   dataUrl: string;
@@ -114,6 +115,7 @@ export async function exportAssetMonitoringCardPDF(
     ).catch(() => ''),
   ]);
 
+  let logoBottom = headerTop;
   if (logoImg) {
     const box = 14;
     const ratio = logoImg.width / logoImg.height;
@@ -128,33 +130,16 @@ export async function exportAssetMonitoringCardPDF(
       drawH
     );
     textStartX = marginX + 19;
+    logoBottom = headerTop + box;
   }
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.setTextColor(15, 23, 42);
-  doc.text(settings.schoolName || settings.appName, textStartX, headerTop + 5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
-  doc.setTextColor(71, 85, 105);
-  doc.text(settings.schoolSubtitle || settings.appName, textStartX, headerTop + 9.5);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(13, 148, 136);
-  doc.text(
-    'KARTU MONITORING PERBAIKAN & SERVIS ASET',
-    textStartX,
-    headerTop + 15
-  );
-
   // QR Code Box at Top Right
+  const qrSize = 23;
+  const qrX = pageWidth - marginX - qrSize - 2;
+  let qrBoxBottom = headerTop;
   if (qrDataUrl) {
     const qrImg = await loadImageForCard(qrDataUrl);
     if (qrImg) {
-      const qrSize = 23;
-      const qrX = pageWidth - marginX - qrSize - 2;
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.3);
       doc.roundedRect(qrX - 1.5, headerTop - 1, qrSize + 3, qrSize + 6.5, 1.5, 1.5, 'S');
@@ -162,111 +147,216 @@ export async function exportAssetMonitoringCardPDF(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(item.code, qrX + qrSize / 2, headerTop + qrSize + 3.5, {
+      const qrCodeLabel = fitPdfSingleLine(doc, item.code, qrSize + 1.5);
+      doc.text(qrCodeLabel, qrX + qrSize / 2, headerTop + qrSize + 3.5, {
         align: 'center',
       });
+      qrBoxBottom = headerTop + qrSize + 5.5;
     }
   }
 
-  // Divider
+  // Wrap Header lines safely within space to the left of QR box
+  const headerMaxW = Math.max(60, qrX - 4 - textStartX);
+  const safeAppName = sanitizePdfText(settings.appName || 'MAS.T3R');
+  const safeSchoolName = sanitizePdfText(settings.schoolName || safeAppName);
+  const safeSchoolSub = sanitizePdfText(settings.schoolSubtitle || safeAppName);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  const schoolNameLines = doc.splitTextToSize(safeSchoolName, headerMaxW) as string[];
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  const schoolSubLines = doc.splitTextToSize(safeSchoolSub, headerMaxW) as string[];
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  const cardTitleLines = doc.splitTextToSize(
+    'KARTU MONITORING PERBAIKAN & SERVIS ASET',
+    headerMaxW
+  ) as string[];
+
+  let hdrY = headerTop + 4.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(schoolNameLines, textStartX, hdrY);
+  hdrY += schoolNameLines.length * 4.5 + 0.6;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  doc.setTextColor(71, 85, 105);
+  doc.text(schoolSubLines, textStartX, hdrY);
+  hdrY += schoolSubLines.length * 3.6 + 1.2;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(13, 148, 136);
+  doc.text(cardTitleLines, textStartX, hdrY);
+  const headerTextBottom = hdrY + (cardTitleLines.length - 1) * 4.0;
+
+  // Divider below the tallest element in Kop
+  const dividerY = Math.max(headerTop + 26.5, headerTextBottom + 2.5, logoBottom + 2, qrBoxBottom + 1.5);
   doc.setDrawColor(13, 148, 136);
   doc.setLineWidth(0.5);
-  doc.line(marginX + 2, headerTop + 26, pageWidth - marginX - 2, headerTop + 26);
+  doc.line(marginX + 2, dividerY, pageWidth - marginX - 2, dividerY);
 
-  // Asset Details Box
-  const infoY = headerTop + 29;
+  // Asset Details Box (dynamic wrapped 2-column rows so multi-line values never collide)
+  const infoY = dividerY + 3;
   const infoLeftW = contentWidth - 4;
+  const col1X = marginX + 5;
+  const col2X = marginX + 95;
+  const col1LabelW = 24;
+  const col2LabelW = 28;
+  const col1ValMaxW = col2X - (col1X + col1LabelW) - 4;
+  const col2ValMaxW = pageWidth - marginX - 4 - (col2X + col2LabelW);
+  const fieldLineH = 3.8;
+  const fieldRowGap = 2.0;
+
+  interface MeasuredField {
+    label: string;
+    lines: string[];
+    height: number;
+  }
+
+  const measureFields = (
+    defs: Array<{ label: string; val: string }>,
+    maxValW: number
+  ): MeasuredField[] => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    return defs.map((d) => {
+      const cleanVal = sanitizePdfText(d.val || '-');
+      const lines = doc.splitTextToSize(cleanVal || '-', maxValW) as string[];
+      return {
+        label: sanitizePdfText(d.label),
+        lines: lines.length > 0 ? lines : ['-'],
+        height: Math.max(1, lines.length) * fieldLineH + fieldRowGap,
+      };
+    });
+  };
+
+  const leftFields = measureFields(
+    [
+      { label: 'Kode Aset', val: item.code },
+      { label: 'Nama Aset', val: item.name },
+      { label: 'Merek / Tipe', val: item.brandModel || '-' },
+      { label: 'Kategori', val: item.category },
+    ],
+    col1ValMaxW
+  );
+
+  const rightFields = measureFields(
+    [
+      { label: 'Ruangan', val: room ? `${room.name} (${room.code})` : '-' },
+      { label: 'Jumlah / Kondisi', val: `${item.quantity} ${item.unit} · ${item.condition}` },
+      {
+        label: 'Perolehan',
+        val: item.isLegacyAsset
+          ? `${formatDateID(item.acquiredDate)} (Aset Lama)`
+          : `${formatDateID(item.acquiredDate)} · ${formatRupiah(item.unitPrice)}`,
+      },
+      { label: 'PJ Ruangan', val: room?.picName || '-' },
+    ],
+    col2ValMaxW
+  );
+
+  const leftContentH = leftFields.reduce((acc, f) => acc + f.height, 0);
+  const rightContentH = rightFields.reduce((acc, f) => acc + f.height, 0);
+  const detailsBoxH = Math.max(28, Math.max(leftContentH, rightContentH) + 5.5);
+
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.3);
-  doc.roundedRect(marginX + 2, infoY, infoLeftW, 30, 2, 2, 'FD');
+  doc.roundedRect(marginX + 2, infoY, infoLeftW, detailsBoxH, 2, 2, 'FD');
 
-  const col1X = marginX + 5;
-  const col2X = marginX + 96;
-  const drawField = (x: number, y: number, label: string, val: string) => {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(label, x, y);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(val, x + 28, y, { maxWidth: 60 });
+  const drawMeasuredColumn = (
+    fields: MeasuredField[],
+    startColX: number,
+    labelOffsetW: number
+  ) => {
+    let rowY = infoY + 5.5;
+    for (const f of fields) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      doc.setTextColor(100, 116, 139);
+      doc.text(f.label, startColX, rowY);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      doc.setTextColor(15, 23, 42);
+      doc.text(f.lines, startColX + labelOffsetW, rowY);
+
+      rowY += f.height;
+    }
   };
 
-  drawField(col1X, infoY + 6, 'Kode Aset', item.code);
-  drawField(col1X, infoY + 12, 'Nama Aset', item.name);
-  drawField(col1X, infoY + 18, 'Merek / Tipe', item.brandModel || '-');
-  drawField(col1X, infoY + 24, 'Kategori', item.category);
+  drawMeasuredColumn(leftFields, col1X, col1LabelW);
+  drawMeasuredColumn(rightFields, col2X, col2LabelW);
 
-  drawField(
-    col2X,
-    infoY + 6,
-    'Ruangan',
-    room ? `${room.name} (${room.code})` : '-'
-  );
-  drawField(col2X, infoY + 12, 'Jumlah / Kondisi', `${item.quantity} ${item.unit} · ${item.condition}`);
-  drawField(
-    col2X,
-    infoY + 18,
-    'Perolehan',
-    item.isLegacyAsset
-      ? `${formatDateID(item.acquiredDate)} (Aset Lama)`
-      : `${formatDateID(item.acquiredDate)} · ${formatRupiah(item.unitPrice)}`
-  );
-  drawField(col2X, infoY + 24, 'PJ Ruangan', room?.picName || '-');
-
-  // Routine Maintenance Schedule Box
-  const schedY = infoY + 33;
+  // Routine Maintenance Schedule Box (dynamic wrapped height)
+  const schedY = infoY + detailsBoxH + 3;
   const mStatus = getMaintenanceStatus(item, settings.reminderDaysBefore);
-  doc.setFillColor(240, 253, 250);
-  doc.setDrawColor(153, 246, 228);
-  doc.roundedRect(marginX + 2, schedY, infoLeftW, 13, 2, 2, 'FD');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(15, 118, 110);
-  doc.text('JADWAL PERAWATAN RUTIN:', col1X, schedY + 5.2);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(15, 23, 42);
   const intervalLabel =
     item.maintenanceIntervalDays > 0
       ? `Setiap ${item.maintenanceIntervalDays} hari`
       : 'Tidak terjadwal rutin';
   const lastSvcLabel = formatDateID(item.lastMaintenanceDate);
   const nextSvcLabel = formatDateID(item.nextMaintenanceDate);
-  doc.text(
-    `Interval: ${intervalLabel}   |   Servis Terakhir: ${lastSvcLabel}   |   Jadwal Berikutnya: ${nextSvcLabel} (${mStatus.label})`,
-    col1X,
-    schedY + 10.2,
-    { maxWidth: infoLeftW - 6 }
+  const schedText = sanitizePdfText(
+    `Interval: ${intervalLabel} | Servis Terakhir: ${lastSvcLabel} | Jadwal Berikutnya: ${nextSvcLabel} (${mStatus.label})`
   );
 
-  // Table Header Title
-  const tableTitleY = schedY + 19;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  const schedLines = doc.splitTextToSize(schedText, infoLeftW - 6) as string[];
+  const schedBoxH = Math.max(13, 8.2 + schedLines.length * 3.8 + 2.2);
+
+  doc.setFillColor(240, 253, 250);
+  doc.setDrawColor(153, 246, 228);
+  doc.roundedRect(marginX + 2, schedY, infoLeftW, schedBoxH, 2, 2, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(15, 118, 110);
+  doc.text('JADWAL PERAWATAN RUTIN:', col1X, schedY + 5.0);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text(schedLines, col1X, schedY + 9.4);
+
+  // Table Header Title & Subtitle
+  const tableTitleY = schedY + schedBoxH + 5.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
-  doc.text('CATATAN PERBAIKAN, KENDALA & SERVIS BERKALA', marginX + 2, tableTitleY);
+  const tableHeadingLines = doc.splitTextToSize(
+    'CATATAN PERBAIKAN, KENDALA & SERVIS BERKALA',
+    infoLeftW
+  ) as string[];
+  doc.text(tableHeadingLines, marginX + 2, tableTitleY);
+
+  const subTitleY = tableTitleY + tableHeadingLines.length * 4.0;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.setTextColor(100, 116, 139);
-  doc.text(
+  const tableSubLines = doc.splitTextToSize(
     'Gantungkan kartu ini pada unit aset. Baris kosong di bawah dapat ditulis manual oleh teknisi/petugas saat pemeriksaan.',
-    marginX + 2,
-    tableTitleY + 4
-  );
+    infoLeftW
+  ) as string[];
+  doc.text(tableSubLines, marginX + 2, subTitleY);
 
   const sortedLogs = [...logs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   const existingRows = sortedLogs.map((log, idx) => [
     String(idx + 1),
-    formatDateID(log.date),
-    log.type,
-    log.notes || '-',
-    `${log.resultCondition}${log.cost > 0 ? `\n(${formatRupiah(log.cost)})` : ''}`,
-    log.technician || '-',
+    sanitizePdfText(formatDateID(log.date)),
+    sanitizePdfText(log.type),
+    sanitizePdfText(log.notes || '-'),
+    sanitizePdfText(
+      `${log.resultCondition}${log.cost > 0 ? `\n(${formatRupiah(log.cost)})` : ''}`
+    ),
+    sanitizePdfText(log.technician || '-'),
     'Tercatat App',
   ]);
 
@@ -282,7 +372,7 @@ export async function exportAssetMonitoringCardPDF(
   ]);
 
   autoTable(doc, {
-    startY: tableTitleY + 6.5,
+    startY: subTitleY + tableSubLines.length * 3.2 + 2.2,
     head: [
       [
         'No',
@@ -336,7 +426,7 @@ export async function exportAssetMonitoringCardPDF(
     doc.setFontSize(7.2);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Dicetak: ${formatDateID(todayISO())} · ${settings.appName} (${item.code})`,
+      sanitizePdfText(`Dicetak: ${formatDateID(todayISO())} · ${safeAppName} (${item.code})`),
       marginX + 2,
       pageHeight - 11.5
     );

@@ -750,7 +750,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
       ) : (
         <>
           {/* Mobile & Tablet Vertical List View (no text cut-off) */}
-          <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-amber-200/80 bg-white lg:hidden">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-white dark:bg-slate-900 lg:hidden">
             {paginatedRooms.map((room) => {
               const stats = roomStatsMap.get(room.id) ?? {
                 itemTypes: 0,
@@ -766,10 +766,10 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                   key={room.id}
                   className={`p-3.5 sm:p-4 space-y-2.5 transition-colors ${
                     bulkMode && isSelected
-                      ? 'bg-amber-50/70'
+                      ? 'bg-amber-50/70 dark:bg-amber-950/60'
                       : isRecent
-                      ? 'bg-emerald-50/40'
-                      : 'bg-white'
+                      ? 'bg-emerald-50/40 dark:bg-emerald-950/35'
+                      : 'bg-white dark:bg-slate-900 even:bg-slate-50/40 dark:even:bg-slate-800/35'
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -910,10 +910,10 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
           </div>
 
           {/* Desktop Structured Table (full content, no clipped columns) */}
-          <div className="hidden lg:block overflow-hidden rounded-2xl border border-amber-200/80 bg-white">
+          <div className="hidden lg:block overflow-hidden rounded-2xl border border-amber-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="overflow-x-auto">
               <table className="w-full table-auto text-left text-xs xl:text-sm">
-                <thead className="border-b border-amber-100 bg-amber-50/60 text-xs font-semibold text-amber-950">
+                <thead className="border-b border-amber-200/80 dark:border-slate-700 bg-amber-50/80 dark:bg-slate-800/90 text-xs font-semibold text-amber-950 dark:text-slate-100">
                   <tr>
                     {bulkMode && (
                       <th className="w-10 px-2.5 py-3 text-center">
@@ -923,7 +923,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                           checked={allVisibleSelected}
                           onChange={toggleSelectAllVisible}
                           aria-label="Pilih semua ruangan yang tampil"
-                          className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-500 cursor-pointer"
                         />
                       </th>
                     )}
@@ -946,17 +946,17 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleHeaderSort(col.key)}
-                            className={`inline-flex items-center gap-1 font-semibold hover:text-amber-700 transition-colors ${
+                            className={`inline-flex items-center gap-1 font-semibold hover:text-amber-700 dark:hover:text-amber-300 transition-colors ${
                               col.align === 'right' ? 'flex-row-reverse' : ''
-                            } ${active ? 'text-amber-800' : 'text-amber-950'}`}
+                            } ${active ? 'text-amber-800 dark:text-amber-300' : 'text-amber-950 dark:text-slate-100'}`}
                             title={`Urutkan berdasarkan ${col.label}`}
                           >
                             <span>{col.label}</span>
                             {active ? (
                               sortDir === 'asc' ? (
-                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
                               ) : (
-                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
                               )
                             ) : (
                               <ArrowUpDown className="h-3 w-3 shrink-0 opacity-45" />
@@ -965,10 +965,10 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                         </th>
                       );
                     })}
-                    <th className="px-2.5 xl:px-3.5 py-3 text-right">Aksi</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-right text-amber-950 dark:text-slate-100">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
                   {paginatedRooms.map((room) => {
                     const stats = roomStatsMap.get(room.id) ?? {
                       itemTypes: 0,
@@ -984,10 +984,10 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                         key={room.id}
                         className={`transition-colors ${
                           bulkMode && isSelected
-                            ? 'bg-amber-50/70'
+                            ? 'bg-amber-50/80 dark:bg-amber-950/60'
                             : isRecent
-                            ? 'bg-emerald-50/45 hover:bg-emerald-50/80'
-                            : 'hover:bg-slate-50/80'
+                            ? 'bg-emerald-50/50 hover:bg-emerald-50/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55'
+                            : 'even:bg-slate-50/60 hover:bg-amber-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80'
                         }`}
                       >
                         {bulkMode && (
@@ -1011,52 +1011,52 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                             }
                             className="flex items-start gap-2.5 text-left min-w-[140px]"
                           >
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600 shrink-0 mt-0.5">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-300 shrink-0 mt-0.5">
                               <Building2 className="h-4 w-4" />
                             </div>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="font-semibold text-slate-900 hover:text-amber-700 leading-snug break-words">
+                                <p className="font-semibold text-slate-900 dark:text-slate-100 hover:text-amber-700 dark:hover:text-amber-300 leading-snug break-words">
                                   {room.name}
                                 </p>
                                 {isRecent && (
-                                  <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
+                                  <span className="inline-flex items-center rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-100 dark:bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
                                     Baru
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-slate-500 leading-snug break-words">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug break-words">
                                 {room.notes || room.category}
                               </p>
                             </div>
                           </button>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-amber-700 whitespace-nowrap">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap">
                           {room.code}
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 min-w-[110px]">
-                          <p className="font-medium text-slate-900 leading-snug break-words">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 dark:text-slate-300 min-w-[110px]">
+                          <p className="font-medium text-slate-900 dark:text-slate-100 leading-snug break-words">
                             {room.category}
                           </p>
-                          <p className="text-[11px] text-slate-500 break-words">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
                             {room.floor || 'Lt. 1'}
                           </p>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 min-w-[110px]">
-                          <p className="font-medium text-slate-900 leading-snug break-words">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 dark:text-slate-300 min-w-[110px]">
+                          <p className="font-medium text-slate-900 dark:text-slate-100 leading-snug break-words">
                             {room.picName || 'Belum ada PIC'}
                           </p>
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top text-right whitespace-nowrap">
-                          <p className="font-mono-tabular font-semibold text-slate-900">
+                          <p className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
                             {stats.totalUnits} unit
                           </p>
-                          <p className="font-mono-tabular text-[11px] text-slate-500">
+                          <p className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
                             {stats.itemTypes} jenis
                             {stats.attentionCount > 0 ? ` · ${stats.attentionCount} atensi` : ''}
                           </p>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular text-xs font-semibold text-slate-800 whitespace-nowrap">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top text-right font-mono-tabular text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                           {formatRupiah(stats.totalValue)}
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top text-right">

@@ -8,6 +8,7 @@ import {
   getGuideScreenshotMeta,
   renderGuideChapterScreenshot,
 } from './guideScreenshots';
+import { sanitizePdfText } from './pdfText';
 
 type RGB = [number, number, number];
 
@@ -82,86 +83,121 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   const logoSrc = settings.customLogo || DEFAULT_LOGO_PATH;
   const logoInfo = await loadLogoPng(logoSrc);
 
+  const safeAppName = sanitizePdfText(settings.appName || 'MAS.T3R');
+  const safeSchoolName = sanitizePdfText(settings.schoolName || 'Sekolah');
+  const textStartX = logoInfo ? marginX + 25 : marginX;
+  const headerMaxW = pageWidth - marginX - textStartX;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  const coverTitleLines = doc.splitTextToSize(
+    `BUKU PANDUAN PENGGUNA ${safeAppName.toUpperCase()}`,
+    headerMaxW
+  ) as string[];
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.6);
+  const expLines = doc.splitTextToSize(sanitizePdfText(APP_EXPANSION), headerMaxW) as string[];
+
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(8.1);
+  const tagLines = doc.splitTextToSize(sanitizePdfText(`"${APP_TAGLINE}"`), headerMaxW) as string[];
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.1);
+  const editionLines = doc.splitTextToSize(
+    sanitizePdfText(`${safeSchoolName} · Panduan Bergambar & Tangkapan Layar · Edisi ${formatDateID(todayISO())}`),
+    headerMaxW
+  ) as string[];
+
+  const coverTitleEnd = 13 + (coverTitleLines.length - 1) * 5.4;
+  const expStartY = coverTitleEnd + 5.2;
+  const expEndY = expStartY + (expLines.length - 1) * 3.8;
+  const tagStartY = expEndY + 4.4;
+  const tagEndY = tagStartY + (tagLines.length - 1) * 3.6;
+  const editionStartY = tagEndY + 4.8;
+  const editionEndY = editionStartY + (editionLines.length - 1) * 3.6;
+  const bannerHeight = Math.max(38, editionEndY + 6);
+
   // Header Banner (Cyan)
   doc.setFillColor(8, 145, 178);
-  doc.rect(0, 0, pageWidth, 38, 'F');
+  doc.rect(0, 0, pageWidth, bannerHeight, 'F');
 
   if (logoInfo) {
     const boxSize = 20;
+    const logoTop = Math.max(8, (bannerHeight - boxSize) / 2);
     const ratio = Math.min(boxSize / logoInfo.width, boxSize / logoInfo.height);
     const w = logoInfo.width * ratio;
     const h = logoInfo.height * ratio;
     doc.setFillColor(255, 255, 255);
-    doc.roundedRect(marginX, 9, boxSize, boxSize, 2.5, 2.5, 'F');
+    doc.roundedRect(marginX, logoTop, boxSize, boxSize, 2.5, 2.5, 'F');
     doc.addImage(
       logoInfo.dataUrl,
       'PNG',
       marginX + (boxSize - w) / 2,
-      9 + (boxSize - h) / 2,
+      logoTop + (boxSize - h) / 2,
       w,
       h
     );
   }
 
-  const textStartX = logoInfo ? marginX + 25 : marginX;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14.5);
   doc.setTextColor(255, 255, 255);
-  doc.text(`BUKU PANDUAN PENGGUNA ${settings.appName.toUpperCase()}`, textStartX, 14);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text(coverTitleLines, textStartX, 13);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.8);
-  doc.text(APP_EXPANSION, textStartX, 20);
+  doc.setFontSize(8.6);
+  doc.text(expLines, textStartX, expStartY);
+
   doc.setFont('helvetica', 'italic');
-  doc.setFontSize(8.2);
-  doc.text(`"${APP_TAGLINE}"`, textStartX, 25.5);
+  doc.setFontSize(8.1);
+  doc.text(tagLines, textStartX, tagStartY);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.1);
+  doc.text(editionLines, textStartX, editionStartY);
+
+  let cursorY = bannerHeight + 7;
+
+  // Quick Table of Contents Box (single column, clean wrapped spacing)
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.2);
-  doc.text(
-    `${settings.schoolName} · Panduan Bergambar & Tangkapan Layar · Edisi ${formatDateID(todayISO())}`,
-    textStartX,
-    31.5
-  );
-
-  let cursorY = 45;
-
-  // Quick Table of Contents Box (single column, clean spacing)
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
 
   const tocWrapped = USER_GUIDE_SECTIONS.map((sec) =>
-    doc.splitTextToSize(`${sec.chapter}. ${sec.title}`, contentW - 12) as string[]
+    doc.splitTextToSize(
+      sanitizePdfText(`${sec.chapter}. ${sec.title}`),
+      contentW - 12
+    ) as string[]
   );
-  const lineStep = 3.6;
-  const itemGap = 1.8;
+  const lineStep = 4.0;
+  const itemGap = 2.0;
   let totalTocH = 0;
   tocWrapped.forEach((lines) => {
     totalTocH += lines.length * lineStep + itemGap;
   });
 
-  const tocBoxH = 11 + totalTocH + 3;
+  const tocBoxH = 12 + totalTocH + 3;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
   doc.roundedRect(marginX, cursorY, contentW, tocBoxH, 2, 2, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9.8);
   doc.setTextColor(15, 23, 42);
-  doc.text('Daftar Isi Panduan', marginX + 4, cursorY + 6);
+  doc.text('Daftar Isi Panduan', marginX + 5, cursorY + 6.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(8.2);
   doc.setTextColor(51, 65, 85);
 
-  let tocY = cursorY + 11.5;
+  let tocY = cursorY + 12.5;
   tocWrapped.forEach((lines) => {
     doc.text(lines, marginX + 6, tocY);
     tocY += lines.length * lineStep + itemGap;
   });
 
-  cursorY += tocBoxH + 6;
-
-  // Start chapters on a fresh page after the cover/TOC
+  // Start Bab 1 on the next page cleanly
   doc.addPage('a4', 'portrait');
   cursorY = 18;
 
@@ -182,26 +218,70 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       shotDataUrl = '';
     }
 
+    // Measure Chapter Heading Bar with exact active fonts
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    const chapterTitleLines = doc.splitTextToSize(
+      sanitizePdfText(`${section.chapter} - ${section.title}`),
+      contentW - 8
+    ) as string[];
+    const chapterTitleLH = 4.6;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    const summaryLines = doc.splitTextToSize(
+      sanitizePdfText(section.summary),
+      contentW - 8
+    ) as string[];
+    const summaryLH = 3.6;
+
+    const chapterSummaryOffset = 4.2 + chapterTitleLines.length * chapterTitleLH + 1.2;
+    const chapterBoxH = Math.max(
+      14,
+      chapterSummaryOffset + summaryLines.length * summaryLH + 2.4
+    );
+
+    // Measure Screenshot Frame with exact active fonts
     const imgW = contentW - 4;
     const imgH = imgW * (680 / 1200);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    const shotTitleLines = doc.splitTextToSize(
+      sanitizePdfText(shotMeta.title),
+      contentW - 8
+    ) as string[];
+    const shotTitleLH = 3.8;
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
-    const captionLines = doc.splitTextToSize(shotMeta.caption, contentW - 8) as string[];
+    doc.setFontSize(7.6);
+    const captionLines = doc.splitTextToSize(
+      sanitizePdfText(shotMeta.caption),
+      contentW - 8
+    ) as string[];
+    const captionLH = 3.6;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.4);
     const calloutLines = shotMeta.callouts.flatMap((c) =>
-      doc.splitTextToSize(c, contentW - 10) as string[]
+      doc.splitTextToSize(sanitizePdfText(c), contentW - 10) as string[]
     );
-    const shotBlockH = shotDataUrl
-      ? 7 + imgH + 4 + captionLines.length * 3.6 + calloutLines.length * 3.6 + 6
+    const calloutLH = 3.6;
+
+    const shotHeaderH = 3.5 + shotTitleLines.length * shotTitleLH + 1.5;
+    const fullShotBoxH = shotDataUrl
+      ? shotHeaderH +
+        imgH +
+        4.2 +
+        captionLines.length * captionLH +
+        (calloutLines.length > 0 ? 1.2 + calloutLines.length * calloutLH : 0) +
+        3.5
       : 0;
 
-    ensureSpace(Math.min(maxY - 20, 18 + (shotBlockH > 0 ? Math.min(shotBlockH, 130) : 25)));
+    // Keep Chapter Bar + Screenshot together (or Chapter Bar + first step if no screenshot)
+    // so there is never an orphaned heading or awkward half-empty space before screenshot
+    ensureSpace(chapterBoxH + 3.5 + (shotDataUrl ? fullShotBoxH : 22));
 
-    // Chapter Heading Bar (color-coded, dynamic height)
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
-    const summaryLines = doc.splitTextToSize(section.summary, contentW - 8) as string[];
-    const chapterBoxH = Math.max(14, 9.5 + summaryLines.length * 3.6 + 2.5);
-
+    // Draw Chapter Heading Bar
     doc.setFillColor(...palette.fill);
     doc.setDrawColor(...palette.border);
     doc.roundedRect(marginX, cursorY, contentW, chapterBoxH, 1.8, 1.8, 'FD');
@@ -209,21 +289,17 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(...palette.text);
-    doc.text(`${section.chapter} — ${section.title}`, marginX + 4, cursorY + 6);
+    doc.text(chapterTitleLines, marginX + 4, cursorY + 5.6);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
     doc.setTextColor(71, 85, 105);
-    doc.text(summaryLines, marginX + 4, cursorY + 10.8);
+    doc.text(summaryLines, marginX + 4, cursorY + chapterSummaryOffset + 1.4);
 
     cursorY += chapterBoxH + 3.5;
 
     // Embedded Chapter Screenshot Frame
     if (shotDataUrl) {
-      const fullShotBoxH =
-        6.5 + imgH + 4 + captionLines.length * 3.6 + calloutLines.length * 3.6 + 5;
-      ensureSpace(fullShotBoxH + 3);
-
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(...palette.border);
       doc.roundedRect(marginX, cursorY, contentW, fullShotBoxH, 2, 2, 'FD');
@@ -231,10 +307,10 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(...palette.text);
-      doc.text(shotMeta.title, marginX + 3, cursorY + 4.8);
+      doc.text(shotTitleLines, marginX + 3, cursorY + 4.6);
 
       const imgX = marginX + 2;
-      const imgY = cursorY + 6.5;
+      const imgY = cursorY + shotHeaderH;
       doc.addImage(shotDataUrl, 'PNG', imgX, imgY, imgW, imgH);
       doc.setDrawColor(203, 213, 225);
       doc.rect(imgX, imgY, imgW, imgH, 'S');
@@ -244,56 +320,72 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       doc.setFontSize(7.6);
       doc.setTextColor(71, 85, 105);
       doc.text(captionLines, marginX + 3.5, textY);
-      textY += captionLines.length * 3.6 + 1;
+      textY += captionLines.length * captionLH + 1.2;
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.4);
-      doc.setTextColor(30, 41, 59);
-      for (const cLine of calloutLines) {
-        doc.text(cLine, marginX + 4, textY);
-        textY += 3.6;
+      if (calloutLines.length > 0) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.4);
+        doc.setTextColor(30, 41, 59);
+        for (const cLine of calloutLines) {
+          doc.text(cLine, marginX + 4, textY);
+          textY += calloutLH;
+        }
       }
 
       cursorY += fullShotBoxH + 5;
     }
 
-    // Steps
+    // Steps (wrap both step title and description with exact active fonts)
     section.steps.forEach((step, stepIdx) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      const stepTitleLines = doc.splitTextToSize(
+        sanitizePdfText(`${stepIdx + 1}. ${step.title}`),
+        contentW - 4
+      ) as string[];
+      const stepTitleLH = 4.3;
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      const descLines = doc.splitTextToSize(step.description, contentW - 9) as string[];
-      const blockHeight = 5 + descLines.length * 4.1 + 3;
+      const descLines = doc.splitTextToSize(
+        sanitizePdfText(step.description),
+        contentW - 8
+      ) as string[];
+      const descLH = 4.1;
+
+      const blockHeight =
+        stepTitleLines.length * stepTitleLH + 1.0 + descLines.length * descLH + 3.2;
       ensureSpace(blockHeight);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
       doc.setTextColor(15, 23, 42);
-      doc.text(`${stepIdx + 1}. ${step.title}`, marginX + 2, cursorY);
-      cursorY += 4.6;
+      doc.text(stepTitleLines, marginX + 2, cursorY);
+      cursorY += stepTitleLines.length * stepTitleLH + 0.6;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
       doc.setTextColor(51, 65, 85);
       doc.text(descLines, marginX + 6, cursorY);
-      cursorY += descLines.length * 4.1 + 2.6;
+      cursorY += descLines.length * descLH + 2.8;
     });
 
-    // Tips Box
+    // Tips Box (measure in BOLD before rendering in BOLD so lines never overflow box)
     if (section.tips.length > 0) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.2);
-      const tipText = `Tips: ${section.tips.join(' ')}`;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.1);
+      const tipText = sanitizePdfText(`Tips: ${section.tips.join(' ')}`);
       const tipLines = doc.splitTextToSize(tipText, contentW - 10) as string[];
-      const tipBoxH = Math.max(9, tipLines.length * 4 + 5);
+      const tipLH = 4.0;
+      const tipBoxH = Math.max(9.5, 4.0 + tipLines.length * tipLH + 2.8);
       ensureSpace(tipBoxH + 4);
 
       doc.setFillColor(255, 251, 235);
       doc.setDrawColor(253, 230, 138);
       doc.roundedRect(marginX + 2, cursorY, contentW - 2, tipBoxH, 1.5, 1.5, 'FD');
 
-      doc.setFont('helvetica', 'bold');
       doc.setTextColor(146, 64, 14);
-      doc.text(tipLines, marginX + 5, cursorY + 5);
+      doc.text(tipLines, marginX + 5, cursorY + 4.8);
 
       cursorY += tipBoxH + 6;
     } else {
@@ -312,7 +404,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     doc.setFontSize(7.8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `Buku Panduan ${settings.appName} — ${settings.schoolName}`,
+      sanitizePdfText(`Buku Panduan ${safeAppName} - ${safeSchoolName}`),
       marginX,
       pageHeight - 8
     );

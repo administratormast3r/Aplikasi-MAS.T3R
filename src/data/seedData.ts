@@ -14,7 +14,7 @@ export const APP_TAGLINE =
   'Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.';
 
 export const DEFAULT_LOGO_PATH =
-  '/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn__1__f7a1d51b.jpg';
+  '/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg';
 
 export const DEFAULT_ROOM_CATEGORIES: string[] = [
   'Kelas',

@@ -83,11 +83,11 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
       {/* Executive Hero Banner */}
       <section className="rounded-2xl border border-teal-700/20 bg-gradient-to-br from-teal-700 via-teal-600 to-cyan-700 p-6 sm:p-8 text-white shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-          <div className="rounded-2xl bg-white p-2.5 shadow-md shrink-0">
-            <BrandLogo
-              logoDataUrl="/assets/aistudio/Untitled_design_6a23ca98.png"
-              appName={settings.appName}
-              size="lg"
+          <div className="rounded-2xl bg-white p-2.5 shadow-md shrink-0 flex items-center justify-center overflow-hidden">
+            <img
+              src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
+              alt="MAS.T3R Logo"
+              className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
             />
           </div>
           <div className="min-w-0 space-y-2">
@@ -119,7 +119,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
         <div className="flex flex-col items-center justify-center space-y-3.5">
           <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-cyan-300 shadow-md overflow-hidden p-2">
             <img
-              src="/assets/aistudio/Untitled_design_6a23ca98.png"
+              src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
               alt="MAS.T3R Logo"
               className="w-full h-full object-contain"
             />

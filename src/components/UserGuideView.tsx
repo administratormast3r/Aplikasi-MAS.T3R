@@ -12,6 +12,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { AppSettings } from '../types/inventory';
+import { DEFAULT_LOGO_PATH } from '../data/seedData';
 import { GuideSection, USER_GUIDE_SECTIONS } from '../data/userGuideData';
 import { exportUserGuidePDF } from '../lib/guidePdf';
 import {
@@ -211,7 +212,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
         <div className="flex flex-col items-center justify-center space-y-3.5">
           <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-cyan-300 shadow-md overflow-hidden p-2">
             <img
-              src="/assets/aistudio/Untitled_design_6a23ca98.png"
+              src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
               alt="MAS.T3R Logo"
               className="w-full h-full object-contain"
             />

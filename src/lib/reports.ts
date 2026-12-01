@@ -146,6 +146,93 @@ export function filterItemsByDateRange(
     });
 }
 
+export interface ItemNameSummaryRecord {
+  name: string;
+  category: string;
+  itemCount: number;
+  roomCount: number;
+  totalUnits: number;
+  goodUnits: number;
+  careUnits: number;
+  brokenUnits: number;
+  totalValue: number;
+  conditionsText: string;
+}
+
+export function getItemNameSummaryRecords(items: InventoryItem[]): ItemNameSummaryRecord[] {
+  const map = new Map<
+    string,
+    {
+      name: string;
+      categories: Set<string>;
+      roomIds: Set<string>;
+      count: number;
+      units: number;
+      good: number;
+      care: number;
+      broken: number;
+      val: number;
+      conds: Map<string, number>;
+    }
+  >();
+
+  for (const item of items) {
+    const rawName = item.name.trim();
+    const key = rawName.toLowerCase();
+    const existing = map.get(key) || {
+      name: rawName || 'Tanpa Nama',
+      categories: new Set<string>(),
+      roomIds: new Set<string>(),
+      count: 0,
+      units: 0,
+      good: 0,
+      care: 0,
+      broken: 0,
+      val: 0,
+      conds: new Map<string, number>(),
+    };
+
+    if (item.category) existing.categories.add(item.category);
+    if (item.locationId) existing.roomIds.add(item.locationId);
+
+    const qty = Math.max(0, item.quantity || 0);
+    const unitVal = item.isLegacyAsset ? 0 : Math.max(0, item.unitPrice || 0);
+    const cond = item.condition || 'Baik';
+
+    existing.count += 1;
+    existing.units += qty;
+    existing.val += qty * unitVal;
+    if (cond === 'Baik') existing.good += qty;
+    else if (cond === 'Perlu Perawatan') existing.care += qty;
+    else existing.broken += qty;
+
+    existing.conds.set(cond, (existing.conds.get(cond) ?? 0) + qty);
+    map.set(key, existing);
+  }
+
+  return Array.from(map.values())
+    .map((r) => {
+      const condList = Array.from(r.conds.entries())
+        .map(([c, q]) => `${c}: ${q}`)
+        .join(', ');
+      const categoryLabel =
+        r.categories.size > 0 ? Array.from(r.categories).join(', ') : 'Lainnya';
+      return {
+        name: r.name,
+        category: categoryLabel,
+        itemCount: r.count,
+        roomCount: r.roomIds.size,
+        totalUnits: r.units,
+        goodUnits: r.good,
+        careUnits: r.care,
+        brokenUnits: r.broken,
+        totalValue: r.val,
+        conditionsText: condList || '-',
+      };
+    })
+    .sort((a, b) => b.totalUnits - a.totalUnits || a.name.localeCompare(b.name, 'id'));
+}
+
 function resolveReportMeta(ctx: ReportContext): {
   title: string;
   subtitle: string;
@@ -250,6 +337,16 @@ function resolveReportMeta(ctx: ReportContext): {
       subtitle: `Total ${ctx.locations.length} ruangan · ${ctx.items.length} jenis aset`,
       filenameSlug: 'rekap-per-ruangan',
       filteredItems: ctx.items,
+    };
+  }
+
+  if (ctx.mode === 'by-item-name') {
+    const sortedAll = [...ctx.items].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    return {
+      title: 'Laporan Rekap Jumlah Berdasarkan Nama Aset',
+      subtitle: `Akumulasi jumlah unit, total entri, dan estimasi nilai dikelompokkan berdasarkan nama aset yang sama · Total ${sortedAll.length} entri`,
+      filenameSlug: 'rekap-berdasarkan-nama-aset',
+      filteredItems: sortedAll,
     };
   }
 
@@ -694,8 +791,13 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
     .filter((i) => i.condition === 'Rusak Ringan' || i.condition === 'Rusak Berat')
     .reduce((acc, i) => acc + i.quantity, 0);
 
+  const itemNameRecords =
+    ctx.mode === 'by-item-name' ? getItemNameSummaryRecords(meta.filteredItems) : [];
+
   const showPriceInfo =
-    ctx.mode === 'room-summary'
+    ctx.mode === 'by-item-name'
+      ? true
+      : ctx.mode === 'room-summary'
       ? getEffectiveRoomColumns(ctx).includes('totalValue')
       : getEffectiveItemColumns(ctx).includes('unitPrice') ||
         getEffectiveItemColumns(ctx).includes('totalValue');
@@ -704,6 +806,8 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   const summaryLine = sanitizePdfText(
     ctx.mode === 'room-summary'
       ? `Rekapitulasi: ${sortedLocations.length} ruangan · ${meta.filteredItems.length} jenis aset · ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
+      : ctx.mode === 'by-item-name'
+      ? `Rekapitulasi: ${itemNameRecords.length} nama aset berbeda · ${meta.filteredItems.length} entri · Total ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
       : `Rekapitulasi: ${meta.filteredItems.length} entri aset · Total ${totalQtyAll} unit (Baik: ${goodUnitsSummary}, Perawatan: ${careUnitsSummary}, Rusak: ${brokenUnitsSummary})${priceSuffix}`
   );
 
@@ -957,6 +1061,102 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
           hookData.cell.styles.fontStyle = 'bold';
         }
       },
+    };
+
+    let finalFontSize = defaultFontSize;
+    let finalCellPadding = defaultCellPadding;
+
+    if (isSinglePage) {
+      const fit = resolveSinglePageAutoTableStyle(
+        tableStartY,
+        marginX,
+        defaultFontSize,
+        defaultCellPadding,
+        maxFinalYNormal,
+        maxFinalYCompact,
+        baseTableConfig
+      );
+      finalFontSize = fit.fontSize;
+      finalCellPadding = fit.cellPadding;
+      useCompactBottom = fit.compactBottom;
+    }
+
+    autoTable(doc, {
+      ...baseTableConfig,
+      startY: tableStartY,
+      styles: {
+        ...baseTableConfig.styles,
+        fontSize: finalFontSize,
+        cellPadding: finalCellPadding,
+        ...(isSinglePage ? { minCellHeight: 0 } : {}),
+      },
+      margin: { left: marginX, right: marginX, bottom: isSinglePage ? 17 : 16 },
+    });
+  } else if (ctx.mode === 'by-item-name') {
+    const records = itemNameRecords;
+    const headers = ['No', 'Nama Barang (Sama)', 'Kategori', 'Jml Entri', 'Total Unit', 'Total Nilai', 'Kondisi Fisik'];
+    let sumEntries = 0;
+    let sumUnits = 0;
+    let sumVal = 0;
+
+    const dataRows = records.map((rec, index) => {
+      sumEntries += rec.itemCount;
+      sumUnits += rec.totalUnits;
+      sumVal += rec.totalValue;
+      return [
+        String(index + 1),
+        sanitizePdfText(rec.name),
+        sanitizePdfText(rec.category),
+        String(rec.itemCount),
+        `${rec.totalUnits} unit`,
+        sanitizePdfText(formatRupiah(rec.totalValue)),
+        sanitizePdfText(rec.conditionsText),
+      ];
+    });
+
+    const body =
+      dataRows.length > 0
+        ? dataRows
+        : [
+            [
+              {
+                content: 'Tidak ada data aset untuk direkap.',
+                colSpan: headers.length,
+                styles: { halign: 'center' as const, textColor: [100, 116, 139] as [number, number, number], fontStyle: 'italic' as const },
+              },
+            ],
+          ];
+
+    const footerRow = ['', 'TOTAL', '', String(sumEntries), `${sumUnits} unit`, sanitizePdfText(formatRupiah(sumVal)), ''];
+    const columnStyles: Record<number, { halign?: 'left' | 'right' | 'center' }> = {
+      0: { halign: 'center' },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+    };
+
+    const defaultFontSize = 8.1;
+    const defaultCellPadding = 2.1;
+    const baseTableConfig = {
+      head: [headers],
+      body,
+      foot: dataRows.length > 0 ? [footerRow] : undefined,
+      showFoot: 'lastPage' as const,
+      styles: {
+        fontSize: defaultFontSize,
+        cellPadding: defaultCellPadding,
+        textColor: [30, 41, 59] as [number, number, number],
+        valign: 'middle' as const,
+        overflow: 'linebreak' as const,
+      },
+      headStyles: { fillColor: [13, 148, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+      footStyles: {
+        fillColor: [240, 253, 250] as [number, number, number],
+        textColor: [15, 118, 110] as [number, number, number],
+        fontStyle: 'bold' as const,
+      },
+      alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
+      columnStyles,
     };
 
     let finalFontSize = defaultFontSize;
@@ -1413,6 +1613,31 @@ export function exportReportToExcel(ctx: ReportContext): string {
       });
       if (!totalRow.includes('TOTAL') && totalRow.length > 1) totalRow[1] = 'TOTAL';
       rows.push(totalRow);
+    }
+  } else if (ctx.mode === 'by-item-name') {
+    const records = getItemNameSummaryRecords(ctx.items);
+    colCount = 7;
+    tableStartRowIndex = rows.length;
+    rows.push(['No', 'Nama Barang (Sama)', 'Kategori', 'Jumlah Entri', 'Total Unit', 'Total Estimasi Nilai', 'Kondisi Fisik']);
+    let sumEntries = 0;
+    let sumUnits = 0;
+    let sumVal = 0;
+    records.forEach((rec, idx) => {
+      sumEntries += rec.itemCount;
+      sumUnits += rec.totalUnits;
+      sumVal += rec.totalValue;
+      rows.push([
+        idx + 1,
+        rec.name,
+        rec.category,
+        rec.itemCount,
+        rec.totalUnits,
+        rec.totalValue,
+        rec.conditionsText,
+      ]);
+    });
+    if (records.length > 0) {
+      rows.push(['', 'TOTAL', '', sumEntries, sumUnits, sumVal, '']);
     }
   } else {
     const activeCols = getEffectiveItemColumns(ctx);

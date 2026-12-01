@@ -62,7 +62,8 @@ export type ReportMode =
   | 'by-date-range'
   | 'all-items'
   | 'room-summary'
-  | 'maintenance';
+  | 'maintenance'
+  | 'by-item-name';
 
 export type SignatureMode = 'image' | 'qr' | 'blank';
 

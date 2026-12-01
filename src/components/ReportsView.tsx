@@ -39,6 +39,7 @@ import {
   generateReportPDFBase64,
   getDefaultItemColumns,
   getItemCellText,
+  getItemNameSummaryRecords,
   getRoomCellText,
   ITEM_REPORT_COLUMNS,
   ROOM_SUMMARY_COLUMNS,
@@ -758,10 +759,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
+  const itemNameRecords = useMemo(() => getItemNameSummaryRecords(items), [items]);
+
   const previewSummary = useMemo(() => {
-    const sourceItems = mode === 'room-summary' ? items : previewItems;
+    const sourceItems =
+      mode === 'room-summary' || mode === 'by-item-name' ? items : previewItems;
     const totalUnits = sourceItems.reduce((acc, i) => acc + i.quantity, 0);
-    const totalValue = sourceItems.reduce((acc, i) => acc + i.quantity * i.unitPrice, 0);
+    const totalValue = sourceItems.reduce(
+      (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
+      0
+    );
     const goodUnits = sourceItems
       .filter((i) => i.condition === 'Baik')
       .reduce((acc, i) => acc + i.quantity, 0);
@@ -791,10 +798,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const activeColCount =
-    mode === 'room-summary' ? selectedRoomCols.length : selectedItemCols.length;
+    mode === 'by-item-name'
+      ? 7
+      : mode === 'room-summary'
+      ? selectedRoomCols.length
+      : selectedItemCols.length;
 
   const showNominalPrices =
-    mode === 'room-summary'
+    mode === 'by-item-name'
+      ? true
+      : mode === 'room-summary'
       ? selectedRoomCols.includes('totalValue')
       : selectedItemCols.includes('unitPrice') || selectedItemCols.includes('totalValue');
 
@@ -828,6 +841,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       id: 'maintenance',
       title: 'Laporan Perawatan Rutin',
       desc: 'Daftar aset dengan jadwal servis rutin, jatuh tempo, atau butuh perbaikan.',
+    },
+    {
+      id: 'by-item-name',
+      title: 'Rekap Jumlah Berdasarkan Nama Aset',
+      desc: 'Akumulasi jumlah unit, total entri, dan estimasi nilai dikelompokkan berdasarkan nama aset yang sama.',
     },
   ];
 
@@ -919,89 +937,103 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         {/* Selectable Columns Builder */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Columns3 className="h-4 w-4 text-teal-600 shrink-0" />
-              <div>
-                <h2 className="text-xs sm:text-sm font-bold text-slate-900">
-                  Pilih Kolom yang Masuk ke Laporan ({activeColCount} kolom dipilih)
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Sesuaikan kolom agar tabel A4 Portrait tetap rapi dan mudah dibaca.
-                </p>
+        {mode === 'by-item-name' ? (
+          <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 flex items-start gap-3">
+            <Columns3 className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-slate-700 space-y-1">
+              <p className="font-bold text-slate-900">
+                Struktur Kolom Rekap Berdasarkan Nama Aset (7 Kolom Otomatis)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Mode ini otomatis mengelompokkan seluruh aset dengan nama sama dan menampilkan: <strong>No</strong>, <strong>Nama Barang (Sama)</strong>, <strong>Kategori</strong>, <strong>Jml Entri</strong>, <strong>Total Unit</strong>, <strong>Total Nilai</strong>, dan <strong>Kondisi Fisik</strong>.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Columns3 className="h-4 w-4 text-teal-600 shrink-0" />
+                <div>
+                  <h2 className="text-xs sm:text-sm font-bold text-slate-900">
+                    Pilih Kolom yang Masuk ke Laporan ({activeColCount} kolom dipilih)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Sesuaikan kolom agar tabel A4 Portrait tetap rapi dan mudah dibaca.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => applyPreset('compact')}
+                  className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Ringkas Portrait
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('standard')}
+                  className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Standar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('all')}
+                  className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Semua Kolom
+                </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => applyPreset('compact')}
-                className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Ringkas Portrait
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('standard')}
-                className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Standar
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('all')}
-                className="min-h-[40px] sm:min-h-[32px] rounded-lg border border-slate-200 bg-white px-3 sm:px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Semua Kolom
-              </button>
+            <div className="flex flex-wrap gap-1.5">
+              {mode === 'room-summary'
+                ? ROOM_SUMMARY_COLUMNS.map((col) => {
+                    const active = selectedRoomCols.includes(col.key);
+                    return (
+                      <button
+                        key={col.key}
+                        type="button"
+                        onClick={() => toggleRoomColumn(col.key)}
+                        className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-violet-600 bg-violet-600 text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span>{col.label}</span>
+                      </button>
+                    );
+                  })
+                : ITEM_REPORT_COLUMNS.map((col) => {
+                    const active = selectedItemCols.includes(col.key);
+                    return (
+                      <button
+                        key={col.key}
+                        type="button"
+                        onClick={() => toggleItemColumn(col.key)}
+                        className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-violet-600 bg-violet-600 text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span>{col.label}</span>
+                      </button>
+                    );
+                  })}
             </div>
-          </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {mode === 'room-summary'
-              ? ROOM_SUMMARY_COLUMNS.map((col) => {
-                  const active = selectedRoomCols.includes(col.key);
-                  return (
-                    <button
-                      key={col.key}
-                      type="button"
-                      onClick={() => toggleRoomColumn(col.key)}
-                      className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                        active
-                          ? 'border-violet-600 bg-violet-600 text-white'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span>{col.label}</span>
-                    </button>
-                  );
-                })
-              : ITEM_REPORT_COLUMNS.map((col) => {
-                  const active = selectedItemCols.includes(col.key);
-                  return (
-                    <button
-                      key={col.key}
-                      type="button"
-                      onClick={() => toggleItemColumn(col.key)}
-                      className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                        active
-                          ? 'border-violet-600 bg-violet-600 text-white'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span>{col.label}</span>
-                    </button>
-                  );
-                })}
+            {activeColCount > 8 && (
+              <p className="text-[11px] font-medium text-amber-700">
+                Catatan: Anda memilih {activeColCount} kolom. Untuk hasil A4 Portrait paling lega, disarankan 5–8 kolom.
+              </p>
+            )}
           </div>
-
-          {activeColCount > 8 && (
-            <p className="text-[11px] font-medium text-amber-700">
-              Catatan: Anda memilih {activeColCount} kolom. Untuk hasil A4 Portrait paling lega, disarankan 5–8 kolom.
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Signatories Summary Strip */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
@@ -1384,6 +1416,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <span className="font-mono-tabular text-xs font-semibold text-slate-500 shrink-0">
             {mode === 'room-summary'
               ? `${locations.length} ruangan (${previewSummary.entryCount} jenis aset)`
+              : mode === 'by-item-name'
+              ? `${itemNameRecords.length} nama aset (${previewSummary.entryCount} entri)`
               : `${previewItems.length} entri aset`}
           </span>
         </div>
@@ -1462,40 +1496,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               col?.align === 'right' ? 'text-right' : ''
                             }`}
                           >
-                            {col?.label ?? colKey}
+                            {col?.label || colKey}
                           </th>
                         );
                       })}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                    {sortedLocations.map((loc, idx) => {
-                      const rItems = items.filter((i) => i.locationId === loc.id);
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200">
+                    {sortedLocations.map((room, index) => {
+                      const rItems = items.filter((i) => i.locationId === room.id);
                       return (
-                        <tr key={loc.id} className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80 transition-colors">
+                        <tr key={room.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                           {selectedRoomCols.map((colKey) => {
                             const col = roomColMap.get(colKey);
-                            const rawVal = getRoomCellText(colKey, loc, idx, rItems, false);
-                            const displayVal =
-                              colKey === 'totalValue' ? formatRupiah(Number(rawVal)) : rawVal;
+                            const rawVal = getRoomCellText(colKey, room, index, rItems, false);
+                            const isNumericRight = col?.align === 'right';
                             return (
                               <td
                                 key={colKey}
-                                className={`px-4 py-3 ${
-                                  col?.align === 'right'
-                                    ? 'text-right font-mono-tabular font-semibold'
-                                    : ''
+                                className={`px-4 py-3 whitespace-nowrap ${
+                                  isNumericRight ? 'text-right font-mono-tabular font-semibold' : ''
                                 } ${
                                   colKey === 'code'
-                                    ? 'font-mono-tabular font-semibold text-teal-700 dark:text-teal-300 whitespace-nowrap'
+                                    ? 'font-mono-tabular font-bold text-teal-700 dark:text-teal-300'
                                     : colKey === 'name'
                                     ? 'font-medium text-slate-900 dark:text-slate-100'
-                                    : colKey === 'brokenUnits' && Number(rawVal) > 0
-                                    ? 'text-rose-700 dark:text-rose-400 font-bold'
                                     : 'text-slate-600 dark:text-slate-300'
                                 }`}
                               >
-                                {displayVal}
+                                {rawVal}
                               </td>
                             );
                           })}
@@ -1503,37 +1532,115 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       );
                     })}
                   </tbody>
+                </table>
+              </div>
+            </>
+          )
+        ) : mode === 'by-item-name' ? (
+          itemNameRecords.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-slate-500">
+              Belum ada data aset terdaftar untuk direkap.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards for By-Item-Name Summary */}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+                {itemNameRecords.map((rec, idx) => (
+                  <div key={rec.name} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono-tabular text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                          #{idx + 1} · {rec.category}
+                        </span>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                          {rec.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {rec.itemCount} entri · {rec.roomCount} ruangan
+                        </p>
+                      </div>
+                      <span className="rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-teal-800 dark:text-teal-200 shrink-0">
+                        {rec.totalUnits} unit
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1">
+                      <span>{rec.conditionsText}</span>
+                      <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                        {formatRupiah(rec.totalValue)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table for By-Item-Name Summary */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-100">
+                    <tr>
+                      <th className="px-4 py-3 w-12 text-center">No</th>
+                      <th className="px-4 py-3">Nama Barang (Sama)</th>
+                      <th className="px-4 py-3">Kategori</th>
+                      <th className="px-4 py-3 text-right">Jml Entri</th>
+                      <th className="px-4 py-3 text-right">Total Unit</th>
+                      <th className="px-4 py-3 text-right">Total Nilai</th>
+                      <th className="px-4 py-3">Kondisi Fisik</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900">
+                    {itemNameRecords.map((rec, idx) => (
+                      <tr
+                        key={rec.name}
+                        className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"
+                      >
+                        <td className="px-4 py-3 font-mono text-center text-slate-500 dark:text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                          <div>{rec.name}</div>
+                          {rec.roomCount > 0 && (
+                            <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                              Tersebar di {rec.roomCount} ruangan
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                          {rec.category}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular">
+                          {rec.itemCount}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular font-bold text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                          {rec.totalUnits} unit
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                          {formatRupiah(rec.totalValue)}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                          {rec.conditionsText}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                   <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
                     <tr>
-                      {selectedRoomCols.map((colKey, idx) => {
-                        const col = roomColMap.get(colKey);
-                        let cellContent: React.ReactNode = '';
-                        if (colKey === 'name' || (idx === 1 && !selectedRoomCols.includes('name'))) {
-                          cellContent = 'TOTAL KESELURUHAN';
-                        } else if (colKey === 'itemTypes') {
-                          cellContent = previewSummary.entryCount;
-                        } else if (colKey === 'totalUnits') {
-                          cellContent = previewSummary.totalUnits;
-                        } else if (colKey === 'goodUnits') {
-                          cellContent = previewSummary.goodUnits;
-                        } else if (colKey === 'careUnits') {
-                          cellContent = previewSummary.careUnits;
-                        } else if (colKey === 'brokenUnits') {
-                          cellContent = previewSummary.brokenUnits;
-                        } else if (colKey === 'totalValue') {
-                          cellContent = formatRupiah(previewSummary.totalValue);
-                        }
-                        return (
-                          <td
-                            key={colKey}
-                            className={`px-4 py-3 whitespace-nowrap ${
-                              col?.align === 'right' ? 'text-right font-mono-tabular' : ''
-                            }`}
-                          >
-                            {cellContent}
-                          </td>
-                        );
-                      })}
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        TOTAL KESELURUHAN ({itemNameRecords.length} Nama Aset)
+                      </td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">
+                        {previewSummary.entryCount}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {previewSummary.totalUnits} unit
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {formatRupiah(previewSummary.totalValue)}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-medium">
+                        Baik: {previewSummary.goodUnits} · Perawatan: {previewSummary.careUnits} · Rusak: {previewSummary.brokenUnits}
+                      </td>
                     </tr>
                   </tfoot>
                 </table>

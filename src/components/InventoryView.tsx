@@ -12,12 +12,14 @@ import {
   Clock,
   Copy,
   Eye,
+  Layers,
   ListChecks,
   MapPin,
   Package,
   Plus,
   Printer,
   QrCode,
+  Search,
   Tag,
   Trash2,
   Wrench,
@@ -29,6 +31,7 @@ import {
   LocationRoom,
 } from '../types/inventory';
 import { formatDateID, formatRupiah, getMaintenanceStatus } from '../lib/utils';
+import { getItemNameSummaryRecords } from '../lib/reports';
 import { matchesInventorySearch, SearchFilterField } from './GlobalSearchBar';
 import { RowActionItem, RowActionMenu } from './RowActionMenu';
 
@@ -148,6 +151,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const prevRecentTopRef = useRef<string | undefined>(recentItemIds[0]);
+
+  // View mode: individual entries vs grouped by identical asset name
+  const [viewMode, setViewMode] = useState<'entries' | 'name-summary'>('entries');
+  const [nameSummaryScope, setNameSummaryScope] = useState<'filtered' | 'all'>('filtered');
 
   // Bulk Edit & Delete state
   const [bulkMode, setBulkMode] = useState(false);
@@ -310,6 +317,26 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     reminderDaysBefore,
     recentItemRank,
   ]);
+
+  const itemNameSummary = useMemo(() => {
+    const source = nameSummaryScope === 'all' ? items : filteredItems;
+    return getItemNameSummaryRecords(source);
+  }, [nameSummaryScope, items, filteredItems]);
+
+  const itemNameTotals = useMemo(() => {
+    return itemNameSummary.reduce(
+      (acc, r) => {
+        acc.entries += r.itemCount;
+        acc.units += r.totalUnits;
+        acc.good += r.goodUnits;
+        acc.care += r.careUnits;
+        acc.broken += r.brokenUnits;
+        acc.value += r.totalValue;
+        return acc;
+      },
+      { entries: 0, units: 0, good: 0, care: 0, broken: 0, value: 0 }
+    );
+  }, [itemNameSummary]);
 
   const handleHeaderSort = (column: ItemSortBy) => {
     if (sortBy === column) {
@@ -568,10 +595,34 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 2xl:shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const nextMode = viewMode === 'name-summary' ? 'entries' : 'name-summary';
+                setViewMode(nextMode);
+                if (nextMode === 'name-summary' && bulkMode) {
+                  setBulkMode(false);
+                }
+              }}
+              aria-pressed={viewMode === 'name-summary'}
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                viewMode === 'name-summary'
+                  ? 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700'
+                  : 'border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100'
+              }`}
+            >
+              <Layers className={`h-4 w-4 shrink-0 ${viewMode === 'name-summary' ? 'text-white' : 'text-teal-600'}`} />
+              <span className="truncate">
+                {viewMode === 'name-summary' ? 'Daftar Entri Aset' : 'Rekap Nama Aset'}
+              </span>
+            </button>
             {(canBulkEdit && (onBulkUpdateItems || (canDelete && onBulkDeleteItems))) && (
               <button
                 type="button"
-                onClick={toggleBulkMode}
+                onClick={() => {
+                  if (viewMode === 'name-summary') setViewMode('entries');
+                  toggleBulkMode();
+                }}
                 aria-pressed={bulkMode}
                 className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                   bulkMode
@@ -819,8 +870,232 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         </div>
       )}
 
+      {/* View Switcher Tabs: Individual Entries vs Grouped By Identical Asset Name */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
+        <div className="grid grid-cols-2 sm:inline-flex gap-1.5 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('entries')}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-bold transition-colors whitespace-nowrap ${
+              viewMode === 'entries'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Package className="h-4 w-4 shrink-0" />
+            <span>Daftar Entri ({filteredItems.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('name-summary');
+              if (bulkMode) setBulkMode(false);
+            }}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-bold transition-colors whitespace-nowrap ${
+              viewMode === 'name-summary'
+                ? 'bg-teal-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Layers className="h-4 w-4 shrink-0" />
+            <span>Jumlah per Nama Sama ({itemNameSummary.length})</span>
+          </button>
+        </div>
+
+        {viewMode === 'name-summary' && (
+          <div className="flex flex-wrap items-center gap-2 px-1">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Cakupan:
+            </span>
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+              <button
+                type="button"
+                onClick={() => setNameSummaryScope('filtered')}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  nameSummaryScope === 'filtered'
+                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Sesuai Filter ({filteredItems.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setNameSummaryScope('all')}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  nameSummaryScope === 'all'
+                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Semua Aset ({items.length})
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Results List */}
-      {filteredItems.length === 0 ? (
+      {viewMode === 'name-summary' ? (
+        itemNameSummary.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-12 text-center">
+            <Layers className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
+            <p className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Belum ada data nama aset untuk direkap
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Tambahkan aset terlebih dahulu atau pilih cakupan Semua Aset.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/70 dark:bg-teal-950/35 px-4 py-3 text-xs">
+              <p className="font-semibold text-teal-950 dark:text-teal-100">
+                Rekap Jumlah Aset Berdasarkan Nama yang Sama:{' '}
+                <strong className="font-mono-tabular">{itemNameSummary.length} nama unik</strong> ·{' '}
+                <strong className="font-mono-tabular">{itemNameTotals.entries} entri</strong> ·{' '}
+                <strong className="font-mono-tabular">{itemNameTotals.units} unit</strong>
+              </p>
+              <p className="font-mono-tabular font-bold text-teal-800 dark:text-teal-300">
+                Total Nilai: {formatRupiah(itemNameTotals.value)}
+              </p>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-teal-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 lg:hidden">
+              {itemNameSummary.map((rec, idx) => (
+                <div key={rec.name} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-mono-tabular text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                        #{idx + 1} · {rec.category}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                        {rec.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {rec.itemCount} entri · {rec.roomCount} ruangan
+                      </p>
+                    </div>
+                    <span className="rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 font-mono-tabular text-xs font-extrabold text-teal-800 dark:text-teal-200 shrink-0">
+                      {rec.totalUnits} unit
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                    <span>{rec.conditionsText}</span>
+                    <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                      {formatRupiah(rec.totalValue)}
+                    </span>
+                  </div>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSearchQueryChange(rec.name);
+                        setViewMode('entries');
+                      }}
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 px-3 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                      <span>Lihat {rec.itemCount} Entri Aset Ini</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden lg:block overflow-hidden rounded-2xl border border-teal-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs xl:text-sm">
+                  <thead className="border-b border-teal-200/80 dark:border-slate-700 bg-teal-50/80 dark:bg-slate-800/90 text-xs font-semibold text-teal-950 dark:text-slate-100">
+                    <tr>
+                      <th className="px-3.5 py-3 w-12 text-center">No</th>
+                      <th className="px-3.5 py-3">Nama Aset (Sama)</th>
+                      <th className="px-3.5 py-3">Kategori</th>
+                      <th className="px-3.5 py-3 text-right">Jml Entri</th>
+                      <th className="px-3.5 py-3 text-right">Sebaran Ruangan</th>
+                      <th className="px-3.5 py-3 text-right">Total Unit</th>
+                      <th className="px-3.5 py-3">Rincian Kondisi</th>
+                      <th className="px-3.5 py-3 text-right">Total Nilai</th>
+                      <th className="px-3.5 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                    {itemNameSummary.map((rec, idx) => (
+                      <tr
+                        key={rec.name}
+                        className="even:bg-slate-50/60 hover:bg-teal-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80 transition-colors"
+                      >
+                        <td className="px-3.5 py-3 text-center font-mono-tabular text-slate-500 dark:text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="px-3.5 py-3 font-bold text-slate-900 dark:text-slate-100">
+                          {rec.name}
+                        </td>
+                        <td className="px-3.5 py-3 text-slate-600 dark:text-slate-300">
+                          {rec.category}
+                        </td>
+                        <td className="px-3.5 py-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                          {rec.itemCount}
+                        </td>
+                        <td className="px-3.5 py-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
+                          {rec.roomCount} ruang
+                        </td>
+                        <td className="px-3.5 py-3 text-right font-mono-tabular font-extrabold text-teal-700 dark:text-teal-300 whitespace-nowrap">
+                          {rec.totalUnits} unit
+                        </td>
+                        <td className="px-3.5 py-3 text-xs text-slate-600 dark:text-slate-300">
+                          {rec.conditionsText}
+                        </td>
+                        <td className="px-3.5 py-3 text-right font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          {formatRupiah(rec.totalValue)}
+                        </td>
+                        <td className="px-3.5 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSearchQueryChange(rec.name);
+                              setViewMode('entries');
+                            }}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 whitespace-nowrap"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Lihat Entri</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="border-t-2 border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/60 text-xs xl:text-sm font-bold text-teal-950 dark:text-teal-200">
+                    <tr>
+                      <td className="px-3.5 py-3"></td>
+                      <td className="px-3.5 py-3 whitespace-nowrap">
+                        TOTAL ({itemNameSummary.length} Nama Aset)
+                      </td>
+                      <td className="px-3.5 py-3"></td>
+                      <td className="px-3.5 py-3 text-right font-mono-tabular">
+                        {itemNameTotals.entries}
+                      </td>
+                      <td className="px-3.5 py-3"></td>
+                      <td className="px-3.5 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {itemNameTotals.units} unit
+                      </td>
+                      <td className="px-3.5 py-3 text-xs font-medium">
+                        Baik: {itemNameTotals.good} · Perawatan: {itemNameTotals.care} · Rusak: {itemNameTotals.broken}
+                      </td>
+                      <td className="px-3.5 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {formatRupiah(itemNameTotals.value)}
+                      </td>
+                      <td className="px-3.5 py-3"></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        )
+      ) : filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
           <Package className="mx-auto h-10 w-10 text-slate-300" />
           <p className="mt-3 text-sm font-semibold text-slate-900">

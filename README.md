@@ -5,7 +5,6 @@
 **MAS.T3R** adalah aplikasi manajemen aset & sarana prasarana sekolah yang responsif penuh untuk **Web Desktop maupun Handphone** (tabel penuh tanpa terpotong di desktop, sidebar membungkus rapi anti-terpotong di semua ukuran layar, & tampilan daftar vertikal terstruktur di handphone), berbasis **PWA Service Worker** (notifikasi pengingat perawatan push) serta Android (**Capacitor**), terintegrasi dengan database & autentikasi **No-Code / Low-Code berbasis Google Spreadsheet & Google AppSheet** dengan interval auto-kirim bebas diatur sesuai kebutuhan (**Menit / Jam hingga 7 hari / 10.080 menit**, atau **0 = Mode Manual**, bawaan **5 menit**).
 
 - **Ikon Aplikasi**: `/public/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg`
-- **Panduan Penulisan Artikel / Paper Pengenalan**: lihat [`paper.md`](./paper.md)
 
 ---
 
@@ -24,7 +23,8 @@
 - **Dashboard Eksekutif**:
   - Menampilkan banner **MAS.T3R** (nama dan kepanjangan instansi tanpa terpotong), ringkasan **Total Semua Aset di Semua Ruangan** (total unit fisik, jenis barang, ruangan terisi, serta jumlah Aset Lama), 4 kartu KPI utama, Ringkasan Kondisi Kesehatan Aset interaktif, grafik donat kondisi, dan monitor jadwal perawatan (**Overdue**, **Due Soon**, **Aman**).
   - **Card Sebaran Nilai & Jumlah Aset**: seluruh label kategori/ruangan tampil utuh tanpa terpotong dengan tombol pengubah tampilan tersusun **atas-bawah** (**Kategori / Ruangan** di atas, **Nilai (Rp) / Jumlah Unit** di bawah).
-- **Manajemen Aset, Input Cepat Berjadwal s.d. 3 Tahun & Kartu Servis**:
+- **Manajemen Aset, Rekap Nama Sama, Input Cepat Berjadwal s.d. 3 Tahun & Kartu Servis**:
+  - **Rekap Jumlah Aset Berdasarkan Nama yang Sama**: di menu **Aset**, tersedia tombol **Rekap Nama Aset** serta tab pemilih (**Daftar Entri** vs **Jumlah per Nama Sama**) untuk melihat akumulasi entri, sebaran ruangan, total unit fisik, rincian kondisi, dan total estimasi nilai untuk aset dengan nama yang sama (mendukung cakupan *Sesuai Filter* maupun *Semua Aset* serta tombol cepat **Lihat Entri**).
   - **Interval Perawatan hingga 3 Tahun**: dukungan interval perawatan rutin dari **30 hari** hingga **3 Tahun (1095 hari)** pada form Tambah/Edit Aset maupun Input Cepat per Ruang.
   - **Barang Lama / Aset Lama**: pilihan aset lama pada Input Aset & Input Cepat sehingga harga perolehan tidak wajib diisi (`Rp 0`), tercermin di Dashboard, Detail, Laporan, Excel, dan Spreadsheet.
   - **Input Cepat per Ruang**: pilih 1 ruangan lalu input banyak barang beruntun dilengkapi input **Jadwal Perawatan Rutin** (30 hari s.d. 3 tahun & tanggal servis terakhir) dan pilihan **Aset Lama**.
@@ -45,7 +45,7 @@
   - **PWA Service Worker Push Reminders**: pengingat jadwal perawatan rutin dikirim periodik melalui Service Worker PWA + tombol uji pengingat manual di Pengaturan.
 - **Laporan Resmi A4 Portrait, Kartu Servis, Buku Panduan PDF Rapi & Kirim Email / WhatsApp (Apps Script v2.3)**:
   - Seluruh ekspor PDF (**Buku Panduan** mulai Bab 1 di halaman 2, **Kartu Monitoring Servis**, **Rekap Per Ruangan**, **Laporan A4 Normal / 1 Lembar**, serta **Stiker Barcode T&J 121 / A4**) dilengkapi sanitasi teks WinAnsi & pengukuran tinggi dinamis sehingga bebas simbol rusak maupun teks bertumpuk.
-  - 6 mode laporan (**Per Ruangan**, **Cetak Rekap Per Ruangan**, **Per Kategori**, **Per Tanggal**, **Semua Aset**, **Perawatan Rutin**) lengkap dengan kop sekolah, pemilih kolom A4 Portrait, baris **TOTAL**, dan blok tanda tangan 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD).
+  - 7 mode laporan (**Per Ruangan**, **Cetak Rekap Per Ruangan**, **Per Kategori**, **Per Tanggal**, **Semua Aset**, **Perawatan Rutin**, serta **Rekap Jumlah Berdasarkan Nama Aset** dalam format pratinjau tabel/kartu, PDF A4 Normal/1 Lembar, dan Excel `.xlsx`) lengkap dengan kop sekolah, pemilih kolom A4 Portrait, baris **TOTAL**, dan blok tanda tangan 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD).
   - **Kirim Laporan via Email atau WhatsApp (Opsi `wa.me` Tanpa Token atau Gateway Langsung)**: langsung dari menu **Laporan** (**Kirim Email**, **Kirim WhatsApp**), pengguna dapat memasukkan email atau nomor WhatsApp tujuan (`08...` maupun `+628...` otomatis dinormalisasi ke `628...`). Email mengirim lampiran **PDF A4** lewat `MailApp`. Untuk **WhatsApp**, tersedia pilihan **Pakai `wa.me` (Tanpa Token)** maupun **Langsung Tanpa Buka WA (Fonnte / Wablas / Webhook HTTPS)** yang tervalidasi aman.
 - **Pengguna, Cek Password, Nomor WhatsApp (Angka 0 Terjaga) & RBAC**:
   - Input **Nomor WhatsApp** tersedia di menu **Pengguna & Role**, **Profil Pengguna** (lengkap dengan tautan **Buka Chat WA**), dan formulir **Daftar Akun / Admin Awal** pada halaman Login, dengan pemformatan Teks (`@`) di Google Sheets & Excel agar **angka `0` di depan (`0812...`) tetap terjaga**.

@@ -30,8 +30,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset (Action ▾), Mode Gelap Kontras & Impor Excel Rupiah Akurat',
-      desc: 'Semua aksi per baris/kartu Aset dirangkum ke dalam 1 tombol Action ▾ dengan tabel berkontras tinggi di Mode Terang & Gelap. Mendukung Aset Lama, Input Cepat hingga 3 tahun, pembacaan format Rupiah (Rp 1.500.000,-), serta impor ulang Excel bersih pasca hapus data.',
+      title: 'Daftar Aset, Rekap Nama Sama, Action ▾ & Impor Excel Rupiah Akurat',
+      desc: 'Tersedia tab "Jumlah per Nama Sama" di menu Aset untuk melihat akumulasi unit, sebaran ruangan, kondisi, nilai aset bernama sama & tombol Lihat Entri. Dilengkapi 1 tombol Action ▾, tabel berkontras tinggi di Mode Terang & Gelap, Aset Lama, Input Cepat 3 tahun, & impor Excel Rupiah akurat.',
       badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200',
     },
     {
@@ -66,8 +66,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: FileSpreadsheet,
-      title: 'Ekspor PDF Rapi Anti-Tumpuk (Laporan A4, Kartu Servis & Panduan)',
-      desc: 'Seluruh cetakan PDF (Laporan A4 Normal / 1 Lembar, Kartu Monitoring Servis, Rekap Ruangan, dan Buku Panduan Bab 1 mulai halaman 2) menggunakan sanitasi teks & tata letak dinamis sehingga tidak ada tulisan menumpuk. Dilengkapi Barcode TTD & kirim Email/WA.',
+      title: 'Ekspor PDF & Excel Rapi (7 Mode + Rekap Nama Aset & Kartu Servis)',
+      desc: 'Menyediakan 7 mode laporan termasuk "Rekap Jumlah Berdasarkan Nama Aset" (PDF A4 Normal/1 Lembar & Excel .xlsx), Kartu Monitoring Servis, Rekap Ruangan, dan Buku Panduan Bab 1 mulai halaman 2 dengan tata letak dinamis bebas teks menumpuk, Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {

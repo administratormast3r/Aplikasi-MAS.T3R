@@ -121,20 +121,20 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'aset',
     chapter: 'Bab 4',
-    title: 'Manajemen Aset, Tombol Action ▾, Tabel Kontras & Kartu Servis PDF',
+    title: 'Manajemen Aset, Rekap Nama Sama, Action ▾ & Kartu Servis PDF',
     summary:
-      'Input aset baru atau Aset Lama, Input Cepat per Ruang berjadwal hingga 3 tahun (1095 hari), tabel penuh 1 layar berkontras jelas di Mode Terang & Gelap dengan 1 tombol Action ▾ terpadu, Kartu Monitoring Servis PDF anti-tumpuk, serta impor Excel Rupiah akurat.',
+      'Input aset baru atau Aset Lama, tab Rekap Jumlah per Nama Aset yang sama (beserta sebaran ruangan & kondisi), Input Cepat hingga 3 tahun (1095 hari), tabel penuh 1 layar berkontras jelas dengan tombol Action ▾, Kartu Monitoring Servis PDF anti-tumpuk, serta impor Excel Rupiah akurat.',
     accentColor: 'indigo',
     steps: [
       {
-        title: 'Pilihan "Aset Lama" & Interval Perawatan hingga 3 Tahun (1095 Hari)',
+        title: 'Daftar Entri & Tab Rekap Jumlah Aset Berdasarkan Nama yang Sama',
         description:
-          'Aktifkan opsi "Barang Lama / Aset Lama" pada Tambah Aset atau Input Cepat jika harga pembelian tidak perlu diisi (otomatis Rp 0). Interval perawatan rutin pada form Tambah/Edit Aset maupun Input Cepat mendukung rentang hingga 3 tahun (1095 hari), cocok untuk pengecekan jangka menengah maupun tahunan.',
+          'Di menu Aset tersedia tombol "Rekap Nama Aset" serta tab pemilih antara "Daftar Entri" dan "Jumlah per Nama Sama". Mode rekap otomatis mengelompokkan barang bernama sama untuk menghitung jumlah entri, sebaran ruangan, total unit fisik, rincian kondisi, serta total nilai aset — lengkap dengan pilihan cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri" untuk langsung membuka daftar unitnya.',
       },
       {
-        title: 'Tabel Daftar Aset Kontras Mode Terang/Gelap & Input Cepat 3 Tahun',
+        title: 'Pilihan "Aset Lama", Interval 3 Tahun (1095 Hari) & Tabel Kontras',
         description:
-          'Tabel Daftar Aset kini mengisi penuh lebar layar dengan garis pemisah dan warna baris yang nyaman di Mode Terang maupun Mode Gelap (tanpa baris putih menyilaukan). Menu "Input Cepat per Ruang" tetap dilengkapi Interval Perawatan hingga 3 tahun, Tanggal Servis Terakhir, dan opsi "Aset Lama".',
+          'Aktifkan opsi "Barang Lama / Aset Lama" pada Tambah Aset atau Input Cepat jika harga pembelian tidak perlu diisi (otomatis Rp 0). Interval perawatan rutin mendukung rentang hingga 3 tahun (1095 hari), dan tabel Daftar Aset maupun Rekap Nama Aset mengisi penuh lebar layar dengan kontras jelas di Mode Terang maupun Mode Gelap.',
       },
       {
         title: '1 Tombol "Action ▾" Terpadu & Cetak Kartu Servis PDF A4 Rapi',
@@ -144,11 +144,11 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Aksi Massal & Impor Ulang Excel Bersih (Format Rupiah & Ruangan Cadangan)',
         description:
-          'Klik "Pilih / Aksi Massal" untuk memindah lokasi, ubah kondisi, Edit Merek Massal, atau Bulk Delete; counter kode otomatis menyesuaikan nomor tertinggi tersisa. Pada tab "Impor Excel" di Tambah Aset, angka harga Rupiah (seperti "Rp 1.500.000,-" atau desimal koma), pencocokan kolom "Ruangan" (tidak tertukar "ID Ruangan"), Ruangan Cadangan, serta pengecekan duplikat ke aset aktif bekerja akurat dan menampilkan rincian baris dilewati.',
+          'Klik "Edit Massal" untuk memindah lokasi, ubah kondisi, Edit Merek Massal, atau Bulk Delete; counter kode otomatis menyesuaikan nomor tertinggi tersisa. Pada tab "Impor Excel" di Tambah Aset, angka harga Rupiah (seperti "Rp 1.500.000,-" atau desimal koma), pencocokan kolom "Ruangan" (tidak tertukar "ID Ruangan"), Ruangan Cadangan, serta pengecekan duplikat ke aset aktif bekerja akurat dan menampilkan rincian baris dilewati.',
       },
     ],
     tips: [
-      'Bila aset hasil impor Excel sebelumnya telah dihapus dan Anda ingin mengunggah ulang file Excel yang sama, pastikan ruangan tujuan sudah ada (atau pilih Ruangan Cadangan) agar semua baris terbaca utuh tanpa dilewati.',
+      'Gunakan tab "Jumlah per Nama Sama" di menu Aset saat ingin mengecek cepat total stok barang sejenis (misal total seluruh AC, Proyektor, atau Meja Guru) lintas ruangan.',
     ],
   },
   {
@@ -294,15 +294,15 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'laporan',
     chapter: 'Bab 10',
-    title: 'Laporan A4 PDF Anti-Tumpuk, Konfirmasi Cetak & Kirim Email / WA',
+    title: 'Laporan A4 PDF (7 Mode + Rekap Nama Aset) & Kirim Email / WA',
     summary:
-      'Mencetak laporan resmi PDF A4 Portrait (Normal atau 1 Lembar Bingkai) tanpa teks bertumpuk pada kop, ringkasan, maupun 3 TTD Pejabat, Barcode TTD kustom, tata letak 2 baris tombol sebelah kanan, dialog konfirmasi laci bawah, serta proxy WA Gateway HTTPS.',
+      'Mencetak 7 mode laporan resmi PDF A4 Portrait (termasuk Rekap Jumlah Berdasarkan Nama Aset) dalam mode Normal atau 1 Lembar Bingkai tanpa teks bertumpuk pada kop, ringkasan, maupun 3 TTD Pejabat, Barcode TTD kustom, tata letak 2 baris tombol sebelah kanan, dialog konfirmasi laci bawah, serta proxy WA Gateway HTTPS.',
     accentColor: 'violet',
     steps: [
       {
-        title: 'Pilih 6 Mode Laporan, Kolom Terpisah, Harga Kondisional & Barcode TTD Upload',
+        title: 'Pilih 7 Mode Laporan (Termasuk Rekap Nama Aset), Kolom Terpisah & Barcode TTD',
         description:
-          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih 6 mode laporan yang tersedia. Kolom "Nama Barang" dan "Merek / Tipe" berdiri di kolom berbeda dengan pratinjau tabel yang nyaman di Mode Terang & Gelap, sementara blok 3 Pejabat mendukung Barcode TTD gambar maupun QR otomatis.',
+          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih salah satu dari 7 mode laporan: Per Ruangan, Rekap Per Ruangan, Per Kategori Aset, Per Tanggal Input, Semua Aset, Perawatan Rutin, serta mode baru "Rekap Jumlah Berdasarkan Nama Aset" (mengakumulasi entri, total unit, total nilai, dan kondisi fisik untuk nama barang yang sama di PDF & Excel). Kolom "Nama Barang" dan "Merek / Tipe" berdiri terpisah dengan pratinjau tabel nyaman di Mode Terang & Gelap, sementara blok 3 Pejabat mendukung Barcode TTD gambar maupun QR otomatis.',
       },
       {
         title: 'PDF A4 Rapi (Normal vs 1 Lembar) & Dialog Konfirmasi Sebelum Cetak / Unduh',

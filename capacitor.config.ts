@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.mastara.sekolah',
+  appId: 'com.mast3r.sekolah',
   appName: 'MAS.T3R',
   webDir: 'dist',
   server: {

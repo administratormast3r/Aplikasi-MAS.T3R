@@ -1,4 +1,4 @@
-package com.mastara.sekolah;
+package com.mast3r.sekolah;
 
 import android.Manifest;
 import android.app.NotificationChannel;
@@ -15,8 +15,8 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
 public class MaintenanceReminderReceiver extends BroadcastReceiver {
-    public static final String CHANNEL_ID = "mastara_maintenance";
-    public static final String PREFS_NAME = "mastara_notif_prefs";
+    public static final String CHANNEL_ID = "mast3r_maintenance";
+    public static final String PREFS_NAME = "mast3r_notif_prefs";
     public static final String KEY_ENABLED = "notif_enabled";
     public static final String KEY_DUE_COUNT = "due_count";
     public static final String KEY_SUMMARY_BODY = "summary_body";
@@ -34,7 +34,7 @@ public class MaintenanceReminderReceiver extends BroadcastReceiver {
             KEY_SUMMARY_BODY,
             "Ada " + dueCount + " barang inventaris yang perlu segera dilakukan perawatan."
         );
-        postNotification(context, "MAS Tara: Pengingat Perawatan Rutin", summaryBody, 2001);
+        postNotification(context, "MAS.T3R: Pengingat Perawatan Rutin", summaryBody, 2001);
     }
 
     public static void ensureChannel(Context context) {
@@ -43,7 +43,7 @@ public class MaintenanceReminderReceiver extends BroadcastReceiver {
             if (manager != null) {
                 NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "Pengingat Perawatan MAS Tara",
+                    "Pengingat Perawatan MAS.T3R",
                     NotificationManager.IMPORTANCE_HIGH
                 );
                 channel.setDescription("Notifikasi jadwal perawatan rutin barang inventaris sekolah.");

@@ -174,12 +174,12 @@ export async function loadAllData(): Promise<{
             : defaultSettings.roomCodeCounter,
         appName:
           !storedSettings.appName ||
-          /^(mas[\s._-]*tara|mast3r)$/i.test(storedSettings.appName.trim())
+          /^(mas[\s._-]*t3r|mast3r)$/i.test(storedSettings.appName.trim())
             ? defaultSettings.appName
             : storedSettings.appName,
         spreadsheetTitle:
           storedSettings.spreadsheetTitle &&
-          /^(database[\s._-]*)?mas[\s._-]*tara$/i.test(
+          /^(database[\s._-]*)?(mas[\s._-]*t3r|mast3r)$/i.test(
             storedSettings.spreadsheetTitle.trim()
           )
             ? 'MAS.T3R'
@@ -197,7 +197,7 @@ export async function loadAllData(): Promise<{
         customLogo:
           !storedSettings.customLogo ||
           storedSettings.customLogo === '/tarakanita-logo.svg' ||
-          storedSettings.customLogo === '/assets/mas-tara-icon.png' ||
+          storedSettings.customLogo === '/assets/mas.t3r-icon.png' ||
           storedSettings.customLogo ===
             '/assets/aistudio/cff8dc5b-e277-4b94-8e37-f200cbac956c_03c1ab8a.png'
             ? defaultSettings.customLogo

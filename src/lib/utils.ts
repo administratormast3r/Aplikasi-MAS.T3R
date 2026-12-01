@@ -550,12 +550,12 @@ export function normalizeWhatsAppInternational(raw: unknown): string {
 }
 
 /**
- * Normalizes legacy 'mas-tara' / 'MAS Tara' / 'MAST3R' spreadsheet or app names into 'MAS.T3R'.
+ * Normalizes legacy 'mas-t3r' / 'MAST3R' spreadsheet or app names into 'MAS.T3R'.
  */
 export function normalizeLegacyBrandTitle(raw: string | null | undefined, fallback = 'MAS.T3R'): string {
   const trimmed = (raw ?? '').trim();
   if (!trimmed) return fallback;
-  if (/^(database[\s._-]*)?(mas[\s._-]*tara|mast3r)$/i.test(trimmed)) {
+  if (/^(database[\s._-]*)?(mas[\s._-]*t3r|mast3r)$/i.test(trimmed)) {
     return 'MAS.T3R';
   }
   return trimmed;

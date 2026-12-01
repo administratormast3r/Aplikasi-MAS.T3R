@@ -575,7 +575,7 @@ function doPost(e) {
     if (body.action === 'push') {
       try {
         var currentTitle = String(ss.getName() || '').trim();
-        if (/^(database[\s._-]*)?(mas[\s._-]*tara|mast3r)$/i.test(currentTitle)) {
+        if (/^(database[\s._-]*)?(mas[\s._-]*t3r|mast3r)$/i.test(currentTitle)) {
           ss.rename('MAS.T3R');
         }
       } catch (renameErr) {

@@ -1,4 +1,4 @@
-package com.mastara.sekolah;
+package com.mast3r.sekolah;
 
 import android.Manifest;
 import android.app.AlarmManager;
@@ -159,7 +159,7 @@ public class MainActivity extends BridgeActivity {
         if (intent == null) return;
         Uri data = intent.getData();
         if (data == null) return;
-        if (!"com.mastara.sekolah".equals(data.getScheme()) || !"auth-callback".equals(data.getHost())) {
+        if (!"com.mast3r.sekolah".equals(data.getScheme()) || !"auth-callback".equals(data.getHost())) {
             return;
         }
 
@@ -196,7 +196,7 @@ public class MainActivity extends BridgeActivity {
     ) {
         if (this.getBridge() == null || this.getBridge().getWebView() == null) return;
         final WebView webView = this.getBridge().getWebView();
-        final String js = "window.dispatchEvent(new CustomEvent('mastara-native-google-auth', { detail: { idToken: "
+        final String js = "window.dispatchEvent(new CustomEvent('mast3r-native-google-auth', { detail: { idToken: "
             + JSONObject.quote(idToken)
             + ", accessToken: "
             + JSONObject.quote(accessToken)
@@ -224,7 +224,7 @@ public class MainActivity extends BridgeActivity {
         if (this.getBridge() != null && this.getBridge().getWebView() != null) {
             final WebView webView = this.getBridge().getWebView();
             webView.post(() -> webView.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('mastara-notif-permission', { detail: { granted: "
+                "window.dispatchEvent(new CustomEvent('mast3r-notif-permission', { detail: { granted: "
                     + granted
                     + " } }));",
                 null
@@ -303,7 +303,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public boolean showNotification(String title, String body, int id) {
-            final String safeTitle = (title != null && !title.isEmpty()) ? title : "MAS Tara";
+            final String safeTitle = (title != null && !title.isEmpty()) ? title : "MAS.T3R";
             final String safeBody = body != null ? body : "";
             final int notifId = id > 0 ? id : 1001;
             return MaintenanceReminderReceiver.postNotification(activity, safeTitle, safeBody, notifId);
@@ -348,7 +348,7 @@ public class MainActivity extends BridgeActivity {
                 String cleanedName = rawFileName != null
                     ? rawFileName.replaceAll("[^a-zA-Z0-9._-]", "_")
                     : "";
-                final String safeName = cleanedName.isEmpty() ? "mas-tara-export" : cleanedName;
+                final String safeName = cleanedName.isEmpty() ? "mas.t3r-export" : cleanedName;
                 final String safeMime = (mimeType == null || mimeType.isEmpty())
                     ? "application/octet-stream"
                     : mimeType;
@@ -360,7 +360,7 @@ public class MainActivity extends BridgeActivity {
                     values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
                     values.put(
                         MediaStore.Downloads.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/MAS Tara"
+                        Environment.DIRECTORY_DOWNLOADS + "/MAS.T3R"
                     );
                     ContentResolver resolver = activity.getContentResolver();
                     Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
@@ -373,7 +373,7 @@ public class MainActivity extends BridgeActivity {
                         }
                         out.write(bytes);
                     }
-                    savedLocation = "Download/MAS Tara/" + safeName;
+                    savedLocation = "Download/MAS.T3R/" + safeName;
                 } else {
                     File dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                     if (dir == null) {
@@ -420,7 +420,7 @@ public class MainActivity extends BridgeActivity {
                             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             activity.startActivity(Intent.createChooser(shareIntent, "Bagikan / Simpan " + safeName));
                         } catch (Exception ignored) {
-                            // File is already saved in Download/MAS Tara
+                            // File is already saved in Download/MAS.T3R
                         }
                     }
                 });
@@ -517,7 +517,7 @@ public class MainActivity extends BridgeActivity {
         LocalRelayServer(MainActivity activity) throws IOException {
             this.activity = activity;
             this.serverSocket = new ServerSocket(0);
-            Thread acceptThread = new Thread(this::acceptLoop, "MasTaraAuthRelayServer");
+            Thread acceptThread = new Thread(this::acceptLoop, "MasT3rAuthRelayServer");
             acceptThread.setDaemon(true);
             acceptThread.start();
         }

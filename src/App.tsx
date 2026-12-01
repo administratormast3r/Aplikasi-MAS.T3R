@@ -443,7 +443,7 @@ export default function App() {
     try {
       return (
         localStorage.getItem('mast3r_last_backup_at') ||
-        localStorage.getItem('mastara_last_backup_at')
+        localStorage.getItem('mas.t3r_last_backup_at')
       );
     } catch {
       return null;

@@ -1,6 +1,6 @@
 {
-	"appId": "com.mastara.sekolah",
-	"appName": "MAS Tara",
+	"appId": "com.mast3r.sekolah",
+	"appName": "MAS.T3R",
 	"webDir": "dist",
 	"server": {
 		"androidScheme": "https"

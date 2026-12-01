@@ -13,7 +13,7 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg',
+          'assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -33,7 +33,7 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg',
+              src: '/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg',
               sizes: '1024x1024',
               type: 'image/jpeg',
               purpose: 'any',

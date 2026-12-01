@@ -125,26 +125,21 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   let cursorY = 45;
 
-  // Quick Table of Contents Box (dynamic line wrapping to prevent row collisions)
-  const half = Math.ceil(USER_GUIDE_SECTIONS.length / 2);
-  const colMaxW = contentW / 2 - 7;
+  // Quick Table of Contents Box (single column, clean spacing)
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
 
   const tocWrapped = USER_GUIDE_SECTIONS.map((sec) =>
-    doc.splitTextToSize(`${sec.chapter}. ${sec.title}`, colMaxW) as string[]
+    doc.splitTextToSize(`${sec.chapter}. ${sec.title}`, contentW - 12) as string[]
   );
-  const lineStep = 3.8;
-  const itemGap = 2.1;
-  let col0H = 0;
-  let col1H = 0;
-  tocWrapped.forEach((lines, idx) => {
-    const h = lines.length * lineStep + itemGap;
-    if (idx < half) col0H += h;
-    else col1H += h;
+  const lineStep = 3.6;
+  const itemGap = 1.8;
+  let totalTocH = 0;
+  tocWrapped.forEach((lines) => {
+    totalTocH += lines.length * lineStep + itemGap;
   });
 
-  const tocBoxH = 13 + Math.max(col0H, col1H) + 2;
+  const tocBoxH = 11 + totalTocH + 3;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
   doc.roundedRect(marginX, cursorY, contentW, tocBoxH, 2, 2, 'FD');
@@ -152,25 +147,23 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('Daftar Isi Panduan', marginX + 4, cursorY + 6.5);
+  doc.text('Daftar Isi Panduan', marginX + 4, cursorY + 6);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
   doc.setTextColor(51, 65, 85);
 
-  let yLeft = cursorY + 13;
-  let yRight = cursorY + 13;
-  tocWrapped.forEach((lines, idx) => {
-    const isLeft = idx < half;
-    const tocX = marginX + 4 + (isLeft ? 0 : contentW / 2);
-    const tocY = isLeft ? yLeft : yRight;
-    doc.text(lines, tocX, tocY);
-    const stepH = lines.length * lineStep + itemGap;
-    if (isLeft) yLeft += stepH;
-    else yRight += stepH;
+  let tocY = cursorY + 11.5;
+  tocWrapped.forEach((lines) => {
+    doc.text(lines, marginX + 6, tocY);
+    tocY += lines.length * lineStep + itemGap;
   });
 
-  cursorY += tocBoxH + 8;
+  cursorY += tocBoxH + 6;
+
+  // Start chapters on a fresh page after the cover/TOC
+  doc.addPage('a4', 'portrait');
+  cursorY = 18;
 
   const ensureSpace = (neededHeight: number) => {
     if (cursorY + neededHeight > maxY) {

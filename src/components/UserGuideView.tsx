@@ -1,19 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Compass,
   Download,
+  HelpCircle,
   Lightbulb,
+  ListChecks,
   Search,
+  ShieldCheck,
   X,
   ZoomIn,
 } from 'lucide-react';
 import { AppSettings } from '../types/inventory';
-import { DEFAULT_LOGO_PATH } from '../data/seedData';
-import { GuideSection, USER_GUIDE_SECTIONS } from '../data/userGuideData';
+import {
+  GUIDE_FAQ_ITEMS,
+  GuideSection,
+  QUICK_START_CHECKLIST,
+  ROLE_PERMISSION_MATRIX,
+  USER_GUIDE_SECTIONS,
+} from '../data/userGuideData';
 import { exportUserGuidePDF } from '../lib/guidePdf';
 import {
   getGuideScreenshotMeta,
@@ -23,6 +34,8 @@ import {
 interface UserGuideViewProps {
   settings: AppSettings;
 }
+
+const QUICKSTART_STORAGE_KEY = 'mast3r_guide_quickstart_v1';
 
 const ACCENT_STYLES: Record<
   GuideSection['accentColor'],
@@ -121,11 +134,30 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSectionId, setActiveSectionId] = useState<string>('ALL');
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const [showQuickStart, setShowQuickStart] = useState(true);
+  const [showRoleMatrix, setShowRoleMatrix] = useState(true);
+  const [openFaqIds, setOpenFaqIds] = useState<Record<string, boolean>>({ 'faq-1': true });
+  const [checkedQuickStart, setCheckedQuickStart] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = window.localStorage.getItem(QUICKSTART_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [screenshots, setScreenshots] = useState<Record<string, string>>({});
   const [zoomedSectionId, setZoomedSectionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(QUICKSTART_STORAGE_KEY, JSON.stringify(checkedQuickStart));
+    } catch {
+      // Ignore storage error
+    }
+  }, [checkedQuickStart]);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,8 +187,21 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
     settings.autoSyncMinutes,
   ]);
 
+  const totalStepsCount = useMemo(
+    () => USER_GUIDE_SECTIONS.reduce((sum, sec) => sum + sec.steps.length, 0),
+    []
+  );
+
+  const completedQuickStartCount = useMemo(
+    () => QUICK_START_CHECKLIST.filter((item) => checkedQuickStart[item.id]).length,
+    [checkedQuickStart]
+  );
+
   const filteredSections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    if (activeSectionId === 'QUICKSTART' || activeSectionId === 'RBAC' || activeSectionId === 'FAQ') {
+      return [];
+    }
     return USER_GUIDE_SECTIONS.filter((sec) => {
       if (activeSectionId !== 'ALL' && sec.id !== activeSectionId) return false;
       if (!q) return true;
@@ -165,6 +210,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
         sec.chapter,
         sec.title,
         sec.summary,
+        sec.importantNote ?? '',
         meta.title,
         meta.caption,
         ...meta.callouts,
@@ -177,8 +223,62 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
     });
   }, [searchQuery, activeSectionId]);
 
+  const filteredFaqs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (
+      activeSectionId !== 'ALL' &&
+      activeSectionId !== 'FAQ'
+    ) {
+      return [];
+    }
+    if (!q) return GUIDE_FAQ_ITEMS;
+    return GUIDE_FAQ_ITEMS.filter((faq) =>
+      `${faq.category} ${faq.question} ${faq.answer}`.toLowerCase().includes(q)
+    );
+  }, [searchQuery, activeSectionId]);
+
+  const showQuickStartSection = useMemo(() => {
+    if (activeSectionId !== 'ALL' && activeSectionId !== 'QUICKSTART') return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return QUICK_START_CHECKLIST.some((item) =>
+      `${item.title} ${item.description} ${item.menuPath}`.toLowerCase().includes(q)
+    );
+  }, [activeSectionId, searchQuery]);
+
+  const showRoleMatrixSection = useMemo(() => {
+    if (activeSectionId !== 'ALL' && activeSectionId !== 'RBAC') return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return ROLE_PERMISSION_MATRIX.some((row) =>
+      `${row.feature} ${row.admin} ${row.wakasek} ${row.petugas} ${row.kepsek}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [activeSectionId, searchQuery]);
+
   const toggleCollapse = (id: string) => {
     setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const expandAllChapters = () => {
+    setCollapsedIds({});
+  };
+
+  const collapseAllChapters = () => {
+    const next: Record<string, boolean> = {};
+    USER_GUIDE_SECTIONS.forEach((sec) => {
+      next[sec.id] = true;
+    });
+    setCollapsedIds(next);
+  };
+
+  const toggleQuickStartItem = (id: string) => {
+    setCheckedQuickStart((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleFaq = (id: string) => {
+    setOpenFaqIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const handleDownloadPdf = async () => {
@@ -188,7 +288,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
     try {
       const filename = await exportUserGuidePDF(settings);
       setFeedback(
-        `Buku Panduan PDF (A4) beserta tangkapan layar berhasil diunduh: ${filename}`
+        `Buku Panduan Lengkap PDF (${USER_GUIDE_SECTIONS.length} Bab + Mulai Cepat + Matriks Hak Akses + FAQ) berhasil diunduh: ${filename}`
       );
     } catch (err) {
       setErrorMsg(
@@ -205,10 +305,16 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
   const zoomedMeta = zoomedSectionId ? getGuideScreenshotMeta(zoomedSectionId) : null;
   const zoomedUrl = zoomedSectionId ? screenshots[zoomedSectionId] : undefined;
 
+  const nothingFound =
+    !showQuickStartSection &&
+    !showRoleMatrixSection &&
+    filteredSections.length === 0 &&
+    filteredFaqs.length === 0;
+
   return (
-    <div className="space-y-5 w-full">
+    <div className="space-y-5 w-full pb-8">
       {/* Header & Download PDF Action */}
-      <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/75 via-white to-teal-50/50 p-6 sm:p-8 text-center space-y-4">
+      <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/75 via-white to-teal-50/50 p-5 sm:p-8 text-center space-y-4">
         <div className="flex flex-col items-center justify-center space-y-3.5">
           <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-cyan-300 shadow-md overflow-hidden p-2">
             <img
@@ -217,37 +323,93 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="space-y-1 max-w-3xl">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              Buku Panduan Pengguna {settings.appName}
+          <div className="space-y-1.5 max-w-3xl">
+            <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900">
+              Buku Panduan Pengguna Lengkap {settings.appName}
             </h1>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan berurutan dari awal hingga akhir ({settings.schoolName}) beserta tangkapan layar beranotasi terbaru untuk tampilan penuh 1 layar Desktop &amp; Handphone (navigasi bawah 5-tombol + Menu &amp; dialog laci bawah 44px): Halaman Login (Logo tetap MAS.T3R, auto-hide tab Link Sheet &amp; WA Gateway HTTPS), Sidebar &amp; Beranda, Manajemen Lokasi &amp; Aset (Catat Servis header &amp; di dalam Action ▾ dengan kolom teknisi kosong untuk pihak ke-3, Rekap Nama Sama, Edit Massal Harga/Servis, tabel kontras Mode Gelap &amp; Terang, Interval 3 Tahun, Kartu Servis PDF rapi), Pindai QR Kamera/Galeri &amp; T&amp;J 121, Kelola Database (Apps Script v2.4 + 22 Kolom Aset + Tab Rekap Otomatis + Trigger AppSheet &amp; Excel), Pejabat Barcode TTD, Pengguna &amp; Hapus Akun 1-Klik, Backup/Restore (.json/.xlsx), hingga 9 Mode Laporan Resmi A4 PDF anti-tumpuk.
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Panduan operasional menyeluruh untuk {settings.schoolName} dari awal instalasi hingga pelaporan resmi: dilengkapi Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={downloadingPdf}
-            onClick={handleDownloadPdf}
-            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs mt-1"
-          >
-            <Download className="h-4 w-4" />
-            <span>
-              {downloadingPdf
-                ? 'Menyiapkan PDF + Gambar...'
-                : 'Unduh Buku Panduan (PDF)'}
-            </span>
-          </button>
+
+          {/* Summary Quick Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-2xl pt-1">
+            <div className="rounded-xl border border-cyan-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-cyan-700 font-mono-tabular">
+                {USER_GUIDE_SECTIONS.length} Bab
+              </p>
+              <p className="text-[11px] font-medium text-slate-500">
+                {totalStepsCount} Langkah Rinci
+              </p>
+            </div>
+            <div className="rounded-xl border border-teal-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-teal-700 font-mono-tabular">
+                {completedQuickStartCount}/{QUICK_START_CHECKLIST.length}
+              </p>
+              <p className="text-[11px] font-medium text-slate-500">
+                Checklist Setup Awal
+              </p>
+            </div>
+            <div className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-indigo-700 font-mono-tabular">
+                4 Peran
+              </p>
+              <p className="text-[11px] font-medium text-slate-500">
+                Matriks Hak Akses RBAC
+              </p>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-amber-700 font-mono-tabular">
+                {GUIDE_FAQ_ITEMS.length} FAQ
+              </p>
+              <p className="text-[11px] font-medium text-slate-500">
+                Tanya Jawab &amp; Solusi
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full sm:w-auto pt-1">
+            <button
+              type="button"
+              disabled={downloadingPdf}
+              onClick={handleDownloadPdf}
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs"
+            >
+              <Download className="h-4 w-4" />
+              <span>
+                {downloadingPdf
+                  ? 'Menyiapkan PDF + Gambar...'
+                  : 'Unduh Buku Panduan Lengkap (PDF)'}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-center">
+              <button
+                type="button"
+                onClick={expandAllChapters}
+                className="min-h-[44px] flex-1 sm:flex-initial rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Buka Semua Bab
+              </button>
+              <button
+                type="button"
+                onClick={collapseAllChapters}
+                className="min-h-[44px] flex-1 sm:flex-initial rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Ringkas Semua Bab
+              </button>
+            </div>
+          </div>
         </div>
 
         {errorMsg && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 text-left">
             {errorMsg}
           </div>
         )}
 
         {feedback && (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 text-left">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span>{feedback}</span>
           </div>
@@ -261,7 +423,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan (misal: Barcode TTD, Konfirmasi Laporan, Impor Excel, WA Gateway, Hapus Akun)..."
+              placeholder="Cari topik panduan atau FAQ (misal: Apps Script, Barcode TTD, Input Cepat, WA Gateway, Hapus Akun, PWA)..."
               className="min-h-[44px] w-full rounded-xl border border-cyan-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-cyan-500 focus:outline-none"
             />
           </div>
@@ -276,7 +438,29 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                   : 'border border-cyan-200 bg-white text-slate-600 hover:bg-cyan-50'
               }`}
             >
-              Semua Bab ({USER_GUIDE_SECTIONS.length})
+              Semua Bagian
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSectionId('QUICKSTART')}
+              className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeSectionId === 'QUICKSTART'
+                  ? 'bg-teal-600 text-white'
+                  : 'border border-teal-200 bg-white text-slate-600 hover:bg-teal-50'
+              }`}
+            >
+              Mulai Cepat
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSectionId('RBAC')}
+              className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeSectionId === 'RBAC'
+                  ? 'bg-indigo-600 text-white'
+                  : 'border border-indigo-200 bg-white text-slate-600 hover:bg-indigo-50'
+              }`}
+            >
+              Hak Akses (RBAC)
             </button>
             {USER_GUIDE_SECTIONS.map((sec) => {
               const active = activeSectionId === sec.id;
@@ -285,7 +469,10 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                 <button
                   key={sec.id}
                   type="button"
-                  onClick={() => setActiveSectionId(sec.id)}
+                  onClick={() => {
+                    setActiveSectionId(sec.id);
+                    setCollapsedIds((prev) => ({ ...prev, [sec.id]: false }));
+                  }}
                   className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? style.pillActive
@@ -296,19 +483,178 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setActiveSectionId('FAQ')}
+              className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                activeSectionId === 'FAQ'
+                  ? 'bg-amber-600 text-white'
+                  : 'border border-amber-200 bg-white text-slate-600 hover:bg-amber-50'
+              }`}
+            >
+              FAQ ({GUIDE_FAQ_ITEMS.length})
+            </button>
           </div>
         </div>
       </section>
 
-      {/* Guide Chapters */}
-      {filteredSections.length === 0 ? (
+      {/* Bagian A: Panduan Mulai Cepat (Checklist Setup Awal) */}
+      {showQuickStartSection && (
+        <section className="rounded-2xl border border-teal-200 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowQuickStart((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-4 bg-teal-50/70 hover:bg-teal-100/60 px-5 py-4 text-left transition-colors"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white mt-0.5">
+                <Compass className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-block rounded-lg bg-teal-100 border border-teal-200 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                    Mulai Cepat
+                  </span>
+                  <span className="text-[11px] font-bold text-teal-700 font-mono-tabular">
+                    Progres: {completedQuickStartCount} / {QUICK_START_CHECKLIST.length} Langkah
+                  </span>
+                </div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Checklist Setup Awal Sekolah (6 Langkah Praktis)
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Tandai setiap langkah yang sudah selesai saat pertama kali menyiapkan aplikasi MAS.T3R untuk sekolah Anda.
+                </p>
+              </div>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500">
+              {showQuickStart ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
+          </button>
+
+          {showQuickStart && (
+            <div className="border-t border-slate-100 p-5 space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {QUICK_START_CHECKLIST.map((item) => {
+                  const done = Boolean(checkedQuickStart[item.id]);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => toggleQuickStartItem(item.id)}
+                      className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                        done
+                          ? 'border-emerald-300 bg-emerald-50/50'
+                          : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/70'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-xs font-bold transition-colors ${
+                          done
+                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            : 'border-slate-300 bg-white text-slate-600'
+                        }`}
+                      >
+                        {done ? <Check className="h-3.5 w-3.5" /> : item.stepNo}
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3
+                            className={`text-xs sm:text-sm font-bold ${
+                              done ? 'text-emerald-900 line-through' : 'text-slate-900'
+                            }`}
+                          >
+                            {item.title}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          {item.description}
+                        </p>
+                        <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700">
+                          <ListChecks className="h-3 w-3 shrink-0" />
+                          <span>Menu: {item.menuPath}</span>
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Bagian B: Matriks Hak Akses Peran (RBAC) */}
+      {showRoleMatrixSection && (
+        <section className="rounded-2xl border border-indigo-200 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowRoleMatrix((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-4 bg-indigo-50/70 hover:bg-indigo-100/60 px-5 py-4 text-left transition-colors"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white mt-0.5">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <span className="inline-block rounded-lg bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">
+                  Hak Akses (RBAC)
+                </span>
+                <h2 className="text-base font-bold text-slate-900">
+                  Matriks Kewenangan 4 Peran Pengguna
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Ringkasan fitur yang dapat diakses oleh Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah.
+                </p>
+              </div>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500">
+              {showRoleMatrix ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
+          </button>
+
+          {showRoleMatrix && (
+            <div className="border-t border-slate-100 p-4 sm:p-5 overflow-x-auto">
+              <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-indigo-200 bg-indigo-50/70 text-indigo-950">
+                    <th className="py-2.5 px-3 font-bold">Fitur / Kewenangan</th>
+                    <th className="py-2.5 px-3 font-bold">Admin</th>
+                    <th className="py-2.5 px-3 font-bold">Wakasek (WKS)</th>
+                    <th className="py-2.5 px-3 font-bold">Petugas Sarpras</th>
+                    <th className="py-2.5 px-3 font-bold">Kepala Sekolah</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ROLE_PERMISSION_MATRIX.map((row) => (
+                    <tr key={row.feature} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        {row.feature}
+                      </td>
+                      <td className="py-2.5 px-3 text-emerald-700 font-semibold">
+                        {row.admin}
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">{row.wakasek}</td>
+                      <td className="py-2.5 px-3 text-slate-700">{row.petugas}</td>
+                      <td className="py-2.5 px-3 text-slate-700">{row.kepsek}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Empty Search State */}
+      {nothingFound ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
           <BookOpen className="mx-auto h-10 w-10 text-slate-300" />
           <p className="mt-3 text-sm font-semibold text-slate-900">
             Topik panduan tidak ditemukan
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Coba gunakan kata kunci lain atau tampilkan semua bab.
+            Coba gunakan kata kunci lain atau tampilkan semua bagian panduan.
           </p>
           <button
             type="button"
@@ -318,7 +664,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
             }}
             className="mt-4 min-h-[40px] rounded-xl border border-cyan-200 bg-cyan-50 px-4 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
           >
-            Tampilkan Semua Bab
+            Tampilkan Semua Panduan
           </button>
         </div>
       ) : (
@@ -340,11 +686,16 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                   className={`flex w-full items-start justify-between gap-4 px-5 py-4 text-left transition-colors ${style.headerBg}`}
                 >
                   <div className="space-y-1">
-                    <span
-                      className={`inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold ${style.badge}`}
-                    >
-                      {section.chapter}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold ${style.badge}`}
+                      >
+                        {section.chapter}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {section.steps.length} langkah
+                      </span>
+                    </div>
                     <h2 className="text-base font-bold text-slate-900">
                       {section.title}
                     </h2>
@@ -445,16 +796,30 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                       ))}
                     </ol>
 
+                    {/* Important Note Warning */}
+                    {section.importantNote && (
+                      <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-xs text-rose-900">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                        <div className="space-y-0.5">
+                          <p className="font-bold">Catatan Penting</p>
+                          <p className="leading-relaxed">{section.importantNote}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tips Praktis */}
                     {section.tips.length > 0 && (
                       <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
                         <Lightbulb className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
                         <div className="space-y-1">
                           <p className="font-bold">Tips Praktis</p>
-                          {section.tips.map((tip) => (
-                            <p key={tip} className="leading-relaxed">
-                              {tip}
-                            </p>
-                          ))}
+                          <ul className="space-y-1 list-disc pl-4">
+                            {section.tips.map((tip) => (
+                              <li key={tip} className="leading-relaxed">
+                                {tip}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       </div>
                     )}
@@ -464,6 +829,67 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
             );
           })}
         </div>
+      )}
+
+      {/* Bagian C: Tanya Jawab (FAQ) & Pemecahan Masalah */}
+      {filteredFaqs.length > 0 && (
+        <section className="rounded-2xl border border-amber-200 bg-white overflow-hidden">
+          <div className="flex items-start gap-3 bg-amber-50/70 px-5 py-4 border-b border-amber-100">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white mt-0.5">
+              <HelpCircle className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <span className="inline-block rounded-lg bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                FAQ &amp; Solusi
+              </span>
+              <h2 className="text-base font-bold text-slate-900">
+                Tanya Jawab &amp; Pemecahan Masalah Umum ({filteredFaqs.length})
+              </h2>
+              <p className="text-xs text-slate-600">
+                Klik pertanyaan di bawah ini untuk melihat solusi cepat kendala penggunaan maupun sinkronisasi.
+              </p>
+            </div>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {filteredFaqs.map((faq) => {
+              const isSearching = searchQuery.trim().length > 0;
+              const isOpen = isSearching || Boolean(openFaqIds[faq.id]);
+              return (
+                <div key={faq.id} className="bg-white">
+                  <button
+                    type="button"
+                    onClick={() => toggleFaq(faq.id)}
+                    className="flex w-full items-start justify-between gap-3 px-5 py-3.5 text-left hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                        {faq.category}
+                      </span>
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                        {faq.question}
+                      </p>
+                    </div>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 mt-1">
+                      {isOpen ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-5 pb-4 pt-0.5">
+                      <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 text-xs text-slate-700 leading-relaxed">
+                        {faq.answer}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Zoom / Lightbox Modal */}

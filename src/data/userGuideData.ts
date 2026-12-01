@@ -21,302 +21,699 @@ export interface GuideSection {
     | 'fuchsia';
   steps: GuideStep[];
   tips: string[];
+  importantNote?: string;
 }
+
+export interface QuickStartItem {
+  id: string;
+  stepNo: number;
+  title: string;
+  description: string;
+  menuPath: string;
+}
+
+export interface RoleMatrixRow {
+  feature: string;
+  admin: string;
+  wakasek: string;
+  petugas: string;
+  kepsek: string;
+}
+
+export interface GuideFaqItem {
+  id: string;
+  category: string;
+  question: string;
+  answer: string;
+}
+
+export const QUICK_START_CHECKLIST: QuickStartItem[] = [
+  {
+    id: 'qs-1',
+    stepNo: 1,
+    title: 'Buat Akun Admin Pertama atau Hubungkan Database Spreadsheet',
+    description:
+      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v2.4 melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
+    menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
+  },
+  {
+    id: 'qs-2',
+    stepNo: 2,
+    title: 'Pasang & Uji Google Apps Script v2.4 (Opsional namun Direkomendasikan)',
+    description:
+      'Salin kode Apps Script v2.4 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja"), lalu tekan "Cek Koneksi".',
+    menuPath: 'Pengaturan -> Kelola Database',
+  },
+  {
+    id: 'qs-3',
+    stepNo: 3,
+    title: 'Atur Identitas Sekolah, Logo, Prefix Kode & Tema',
+    description:
+      'Isi Nama Sekolah, Subjudul/Alamat, unggah logo sekolah (tampil di sidebar & kop laporan PDF), atur awalan kode (misal INV-SKL & R), serta aktifkan notifikasi pengingat perawatan (default 14 hari sebelum jatuh tempo).',
+    menuPath: 'Pengaturan -> Pengaturan Umum',
+  },
+  {
+    id: 'qs-4',
+    stepNo: 4,
+    title: 'Lengkapi Nama & Tanda Tangan 3 Pejabat Laporan',
+    description:
+      'Masukkan Nama & NIP/NIK Kepala Sekolah, Wakasek Sarpras, dan Admin/Petugas Inventaris. Pilih mode tanda tangan: TTD Basah, Upload Gambar TTD, atau Barcode QR TTD (otomatis maupun upload gambar QR).',
+    menuPath: 'Pengaturan -> Pejabat & TTD Laporan',
+  },
+  {
+    id: 'qs-5',
+    stepNo: 5,
+    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset',
+    description:
+      'Tambahkan ruangan secara manual atau lewat Impor Excel template 5-tab. Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus), atau Impor Excel massal.',
+    menuPath: 'Lokasi & Aset',
+  },
+  {
+    id: 'qs-6',
+    stepNo: 6,
+    title: 'Cetak Stiker Barcode QR (T&J 121) & Cek Laporan Resmi',
+    description:
+      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Uji pemindaian lewat "Pindai QR" dan cetak laporan PDF A4 pertama Anda.',
+    menuPath: 'Aset / Lokasi / Laporan -> Cetak Barcode (T&J 121)',
+  },
+];
+
+export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
+  {
+    feature: 'Lihat Beranda Eksekutif & Sebaran Nilai',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Ya',
+  },
+  {
+    feature: 'Lihat, Cari & Pindai QR Aset / Ruangan',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Tidak (Hanya Beranda & Laporan)',
+  },
+  {
+    feature: 'Tambah, Edit, Salin, Input Cepat & Impor Excel',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Tidak',
+  },
+  {
+    feature: 'Catat Servis / Perawatan & Tandai Selesai Servis',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Tidak',
+  },
+  {
+    feature: 'Hapus Satuan, Hapus Massal (Bulk Delete) & Edit Massal Hapus',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Tidak (Khusus Admin & WKS)',
+    kepsek: 'Tidak',
+  },
+  {
+    feature: 'Lihat, Cetak PDF, Unduh Excel & Kirim Email/WA Laporan',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Ya',
+  },
+  {
+    feature: 'Ubah Pengaturan Umum, Kategori, Prefix & Pejabat TTD',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Tidak',
+    kepsek: 'Tidak',
+  },
+  {
+    feature: 'Kelola Database Google Spreadsheet & Apps Script',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Tidak',
+    kepsek: 'Tidak',
+  },
+  {
+    feature: 'Backup & Restore (.json / .xlsx) & Reset / Nol-kan Data',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Tidak',
+    kepsek: 'Tidak',
+  },
+  {
+    feature: 'Kelola Akun Pengguna (Tambah, Ubah Role, Setujui Pending, Hapus)',
+    admin: 'Ya (Penuh)',
+    wakasek: 'Hanya Reset Password Pengguna Lain',
+    petugas: 'Tidak (Hanya Ubah Profil/Pass Sendiri)',
+    kepsek: 'Tidak (Hanya Ubah Profil/Pass Sendiri)',
+  },
+];
 
 export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'login',
     chapter: 'Bab 1',
-    title: 'Halaman Login, Auto-Hide Tab Link Sheet & WA Gateway (+ Tata Cara)',
+    title: 'Halaman Login, Pendaftaran Akun, Link Sheet & WA Gateway HTTPS',
     summary:
-      'Langkah pertama membuka MAS.T3R: logo tetap MAS.T3R berukuran besar di atas tab Masuk / Daftar Akun, pengaturan Link Sheet & WA Gateway beserta tata caranya yang otomatis menutup tab saat sudah terhubung/aktif, serta input Nomor WhatsApp saat mendaftar.',
+      'Langkah pertama membuka MAS.T3R: setup Admin pertama, login, pendaftaran akun baru beserta Nomor WhatsApp (angka 0 terjaga), serta pengaturan Link Sheet & WA Gateway yang otomatis menutup tab saat sudah terhubung/aktif.',
     accentColor: 'cyan',
     steps: [
       {
-        title: 'Kenali Panel Informasi MAS.T3R, Status Koneksi & Pengembang',
+        title: 'Kenali Panel Informasi MAS.T3R, Status Koneksi & Identitas Pengembang',
         description:
-          'Panel kiri layar Login menampilkan identitas MAS.T3R (Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci.), tagline "Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.", kartu Status Koneksi Database Google Spreadsheet & status WA Gateway lengkap dengan tombol buka ulang pengaturan bila tab ditutup, serta informasi pengembang (Antonius Seno Pratomo, S.Kom).',
+          'Panel kiri layar Login menampilkan identitas resmi MAS.T3R (Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci.), tagline "Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.", kartu Status Koneksi Database Google Spreadsheet & status WA Gateway lengkap dengan tombol buka ulang pengaturan bila tab ditutup, serta informasi pengembang (Antonius Seno Pratomo, S.Kom).',
+      },
+      {
+        title: 'Setup Admin Pertama atau Masuk ke Akun yang Sudah Ada',
+        description:
+          'Jika aplikasi baru pertama kali dipakai (belum ada pengguna dan belum tersambung ke Google Sheet), layar otomatis membuka tab "Setup Admin" untuk membuat akun Administrator utama (Nama Lengkap, Email, No. WhatsApp opsional, dan Password minimal 6 karakter). Jika akun sekolah sudah tersimpan di Google Spreadsheet, Anda bisa langsung menautkan Link Sheet lalu menekan "Muat Ulang Akun".',
+      },
+      {
+        title: 'Daftar Akun Baru (+ Nomor WhatsApp Terjaga & Cek Kecocokan Password)',
+        description:
+          'Pada tab "Daftar Akun", calon pengguna (Petugas Sarpras, Wakasek, atau Kepala Sekolah) mengisi Nama, Email, Nomor WhatsApp (format 08... dijaga tetap bertipe teks agar angka 0 di depan tidak hilang), dan Password + Konfirmasi Password. Akun baru berstatus "Pending" (Menunggu Persetujuan) hingga Admin menetapkan perannya.',
       },
       {
         title: 'Auto-Hide Tab Link Sheet & WA Gateway Saat Sudah Terhubung / Aktif',
         description:
-          'Panel kanan menampilkan logo resmi MAS.T3R tepat di atas tab Masuk dan Daftar Akun (+ Nomor WhatsApp angka 0 terjaga & cek kecocokan password). Ketika database Google Spreadsheet sudah terhubung dan WA Gateway sudah aktif tersimpan, tab "Link Sheet" dan tab "WA Gateway" otomatis disembunyikan agar layar login tetap ringkas; keduanya tetap dapat dibuka kembali kapan saja lewat kartu Status Koneksi Database di panel kiri.',
+          'Panel kanan menampilkan logo permanen MAS.T3R tepat di atas tab navigasi. Ketika database Google Spreadsheet sudah terhubung dan WA Gateway sudah aktif tersimpan, tab "Link Sheet" dan tab "WA Gateway" otomatis disembunyikan agar layar login tetap ringkas dan bersih bagi pengguna biasa. Keduanya tetap dapat dibuka kembali kapan saja lewat tombol "Kelola Link Sheet" / "Ubah WA Gateway" di kartu Status Koneksi Database pada panel kiri.',
       },
       {
-        title: 'Tab WA Gateway: Input Konfigurasi, Tata Cara & Validasi HTTPS',
+        title: 'Konfigurasi Tab WA Gateway (Fonnte, Wablas, atau Webhook HTTPS)',
         description:
-          'Saat belum aktif (atau ketika dibuka kembali dari panel Status), buka tab "WA Gateway" untuk memilih layanan (Fonnte, Wablas, atau Webhook HTTPS lainnya), mengisi URL Endpoint HTTPS dan Token API Device, serta membaca tata cara langkah demi langkah menautkan nomor WhatsApp hingga siap dikirim aman lewat proxy server di menu Laporan.',
+          'Saat belum aktif (atau ketika dibuka kembali dari panel Status), buka tab "WA Gateway" untuk memilih layanan (Fonnte, Wablas, atau Webhook HTTPS lainnya), mengisi URL Endpoint wajib HTTPS dan Token API Device, serta membaca tata cara menautkan WhatsApp agar laporan dapat dikirim langsung tanpa membuka aplikasi WA.',
       },
     ],
     tips: [
-      'Jika tab Link Sheet atau WA Gateway otomatis menutup karena sudah terhubung/aktif, klik tombol "Buka Pengaturan Link Sheet" atau "Ubah WA Gateway" pada kartu Status Koneksi Database di sebelah kiri kapan saja Anda ingin memperbaruinya.',
+      'Gunakan tombol "Muat Ulang Akun" di sebelah tombol Masuk jika Admin baru saja menyetujui akun Anda dari perangkat lain agar status terbaru langsung tertarik dari Spreadsheet.',
+      'Halaman Login selalu menampilkan logo resmi permanen MAS.T3R, meskipun Anda mengganti logo sekolah di Pengaturan Umum (logo sekolah tampil setelah login di sidebar dan kop laporan).',
     ],
+    importantNote:
+      'Akun berstatus "Pending" tidak dapat mengakses menu inventaris sebelum disetujui dan diberi role oleh Admin melalui menu Pengaturan -> Pengguna & Role.',
   },
   {
     id: 'beranda',
     chapter: 'Bab 2',
-    title: 'Beranda Full 1 Layar, Jadwal Servis Lengkap & Sebaran Nilai',
+    title: 'Navigasi Aplikasi, Beranda Eksekutif, Jadwal Servis & Notifikasi Laci',
     summary:
-      'Ringkasan eksekutif MAS.T3R dengan tata letak penuh 1 layar, daftar Jadwal Servis lengkap (Semua Terjadwal, Mendesak, Aman), Sebaran Nilai per Kategori/Ruangan/Nama Barang, logo bilah samping besar, dan navigasi bawah mobile 5-tombol.',
+      'Mengenal tata letak penuh 1 layar Desktop & Mobile (navigasi bawah 5-tombol + Menu), bilah atas ringkas, banner Total Aset, 4 kartu KPI, daftar Jadwal Servis lengkap, Sebaran Nilai/Unit, dan Laci Notifikasi Perawatan.',
     accentColor: 'teal',
     steps: [
       {
-        title: 'Tampilan Penuh 1 Layar, Logo Sidebar Proporsional & Kartu Sinkron',
+        title: 'Bilah Samping (Sidebar), Kartu Sinkronisasi & Tombol Pindai QR',
         description:
-          'Seluruh halaman MAS.T3R memanfaatkan lebar penuh 1 layar di desktop maupun tablet. Di bilah samping (sidebar), logo aplikasi tampil seimbang setinggi teks MAS.T3R dan kepanjangannya, disertai kartu Informasi Sinkronisasi Spreadsheet tepat di atas tombol "Pindai QR".',
+          'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, dan tombol "Kelola Link Sheet") tepat di atas tombol ungu "Pindai QR", lalu daftar menu utama serta dropdown Pengaturan.',
       },
       {
-        title: 'Navigasi Mobile 5-Tombol (+ Menu), Header Ringkas & Pengaturan Dropdown',
+        title: 'Bilah Atas (Top Bar), Pencarian, Sinkron Cepat & Navigasi Mobile 5-Tombol',
         description:
-          'Saat dibuka di handphone, bilah navigasi bawah menampilkan 5 tombol proporsional yang mudah dijangkau jempol (Beranda, Aset, Lokasi, Laporan, dan tombol Menu untuk membuka laci samping), didukung header ringkas 56px anti-tumpang-tindih serta dialog bergaya laci bawah (bottom-sheet). Di bilah atas kanan tersedia tombol Pengaturan (dropdown Pengaturan Umum, Pejabat & TTD, Pengguna, Kelola Database, Backup & Restore) di samping ikon Pengguna.',
+          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" dan "Tarik dari Sheets" (bagi Admin/WKS), ikon Lonceng Notifikasi Servis dengan angka pengingat, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis: Beranda, Aset, Lokasi, Laporan, dan Menu (untuk membuka laci samping penuh).',
       },
       {
-        title: 'Banner Total Aset, 4 KPI & Daftar Jadwal Servis Lengkap di Beranda',
+        title: 'Banner Total Aset, 4 KPI Utama & Ringkasan Kesehatan Aset',
         description:
-          'Banner MAS.T3R menampilkan total unit fisik lintas ruangan, jenis barang, ruangan terisi, dan Aset Lama, diikuti 4 KPI (termasuk Jadwal Perawatan yang merangkum jumlah mendesak, total terjadwal, Terlambat · Segera · Aman). Kartu "Jadwal Servis" menampilkan SELURUH aset yang memiliki jadwal perawatan—dilengkapi filter Semua Terjadwal, Mendesak, dan Terjadwal Aman serta tombol "Lihat Semua" agar perawatan rutin tetap terpantau sebelum jatuh tempo.',
+          'Bagian atas Beranda merangkum Total Unit Fisik lintas ruangan, jumlah Ruangan Terisi, Jenis Barang, dan jumlah Aset Lama (Rp 0), diikuti 4 kartu KPI (Total Nilai Aset, Aset Kategori Rusak, Perlu Perawatan dengan rincian Terlambat · Segera · Aman, dan Lokasi & Ruangan) serta bilah progres Kondisi Kesehatan Aset.',
       },
       {
-        title: 'Card Sebaran Nilai & Jumlah Aset (Kategori / Ruangan / Nama Barang)',
+        title: 'Daftar Jadwal Servis Lengkap di Beranda (Semua Terjadwal / Mendesak / Aman)',
         description:
-          'Pada kartu "Sebaran Nilai & Jumlah Aset", seluruh label kategori, ruangan, maupun nama barang tampil utuh tanpa terpotong. Pengaturan tampilan disusun atas-bawah: pilihan pengelompokan (Kategori / Ruangan / Nama Barang yang sama) di baris atas dan satuan tampilan (Nilai (Rp) / Jumlah Unit) tepat di bawahnya.',
+          'Kartu "Jadwal Servis" menampilkan seluruh aset yang memiliki interval perawatan—dilengkapi tab filter "Semua Terjadwal", "Mendesak" (Overdue & Due Soon), dan "Terjadwal Aman", serta tombol "Lihat Semua" untuk melompat ke menu Aset. Klik nama aset untuk langsung membuka kartu detail dan mencatat servis.',
+      },
+      {
+        title: 'Grafik Sebaran Nilai & Jumlah Aset (Kategori / Ruangan / Nama Barang)',
+        description:
+          'Kartu "Sebaran Nilai & Jumlah Aset" memungkinkan Anda beralih pengelompokan (Kategori / Ruangan / Nama Barang yang sama) dan satuan tampilan (Nilai Rupiah / Jumlah Unit Fisik). Label ditampilkan utuh tanpa terpotong sehingga memudahkan analisis aset bernilai atau berjumlah tertinggi.',
+      },
+      {
+        title: 'Panel Laci Notifikasi Perawatan & "Tandai Selesai Servis" 1-Klik',
+        description:
+          'Klik ikon Lonceng di bilah atas untuk membuka laci Notifikasi Perawatan Rutin yang mengurutkan aset paling mendesak (Overdue di atas, lalu Due Soon sesuai ambang hari pengingat). Petugas dapat mengklik "Lihat Detail" atau langsung menekan "Tandai Selesai Servis" untuk mencatat servis rutin hari ini secara instan.',
       },
     ],
     tips: [
-      'Gunakan filter "Semua Terjadwal" pada kartu Jadwal Servis Beranda untuk meninjau aset yang statusnya masih Aman sekaligus melihat interval hari perawatannya, atau beralih ke mode "Nama Barang" di Sebaran Nilai untuk melihat peringkat barang bernilai/berjumlah tertinggi.',
+      'Di layar handphone, Anda dapat melakukan "Pull to Refresh" (tarik layar ke bawah di area paling atas) untuk menyegarkan data lokal & sinkronisasi.',
+      'Gunakan mode "Nama Barang" pada kartu Sebaran Nilai di Beranda untuk mengetahui jenis perangkat apa yang paling banyak menyerap anggaran sekolah.',
     ],
   },
   {
     id: 'lokasi',
     chapter: 'Bab 3',
-    title: 'Manajemen Lokasi: Tombol Action ▾ Terpadu, Daftar HP Rapi & Aksi Massal',
+    title: 'Manajemen Lokasi & Ruangan, Action ▾ Terpadu, Aksi Massal & Impor Excel',
     summary:
-      'Mengelola ruang kelas, laboratorium, Penanggung Jawab (PIC), tabel desktop lengkap dengan 1 tombol Action ▾ terpadu per baris, tampilan daftar rapi khusus handphone, Edit Massal & Bulk Delete, Salin ruangan, serta Impor Excel ber-validasi anti-duplikat.',
+      'Mengelola daftar ruang kelas, laboratorium, kantor, Penanggung Jawab (PIC), tombol Action ▾ terpadu, pengurutan kolom tabel, penyalinan ruangan, aksi massal/hapus massal, serta Impor Excel (.xlsx) dengan dropdown validasi.',
     accentColor: 'amber',
     steps: [
       {
+        title: 'Tambah Ruangan Manual, Prefix Kode Otomatis & Salin / Duplikat Ruangan',
+        description:
+          'Klik "+ Tambah Ruangan" untuk mengisi Kode Ruangan (otomatis terisi berurutan misal R-0019, namun dapat diedit), Nama Ruangan, Kategori, Lantai/Gedung, Kapasitas/Luas, Penanggung Jawab (PIC), dan Catatan. Jika ingin membuat beberapa ruang kelas paralel yang mirip (misal X-A, X-B, X-C), klik "Action ▾ -> Salin / Duplikat Ruangan" agar detailnya langsung terisi.',
+      },
+      {
         title: '1 Tombol "Action ▾" Terpadu di Tabel Desktop & Kartu Handphone',
         description:
-          'Agar kolom aksi tetap rapi dan tidak memenuhi layar, seluruh tombol tiap ruangan (Lihat Aset di Ruangan, Edit Ruangan, Salin / Duplikat, Label QR Ruangan, Unduh PDF Ruangan, serta Hapus Ruangan) kini digabung ke dalam 1 tombol "Action ▾". Klik tombol tersebut pada baris tabel desktop atau kartu HP untuk memilih tindakan yang diinginkan.',
+          'Agar tampilan tabel tetap lapang, seluruh tindakan tiap ruangan—Lihat Aset di Ruangan, Edit Ruangan, Salin/Duplikat, Cetak Label QR Ruangan, Unduh PDF Daftar Aset Ruangan, hingga Hapus Ruangan—diringkas ke dalam 1 tombol "Action ▾" di ujung baris (atau tombol penuh lebar 44px di kartu HP).',
       },
       {
-        title: 'Tambah Ruangan Manual atau Impor Ulang Excel (.xlsx) Akurat & Dropdown',
+        title: 'Filter Kategori, Lantai, Pencarian PIC & Pengurutan Header Kolom',
         description:
-          'Template Excel Lokasi memiliki sheet "Referensi_Input" dengan Data Validation List (dropdown) pada kolom Kategori dan Lantai. Pembacaan kolom memprioritaskan judul persis (Nama/Kode Ruangan tidak tertukar ID Ruangan). Jika ruangan sebelumnya dihapus lalu file Excel yang sama diunggah ulang, duplikat hanya dicocokkan ke daftar aktif sehingga aman diunggah ulang tanpa tertolak.',
+          'Gunakan bilah pencarian adaptif di atas halaman untuk mencari berdasarkan Semua, Nama Ruangan, Kode Ruangan, atau Nama PIC, serta tombol "Pindai QR" untuk membuka ruangan langsung dari stikernya. Di tabel desktop, klik header kolom (Ruangan, Kode, Kategori, PIC, Total Aset, Nilai Aset) untuk mengurutkan naik/turun.',
       },
       {
-        title: 'Klik Header Kolom untuk Mengurutkan, Grid Mobile & Aksi Massal',
+        title: 'Pilih / Aksi Massal (Edit Massal Lokasi & Bulk Delete) + Penyesuaian Counter',
         description:
-          'Klik langsung judul kolom tabel desktop (Ruangan, Kode, Kategori, PIC, Total Aset, Nilai Aset) untuk mengurutkan naik/turun. Di tampilan HP, tombol utama tertata dalam grid 2-kolom yang lega, sedangkan tombol "Pilih / Aksi Massal" membuka bar aksi mengambang dan laci konfirmasi hapus massal (Bulk Delete).',
+          'Klik "Pilih / Aksi Massal" untuk mencentang beberapa ruangan sekaligus. Anda dapat mengubah kategori/lantai/PIC secara massal atau menghapus beberapa ruangan sekaligus (Bulk Delete bagi Admin/WKS). Setiap kali ruangan dihapus, counter nomor urut kode ruangan otomatis menyesuaikan nomor tertinggi yang tersisa.',
       },
       {
-        title: 'Pencarian PIC, Pindai QR & Counter Otomatis Saat Hapus',
+        title: 'Impor Excel (.xlsx) Lokasi dengan Validasi Dropdown & Aman Pasca Hapus',
         description:
-          'Cari ruangan berdasarkan nama, kode, atau PIC lewat bilah cari adaptif dan pindai label QR ruangan. Setiap kali ruangan dihapus (satuan lewat menu Action ▾ maupun Bulk Delete), counter nomor urut kode ruangan otomatis menyesuaikan nomor tertinggi yang tersisa.',
+          'Pada modal "+ Tambah Ruangan -> tab Impor Excel", unduh template Excel yang sudah dilengkapi sheet "Referensi_Input" ber-dropdown Kategori & Lantai. Pembacaan kolom memprioritaskan judul persis (sehingga "Nama Ruangan"/"Kode Ruangan" tidak tertukar "ID Ruangan"). Cek duplikat hanya membandingkan terhadap ruangan aktif sehingga aman mengunggah ulang file pasca penghapusan (atau centang "Abaikan cek duplikat").',
       },
     ],
     tips: [
-      'Jika ada ruangan yang sengaja ingin diunggah ulang atau punya nama mirip setelah penghapusan, centang opsi "Abaikan cek duplikat" pada tab Impor Excel Tambah Ruangan dan tinjau daftar pratinjaunya.',
+      'Menghapus ruangan tidak akan langsung membuang barang inventaris di dalamnya tanpa peringatan; sistem akan menampilkan konfirmasi jumlah aset yang terdampak di ruangan tersebut.',
+      'Penanda "Baru" otomatis tampil pada ruangan yang baru saja ditambahkan pada sesi atau hari terkait agar mudah ditemukan di baris teratas.',
     ],
   },
   {
     id: 'aset',
     chapter: 'Bab 4',
-    title: 'Manajemen Aset, Catat Servis Cepat, Rekap Nama Sama & Edit Massal',
+    title: 'Manajemen Aset, Input Cepat Ruangan, Catat Servis & Edit Massal',
     summary:
-      'Input aset baru/Lama, tombol cepat "Catat Servis" di header maupun di dalam tombol Action ▾ tiap baris (kolom teknisi kosong untuk pihak ke-3), tab Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, Kartu Servis PDF, & impor Excel Rupiah.',
+      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal (lokasi, kondisi, harga, jadwal servis), & Impor Excel Rupiah.',
     accentColor: 'indigo',
     steps: [
       {
-        title: 'Input Cepat Perawatan ("Catat Servis" Header & Action ▾) + Teknisi Pihak Ke-3',
+        title: 'Tambah Aset Baru / "Barang Lama (Aset Lama)" & Interval Servis hingga 3 Tahun',
         description:
-          'Untuk mencatat perawatan tanpa harus membuka Detail Aset, gunakan tombol "Catat Servis" di header atas (pilih/cari aset beserta filter Mendesak/Rusak) atau klik "Action ▾ → Catat Servis / Perawatan" pada baris/kartu aset terkait (sehingga daftar aset tetap rapi 1 tombol Action ▾). Kolom Petugas/Teknisi sengaja dikosongkan agar mudah diisi teknisi internal maupun pihak ke-3.',
+          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori (bisa langsung tambah kategori baru dari modal), Lokasi Ruangan, Jumlah & Satuan, Kondisi (Baik / Perlu Perawatan / Rusak Ringan / Rusak Berat), Tanggal Perolehan, dan Harga Satuan. Aktifkan centang "Barang Lama / Aset Lama" apabila barang merupakan inventaris lama tanpa nilai perolehan (otomatis bernilai Rp 0). Atur Interval Servis Rutin mulai dari Tanpa Jadwal hingga 3 tahun (1095 hari).',
       },
       {
-        title: 'Daftar Entri & Tab Rekap Jumlah Aset Berdasarkan Nama yang Sama',
+        title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang di 1 Ruangan Sekaligus',
         description:
-          'Di menu Aset tersedia tombol "Rekap Nama Aset" serta tab pemilih antara "Daftar Entri" dan "Jumlah per Nama Sama". Mode rekap otomatis mengelompokkan barang bernama sama untuk menghitung jumlah entri, sebaran ruangan, total unit fisik, rincian kondisi, serta total nilai aset — lengkap dengan pilihan cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
+          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut—setiap kali menekan "Simpan & Lanjut Input", ruangan, kategori terakhir, dan daftar item yang baru tersimpan pada sesi tersebut tetap terjaga sementara nomor kode otomatis bertambah.',
       },
       {
-        title: 'Pilihan "Aset Lama", Interval 3 Tahun, Action ▾ & Kartu Servis PDF A4 Rapi',
+        title: 'Catat Servis Cepat via Header ("Catat Servis") maupun "Action ▾ -> Catat Servis"',
         description:
-          'Aktifkan "Barang Lama / Aset Lama" jika harga tidak diisi (Rp 0), dengan interval servis hingga 3 tahun (1095 hari) dan tabel kontras Mode Terang/Gelap. Tindakan lain seperti Detail Aset, Salin/Duplikat, Cetak Kartu Servis PDF A4, hingga Label QR tetap tersusun rapi di tombol "Action ▾".',
+          'Untuk mencatat servis tanpa masuk ke Detail Aset, klik tombol hijau "Catat Servis" di header (bisa mencari/memfilter aset Mendesak terlebih dahulu) atau klik "Action ▾ -> Catat Servis / Perawatan" pada baris aset terkait. Kolom Petugas/Teknisi sengaja dikosongkan agar mudah diisi nama teknisi internal maupun vendor pihak ke-3, lengkap dengan pilihan Jenis (Rutin/Perbaikan/Inspeksi), Biaya (Rp), Kondisi Hasil, dan pembaruan jadwal servis berikutnya otomatis.',
       },
       {
-        title: 'Edit Massal Lengkap (Termasuk Harga & Jadwal Servis) & Impor Excel',
+        title: 'Mode "Daftar Entri" vs "Jumlah per Nama Sama" (Rekap Nama Aset)',
         description:
-          'Klik "Edit Massal", centang aset, lalu ubah Lokasi, Kondisi, Merek, Harga Satuan (Rp) beserta opsi Aset Lama (Rp 0), maupun Jadwal Servis (interval rutin s.d. 3 tahun/1095 hari, Servis Terakhir & Jadwal Berikutnya), atau lakukan Bulk Delete. Pada tab "Impor Excel", harga Rupiah ("Rp 1.500.000,-"), kolom "Ruangan", Ruangan Cadangan, dan cek duplikat aktif bekerja akurat.',
+          'Beralihlah antara tab "Daftar Entri" dan "Jumlah per Nama Sama" (atau klik tombol "Rekap Nama Aset"). Mode rekap otomatis mengelompokkan barang bernama sama lintas ruangan, menghitung jumlah entri, daftar ruangan penyebarannya, total unit fisik, rincian kondisi (Baik/Perawatan/Rusak), dan total nilai aset—lengkap dengan sakelar cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
+      },
+      {
+        title: 'Filter Berlapis, Pencarian Global & Edit Massal (Termasuk Harga & Jadwal Servis)',
+        description:
+          'Saring daftar aset berdasarkan Ruangan, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Lokasi, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
+      },
+      {
+        title: 'Impor Excel (.xlsx) Aset dengan Parsing Rupiah Akurat & Ruangan Cadangan',
+        description:
+          'Pada "+ Tambah Aset -> tab Impor Excel", sistem mengenali format harga Rupiah Indonesia seperti "Rp 1.500.000,-" secara akurat, memprioritaskan kolom "Ruangan" (mendukung pencocokan nama maupun kode ruangan), menyediakan pilihan "Ruangan Cadangan" jika kolom ruangan kosong/tidak ditemukan, serta menampilkan rincian pratinjau baris valid dan baris dilewati (duplikat) sebelum disimpan.',
       },
     ],
     tips: [
-      'Gunakan tombol "Catat Servis" di header atau "Action ▾ → Catat Servis / Perawatan" untuk pencatatan cepat oleh teknisi internal maupun pihak ke-3, serta pakai "Edit Massal" jika ingin menyamakan harga atau jadwal banyak unit sekaligus.',
+      'Gunakan filter Status Perawatan "Overdue" atau "Due Soon" untuk melihat daftar prioritas servis minggu ini.',
+      'Pada daftar tabel Aset, kolom dan baris dirancang kontras tinggi baik untuk Mode Terang maupun Mode Gelap tanpa teks silau.',
+    ],
+  },
+  {
+    id: 'detail-servis',
+    chapter: 'Bab 5',
+    title: 'Detail Aset, Foto Perangkat, Riwayat Perawatan & Kartu Servis PDF A4',
+    summary:
+      'Melihat informasi lengkap satu unit aset, mengunggah/kompresi foto perangkat otomatis, mencatat log servis, memantau riwayat servis terdahulu, dan mencetak Kartu Pemeliharaan / Kartu Servis resmi PDF A4.',
+    accentColor: 'teal',
+    steps: [
+      {
+        title: 'Membuka Kartu Detail Aset (Klik Nama Aset, Action ▾ -> Detail, atau Pindai QR)',
+        description:
+          'Klik langsung nama barang pada tabel/kartu aset, pilih "Action ▾ -> Lihat Detail", klik aset pada kartu Jadwal Servis Beranda, atau pindai stiker QR aset. Jendela Detail menampilkan kode aset, lokasi ruangan + kode ruangan, merek/tipe, jumlah, total nilai, status jadwal perawatan (Overdue/Due Soon/Aman), dan catatan aset.',
+      },
+      {
+        title: 'Unggah, Perbarui, atau Hapus Foto Perangkat (Kompresi Otomatis & Sinkron Drive)',
+        description:
+          'Pada area foto di jendela Detail Aset, unggah foto kondisi nyata perangkat dari kamera atau galeri. Sistem otomatis mengompres ukuran foto (maks. lebar 800px) agar ringan disimpan di browser maupun Backup JSON. Jika Google Drive API terhubung saat sinkronisasi Google Sheet, foto otomatis diunggah ke folder "Foto_Aset" di Google Drive sekolah.',
+      },
+      {
+        title: 'Catat Riwayat Perawatan & Hitung Jadwal Servis Berikutnya Otomatis',
+        description:
+          'Klik "+ Catat Servis / Perawatan" di dalam Detail Aset untuk mencatat tanggal pengerjaan, jenis servis (Rutin, Perbaikan, atau Inspeksi), nama teknisi/vendor, biaya servis (Rp), kondisi barang setelah servis, dan catatan pekerjaan. Sistem otomatis menyimpan riwayat log, memperbarui tanggal servis terakhir, kondisi aset, serta menghitung tanggal Jadwal Servis Berikutnya sesuai interval aset.',
+      },
+      {
+        title: 'Cetak Kartu Pemeliharaan / Kartu Servis PDF A4 Resmi',
+        description:
+          'Klik tombol "Kartu Servis PDF" di dalam Detail Aset (atau melalui "Action ▾ -> Cetak Kartu Servis PDF A4" langsung dari tabel Aset). Dokumen PDF A4 berisi kop identitas sekolah, informasi lengkap aset, posisi ruangan, seluruh tabel riwayat perawatan beserta biaya dan teknisi, serta kolom tanda tangan siap tempel di map arsip atau di samping unit mesin/AC/komputer.',
+      },
+    ],
+    tips: [
+      'Menempelkan Kartu Servis PDF atau stiker QR di dekat mesin (seperti AC, genset, printer, atau komputer lab) membantu teknisi pihak ke-3 mengetahui riwayat perbaikan sebelumnya.',
     ],
   },
   {
     id: 'qr-tj121',
-    chapter: 'Bab 5',
-    title: 'Pindai QR Kamera/Galeri & Cetak Massal Barcode Stiker T&J No. 121 / A4',
+    chapter: 'Bab 6',
+    title: 'Pindai QR (Kamera & Galeri) dan Cetak Stiker Barcode T&J No. 121 / A4',
     summary:
-      'Memindai label QR aset atau ruangan menggunakan kamera / unggah gambar galeri dengan deteksi error jelas, serta mencetak massal stiker barcode QR berformat Tom & Jerry No. 121 atau kertas A4.',
+      'Memindai kode QR aset atau ruangan menggunakan kamera perangkat maupun foto galeri dengan validasi jelas, serta mencetak massal stiker barcode QR format Tom & Jerry No. 121 (10 label/lembar) atau kertas A4.',
     accentColor: 'purple',
     steps: [
       {
-        title: 'Pindai QR Aset maupun QR Ruangan via Kamera atau Gambar Galeri',
+        title: 'Pindai QR via Kamera Langsung atau Unggah Gambar Galeri',
         description:
-          'Klik tombol "Pindai QR" di bilah samping atau bilah pencarian Aset & Lokasi untuk membuka pemindai kamera langsung maupun membaca file foto QR dari galeri HP (dilengkapi pesan umpan balik bila gambar tidak terbaca atau tidak berisi kode QR). Hasil pindai langsung membuka Detail Aset terkait atau memfilter daftar aset ruangan tersebut.',
+          'Klik tombol "Pindai QR" di bilah samping atau bilah pencarian Aset/Lokasi. Anda dapat mengaktifkan kamera belakang/depan secara langsung atau mengunggah foto kode QR dari galeri HP/komputer (dilengkapi pesan error yang jelas jika foto buram atau tidak mengandung kode QR). QR Aset otomatis membuka Detail Aset, sedangkan QR Ruangan otomatis memfilter daftar aset pada ruangan tersebut.',
       },
       {
-        title: 'Pilih Cakupan Data Barcode & Format Kertas (T&J No. 121 atau A4)',
+        title: 'Cetak Label QR Satuan maupun Cetak Massal Barcode (T&J 121 / A4)',
         description:
-          'Klik "Cetak Barcode (T&J 121)" di menu Aset, Lokasi, atau Laporan. Pilih data yang akan dicetak (Aset saja, Ruangan saja, atau Keduanya), lalu pilih format stiker Tom & Jerry No. 121 (162 × 205 mm, isi 10 stiker per lembar) atau kertas A4 standar.',
+          'Untuk 1 label saja, klik "Action ▾ -> Label QR" pada aset atau ruangan (tersedia tombol unduh gambar QR PNG atau cetak). Untuk banyak stiker sekaligus, klik "Cetak Barcode (T&J 121)" di menu Aset, Lokasi, atau Laporan, lalu pilih cakupan data: Aset saja, Ruangan saja, atau Keduanya (bisa juga saring ruangan atau centang pilihan tertentu).',
       },
       {
-        title: 'Tentukan Slot Awal Stiker & Unduh PDF Multi-Lembar / PNG 254 DPI Stabil',
+        title: 'Pilih Format Kertas Tom & Jerry No. 121 (162 × 205 mm) atau Kertas A4 Standar',
         description:
-          'Apabila sisa stiker Tom & Jerry No. 121 di lembar lama masih ada, tentukan posisi slot awal mulai dari 1 hingga 10 agar tidak ada stiker terbuang. Unduh hasil siap cetak sebagai PDF Multi-Lembar atau gambar PNG 254 DPI (dengan mekanisme simpan biner yang stabil di browser HP maupun desktop), atau cetak langsung ke printer.',
+          'Pilih "Tom & Jerry No. 121" jika Anda mencetak langsung di lembar stiker T&J No. 121 yang berisi 10 slot stiker (2 kolom × 5 baris). Jika mencetak di kertas stiker utuh atau HVS A4 biasa untuk dipotong manual, pilih format "Kertas A4" dan centang opsi garis bantu potong bila diperlukan.',
+      },
+      {
+        title: 'Atur Posisi Slot Awal (1–10) & Unduh PDF Multi-Lembar / PNG 254 DPI',
+        description:
+          'Jika lembar stiker T&J No. 121 sebelumnya sudah terpakai sebagian (misal slot 1–3 sudah habis), pilih "Mulai dari Posisi Label ke: 4" agar pencetakan dimulai tepat dari slot kosong ke-4 tanpa membuang sisa stiker. Unduh hasil sebagai "PDF Multi-Lembar", gambar "PNG (254 DPI)" yang stabil di HP maupun desktop, atau tekan "Cetak Langsung".',
       },
     ],
     tips: [
-      'Tempelkan stiker QR hasil cetak pada bagian rangka aset yang mudah terlihat agar siapapun dapat memindai kondisi dan riwayat servis unit dengan cepat.',
+      'Pastikan pengaturan skala cetak (Print Scale) di dialog printer diatur ke "100% / Actual Size" (bukan Fit to Page) saat mencetak ke kertas stiker Tom & Jerry No. 121 agar posisi stiker tepat di dalam kotak potongan.',
     ],
   },
   {
     id: 'spreadsheet',
-    chapter: 'Bab 6',
-    title: 'Kelola Database MAS.T3R, Apps Script v2.4 (AppSheet + Tab Rekap) & Excel',
+    chapter: 'Bab 7',
+    title: 'Kelola Database MAS.T3R, Google Spreadsheet, Apps Script v2.4 & AppSheet',
     summary:
-      'Dikelola terpusat di Pengaturan → Kelola Database dengan interval auto-kirim bebas, kirim database via Apps Script v2.4 (5 tab inti + Aset 22 kolom dengan Nama Ruangan + tab otomatis Rekap_Nama_Aset & Jadwal_Servis + trigger AppSheet), hasil Cek Koneksi di bawah tombol, serta Unduh Excel.',
+      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: koneksi Link Spreadsheet & Apps Script v2.4 (5 tab inti + Aset 22 kolom dengan Nama Ruangan + tab Rekap_Nama_Aset & Jadwal_Servis), interval auto-kirim bebas, trigger AppSheet, & ekspor Excel.',
     accentColor: 'emerald',
     steps: [
       {
-        title: 'Buka Kelola Database dari Sidebar, Bilah Atas, atau Kartu Sinkron Sidebar',
+        title: 'Buka Kelola Database & Pahami 2 Mode Koneksi (Apps Script vs Google OAuth)',
         description:
-          'Buka "Kelola Database" melalui dropdown Pengaturan di sidebar/bilah atas atau klik tombol "Kelola Link Sheet" pada kartu Sinkronisasi Sheet di sidebar tepat di atas tombol Pindai QR. Anda dapat menempel Link Google Spreadsheet serta URL Apps Script Web App lalu langsung menekan "Kirim ke Spreadsheet".',
+          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v2.4 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik database, tulis Rekap Laporan, Email & WA). Aplikasi juga mendukung membaca/menulis Spreadsheet via Google OAuth Drive/Sheets API.',
       },
       {
-        title: 'Atur Interval Auto-Kirim Bebas & Lihat Hasil Cek Koneksi di Bawah Tombol',
+        title: 'Cara Memasang Google Apps Script v2.4 di Google Spreadsheet Sekolah',
         description:
-          'Ketikkan angka interval auto-kirim sesuai keinginan dan pilih satuan Menit atau Jam (maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Ketika Anda menekan tombol "Cek Koneksi", status berhasil/gagal beserta rincian jumlah data tampil langsung tepat di bawah baris tombol tersebut.',
+          'Buka Google Spreadsheet baru atau yang sudah ada -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Apps Script v2.4" -> Simpan (Ctrl+S). Klik Terapkan -> Deployment baru -> Jenis: Aplikasi web -> "Jalankan sebagai": Saya -> "Yang memiliki akses": Siapa saja (Anyone) -> klik Terapkan, izinkan akses Spreadsheet/Mail/Drive, lalu salin URL .../exec dan tempel ke MAS.T3R.',
       },
       {
-        title: 'Pasang Apps Script v2.4 (22 Kolom Aset, Tab Rekap & Trigger AppSheet)',
+        title: 'Struktur 7 Tab Spreadsheet (5 Tab Inti + 2 Tab Rekap Otomatis)',
         description:
-          'Salin kode Apps Script v2.4 yang menuliskan 5 tab inti (termasuk tab Aset 22 kolom dengan Nama Ruangan & Harga 0 untuk Aset Lama) serta 2 tab rekap otomatis ("Rekap_Nama_Aset" & "Jadwal_Servis"), memformat teks "@" pada Kode/Tanggal/WA 08, angka #,##0 pada harga/biaya, serta dilengkapi trigger "onSpreadsheetChangeForAppSheet" yang otomatis menyinkronkan ID Ruangan ↔ Nama Ruangan dan menghitung Jadwal Servis Berikutnya s.d. 1095 hari saat input dari Google AppSheet.',
+          'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v2.4 menulis 5 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, dan (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), ditambah 2 tab rekap otomatis yang selalu diperbarui: (6) Rekap_Nama_Aset dan (7) Jadwal_Servis.',
+      },
+      {
+        title: 'Atur Interval Auto-Kirim Bebas & Uji Status dengan "Cek Koneksi"',
+        description:
+          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—hasil verifikasi beserta jumlah aset, ruangan, log servis, dan pengguna tampil langsung tepat di bawah baris tombol.',
+      },
+      {
+        title: 'Integrasi Google AppSheet dengan Trigger "onSpreadsheetChangeForAppSheet"',
+        description:
+          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode/nomor WA 08, dan menghitung Jadwal Servis Berikutnya (s.d. 1095 hari).',
+      },
+      {
+        title: 'Unduh File Excel Kosongan (5-Tab) & Excel Database Lengkap (7-Tab .xlsx)',
+        description:
+          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 5-tab bersih siap isi offline) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 5 tab inti + Rekap_Nama_Aset + Jadwal_Servis dengan format teks menjaga angka 0 & kode inventaris).',
       },
     ],
     tips: [
-      'Jika Anda menghubungkan Spreadsheet MAS.T3R ke Google AppSheet, pasang pemicu (Trigger) "On change" di Apps Script pada fungsi onSpreadsheetChangeForAppSheet agar ID, Nama Ruangan, format tanggal, jadwal servis otomatis, dan nilai default selalu terisi rapi.',
+      'Setiap kali Anda memperbarui kode Apps Script di Google Spreadsheet, pastikan memilih "Kelola deployment -> Edit -> Versi baru" (atau Deployment baru) agar URL Web App menjalankan versi terbaru v2.4.',
     ],
+    importantNote:
+      'Tombol "Tarik dari Spreadsheet" akan menimpa data lokal browser saat ini dengan isi Spreadsheet. Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
   },
   {
     id: 'pengaturan',
-    chapter: 'Bab 7',
-    title: 'Pengaturan Umum Ringkas, Pejabat TTD, Nomor Urut Otomatis & Push PWA',
+    chapter: 'Bab 8',
+    title: 'Pengaturan Umum, Prefix & Nomor Urut Otomatis, Tema Gelap & Push PWA',
     summary:
-      'Menu Pengaturan dikemas sebagai dropdown (Pengaturan Umum, Pejabat & TTD Laporan, Kelola Database, Backup & Restore, Pengguna & Role) dengan tata letak responsif hingga layar ponsel 375px tanpa tumpang-tindih.',
+      'Mengelola identitas sekolah, logo kustom setelah login, kategori ruangan & aset, format prefix dan counter kode otomatis, tema Terang/Gelap menyeluruh, serta pengingat Notifikasi Push PWA.',
     accentColor: 'rose',
     steps: [
       {
-        title: 'Dropdown Pengaturan di Bilah Samping & Tombol Pengaturan di Bilah Atas',
+        title: 'Akses Dropdown Pengaturan (Sidebar & Ikon Gear Bilah Atas)',
         description:
-          'Klik "Pengaturan" di bilah samping atau ikon Pengaturan di sebelah ikon Pengguna pada bilah atas untuk membuka dropdown: (1) Pengaturan Umum, (2) Pejabat & TTD Laporan, (3) Pengguna & Role, (4) Kelola Database, dan (5) Backup & Restore. Seluruh kolom pengaturan prefix kode, kategori, dan pilihan tema Terang/Gelap tersusun rapi mengikuti lebar layar ponsel maupun desktop.',
+          'Menu Pengaturan terbagi menjadi 5 sub-halaman rapi yang dapat diakses dari dropdown bilah samping maupun ikon Gear di pojok kanan atas: (1) Pengaturan Umum, (2) Pejabat & TTD Laporan, (3) Pengguna & Role, (4) Kelola Database, dan (5) Backup & Restore.',
       },
       {
-        title: 'Sinkronisasi Nomor Urut Kode (Otomatis Naik & Turun Saat Hapus)',
+        title: 'Identitas Sekolah, Logo Kustom (Setelah Login) & Tema Terang / Gelap',
         description:
-          'Nomor urut kode Aset dan Ruangan di Pengaturan Umum otomatis menyesuaikan nomor tertinggi yang ada di daftar aset/ruangan — baik saat impor Excel/tarik Spreadsheet maupun ketika barang atau ruangan dihapus.',
+          'Ubah Nama Aplikasi, Nama Sekolah, dan Subjudul/Alamat Sekolah (tampil pada header dan kop surat laporan PDF). Anda dapat mengunggah Logo Sekolah kustom yang otomatis muncul di bilah samping dan laporan (sementara Halaman Login tetap memakai ikon permanen MAS.T3R). Aktifkan Tema Terang atau Tema Gelap kapan saja sesuai kenyamanan mata.',
       },
       {
-        title: 'Integrasi PWA Service Worker & Pengingat Notifikasi Push',
+        title: 'Kelola Kategori Ruangan & Kategori Aset Secara Dinamis',
         description:
-          'Aktifkan notifikasi perangkat di Pengaturan Umum agar Service Worker mengirimkan pengingat push harian berkala untuk aset yang mendekati atau melewati jadwal perawatan rutin.',
+          'Tambah atau hapus daftar kategori Ruangan (misal Ruang Kelas, Laboratorium, Perpustakaan, UKS) dan kategori Aset (misal Elektronik & TI, Furnitur, Alat Lab, Olahraga) agar sesuai dengan struktur sekolah Anda. Kategori baru otomatis muncul di form tambah/edit dan filter.',
       },
       {
-        title: 'Pejabat & TTD Laporan (Upload Gambar Barcode TTD Kustom / QR Otomatis)',
+        title: 'Prefix Kode & Sinkronisasi Nomor Urut Otomatis (Naik & Turun Saat Hapus)',
         description:
-          'Buka "Pengaturan → Pejabat & TTD Laporan" untuk mengisi nama dan NIP/NIK Kepala Sekolah, Wakasek Sarpras, dan Admin. Pada mode "Barcode QR TTD", tersedia tombol "Upload Barcode TTD (PNG/JPG)" di tiap pejabat untuk mengunggah gambar barcode/QR tanda tangan resmi milik pribadi/instansi — atau pilih "Pakai QR Otomatis" agar sistem tetap mencetak QR verifikasi MAS.T3R secara otomatis.',
+          'Atur awalan kode Aset (default "INV-SKL" -> INV-SKL-0001) dan kode Ruangan (default "R" -> R-0001). Nomor urut counter otomatis menyelaraskan dengan angka tertinggi yang ada di daftar aktif—baik ketika menambah, mengimpor Excel, menarik Spreadsheet, maupun ketika barang/ruangan dihapus (counter otomatis turun menyesuaikan sisa tertinggi atau dapat di-reset ke 0000).',
+      },
+      {
+        title: 'Aktifkan Notifikasi Perangkat (Push PWA) & Uji Pengingat Servis',
+        description:
+          'Atur ambang hari pengingat sebelum jatuh tempo (default 14 hari). Tekan "Aktifkan Notifikasi Perangkat" untuk mengizinkan browser/Android mengirim pengingat rutin melalui Service Worker PWA, dan tekan "Uji Pengingat Jadwal Servis" untuk melihat simulasi notifikasi aset yang sedang mendekati/melewati jadwal.',
       },
     ],
     tips: [
-      'Untuk mengelola tautan Google Spreadsheet, Apps Script, maupun interval auto-kirim, buka langsung sub-menu "Pengaturan → Kelola Database".',
+      'Seluruh tata letak Pengaturan Umum sudah dirancang responsif hingga layar ponsel sempit (375px) sehingga kolom prefix dan tombol counter tidak tumpang-tindih.',
+    ],
+  },
+  {
+    id: 'pejabat-ttd',
+    chapter: 'Bab 9',
+    title: 'Pejabat Penandatangan Laporan, Barcode QR TTD Kustom & Pengaturan TTD',
+    summary:
+      'Mengatur nama, jabatan, NIP/NIK, serta 3 jenis tanda tangan resmi (TTD Basah, Upload Gambar TTD, atau Barcode QR TTD otomatis/kustom) untuk Kepala Sekolah, Wakasek Sarpras, dan Admin Inventaris pada semua laporan PDF.',
+    accentColor: 'indigo',
+    steps: [
+      {
+        title: 'Buka Pengaturan Pejabat & TTD (Menu Pengaturan atau Tombol di Laporan)',
+        description:
+          'Buka "Pengaturan -> Pejabat & TTD Laporan" (atau klik tombol "Atur Nama & TTD Pejabat" langsung di halaman Laporan). Di sini terdapat 3 blok pejabat resmi yang muncul di kaki setiap laporan PDF A4: (1) Kepala Sekolah, (2) Wakil Kepala Sekolah Bidang Sarana & Prasarana, dan (3) Admin / Petugas Inventaris.',
+      },
+      {
+        title: 'Isi Nama Lengkap, Gelar & NIP / NIK Tiap Pejabat',
+        description:
+          'Masukkan nama lengkap beserta gelar dan NIP/NIK (opsional—jika tidak diisi, baris NIP otomatis dirapikan agar tidak menyisakan ruang kosong). Anda juga dapat mengatur Kota/Kabupaten tempat penandatanganan serta label tanggal di kop pengesahan laporan.',
+      },
+      {
+        title: 'Pilih Jenis Tanda Tangan: TTD Basah, Gambar TTD, atau Barcode QR TTD',
+        description:
+          'Setiap pejabat bisa memilih jenis TTD secara terpisah: (a) "Kolom Kosong (TTD Basah)" untuk ditandatangani manual dengan pulpen setelah cetak; (b) "Upload Gambar TTD" untuk mengunggah gambar tanda tangan/stempel PNG/JPG transparan; atau (c) "Barcode QR TTD" untuk verifikasi digital modern.',
+      },
+      {
+        title: 'Mode Barcode QR TTD: Pakai QR Otomatis vs Upload Barcode TTD Pribadi/Instansi',
+        description:
+          'Pada mode "Barcode QR TTD", sistem secara default membuat QR verifikasi resmi berisi identitas pejabat, nama sekolah, dan keterangan pengesahan MAS.T3R. Jika sekolah/pejabat sudah memiliki QR tanda tangan elektronik pribadi (misal QR BSrE/TTE atau QR instansi), klik "Upload Barcode TTD (PNG/JPG)" di blok pejabat tersebut—atau klik "Pakai QR Otomatis" untuk kembali ke QR bawaan sistem.',
+      },
+    ],
+    tips: [
+      'Gunakan gambar tanda tangan berlatar putih bersih atau PNG transparan agar hasil cetak PDF A4 terlihat rapi dan profesional.',
     ],
   },
   {
     id: 'akun-sync',
-    chapter: 'Bab 8',
-    title: 'Pengguna, Nomor WhatsApp (0 Terjaga), Cek Password & Hapus Akun 1-Klik',
+    chapter: 'Bab 10',
+    title: 'Manajemen Pengguna (RBAC), Nomor WhatsApp, Profil Pribadi & Hapus Akun',
     summary:
-      'Mengelola akun beserta Nomor WhatsApp (tersimpan sebagai teks menjaga angka 0 di depan), fitur cek penulisan password di Tambah Pengguna & Reset Password, hapus akun instan 1 klik, edit Profil Pengguna, serta pembatasan reset password khusus Admin & WKS.',
+      'Mengelola akun pengguna sekolah dengan 4 peran RBAC, menjaga angka 0 pada Nomor WhatsApp, menyetujui akun Pending, membatasi hak reset password (Admin & WKS), menghapus akun 1-klik, dan mengatur Profil Pribadi.',
     accentColor: 'fuchsia',
     steps: [
       {
-        title: 'Tambah/Edit Akun, Cek Password, No. WA & Hapus Akun 1-Klik',
+        title: 'Pahami 4 Peran RBAC & Persetujuan Akun "Pending"',
         description:
-          'Pada "Pengaturan → Pengguna & Role" (skema 9 kolom tab Pengguna Spreadsheet MAS.T3R), Admin dapat menambah akun lewat dialog laci bawah ramah HP lengkap dengan kolom Konfirmasi Password, Nomor WhatsApp berformat Teks (@) menjaga angka 0 di depan, serta menghapus akun dengan 1 kali klik konfirmasi "Hapus Akun" (dialog langsung tertutup seketika sementara sinkronisasi berjalan di latar belakang).',
+          'Di menu "Pengaturan -> Pengguna & Role", Admin dapat memantau seluruh akun termasuk pendaftar baru berstatus "Pending". Tetapkan salah satu dari 4 peran: Admin (akses penuh), Wakil Kepala Sekolah (WKS — akses penuh kecuali kelola/hapus role pengguna lain), Petugas Sarpras (input/edit aset, ruangan, catat servis, cetak QR & laporan), atau Kepala Sekolah (eksekutif lihat Beranda & Laporan).',
       },
       {
-        title: 'Pembatasan Hak Reset Password (Hanya Admin & WKS)',
+        title: 'Tambah / Edit Pengguna (+ Cek Kecocokan Password & No. WA Angka 0 Terjaga)',
         description:
-          'Tombol "Reset Password" untuk akun pengguna lain hanya tersedia dan diizinkan bagi role Admin dan Wakil Kepala Sekolah (WKS) dengan pengecekan kecocokan password baru. Pengguna lainnya hanya dapat mereset password miliknya sendiri.',
+          'Klik "+ Tambah Pengguna" atau "Edit" pada baris akun (tampil ergonomis sebagai dialog laci bawah di HP). Isi Nama Lengkap, Email, Nomor WhatsApp (disimpan bertipe teks agar angka "08..." tidak berubah menjadi "8..."), Role, serta Password minimal 6 karakter dengan kolom Konfirmasi Password untuk mencegah salah ketik.',
       },
       {
-        title: 'Menu Ikon Pengguna: Edit Profil, Nomor WhatsApp & Ubah Password',
+        title: 'Hapus Akun Instan 1-Klik & Sinkron Tab Pengguna (9 Kolom) ke Spreadsheet',
         description:
-          'Klik ikon Pengguna di pojok kanan atas (tepat di sebelah ikon Pengaturan) lalu buka "Profil Pengguna" untuk memperbarui Nama Lengkap, Email, Nomor WhatsApp (beserta tombol Buka Chat WA), atau mengubah password pribadi Anda. Nomor Email & WhatsApp ini otomatis digunakan sebagai pengirim di menu Laporan.',
+          'Admin dapat menghapus akun pengguna lain (selain akun dirinya sendiri yang sedang aktif) cukup dengan 1 kali klik konfirmasi "Hapus Akun"—dialog langsung tertutup seketika sementara sinkronisasi berjalan di latar belakang. Klik "Kirim Pengguna ke Sheets" bila ingin mendorong perubahan daftar pengguna secara manual.',
+      },
+      {
+        title: 'Hak Khusus Reset Password Pengguna Lain (Hanya Admin & Wakasek Sarpras)',
+        description:
+          'Demi keamanan, tombol "Reset Password" untuk mengganti kata sandi milik akun pengguna lain hanya tersedia bagi role Admin dan Wakil Kepala Sekolah (WKS) lengkap dengan verifikasi kecocokan password baru. Petugas Sarpras dan Kepala Sekolah hanya dapat mengubah password miliknya sendiri.',
+      },
+      {
+        title: 'Menu Ikon Pengguna: Edit Profil, Nomor WhatsApp & Ubah Password Pribadi',
+        description:
+          'Klik ikon Pengguna di pojok kanan atas bilah aplikasi lalu buka "Profil Pengguna" untuk memperbarui Nama Lengkap, Email, dan Nomor WhatsApp pribadi (lengkap dengan tombol "Buka Chat WA"), atau klik "Ubah Password" untuk mengganti sandi Anda sendiri. Email dan Nomor WA profil ini otomatis dicantumkan sebagai identitas pengirim saat mengirim laporan dari menu Laporan.',
       },
     ],
     tips: [
-      'Pastikan Email dan Nomor WhatsApp pada Profil Pengguna selalu terisi dengan benar agar saat mengirim laporan via Apps Script identitas pengirim tercantum otomatis.',
+      'Selalu pastikan minimal ada 1 akun Admin aktif agar sekolah tidak kehilangan akses pengelolaan peran pengguna.',
     ],
   },
   {
     id: 'backup',
-    chapter: 'Bab 9',
-    title: 'Backup & Restore Data Lokal (.json & Pulihkan Excel 5-Tab)',
+    chapter: 'Bab 11',
+    title: 'Backup & Restore Data (.json & Pulihkan Excel 5-Tab) serta Reset Data Aman',
     summary:
-      'Diakses melalui dropdown "Pengaturan → Backup & Restore" (sidebar maupun bilah atas) untuk mencadangkan data lengkap ke JSON (dengan riwayat waktu backup tersimpan antar sesi) dan memulihkan file .json atau Excel 5-Tab (.xlsx / .XLSX).',
+      'Mencadangkan seluruh database lokal beserta foto resolusi penuh ke file .json, memantau riwayat backup terakhir antar sesi, memulihkan dari .json maupun Excel (.xlsx/.XLSX), serta opsi Reset ke Data Contoh atau Kosongkan ke 0.',
     accentColor: 'sky',
     steps: [
       {
-        title: 'Tinjau Statistik Data, Riwayat Waktu Backup & Buat Backup Lengkap (.json)',
+        title: 'Pantau Statistik Data Langsung & Riwayat Waktu Backup Terakhir',
         description:
-          'Buka "Pengaturan → Backup & Restore" untuk memeriksa jumlah ruangan, aset, log servis, tanggal backup terakhir yang tersimpan antar sesi, serta mengunduh file cadangan .json lengkap termasuk foto resolusi penuh, tanda tangan pejabat, dan daftar pengguna.',
+          'Buka "Pengaturan -> Backup & Restore" untuk melihat jumlah Ruangan, Aset, Log Perawatan, Pengguna, estimasi ukuran file, serta tanggal & jam Backup Terakhir yang tersimpan permanen antar sesi browser.',
       },
       {
-        title: 'Pratinjau File Cadangan (.json / .xlsx / .XLSX) & Pilih Mode Pulihkan',
+        title: 'Buat Backup Lengkap (.json) dengan Foto Resolusi Asli & Tanda Tangan',
         description:
-          'Pilih atau seret file .json maupun .xlsx/.XLSX Database 5-Tab (mendukung variasi nama sheet seperti Aset/Barang & Users) untuk melihat pratinjau isinya sebelum dipulihkan dengan mode "Timpa Semua Data" atau "Gabung Data (Merge)".',
+          'Klik "Unduh Backup JSON Lengkap (.json)" untuk menyimpan arsip utuh seluruh data aplikasi—mencakup pengaturan sekolah, gambar logo & barcode TTD pejabat, foto tiap aset, log servis, hingga daftar akun pengguna. File JSON merupakan cadangan offline paling lengkap.',
+      },
+      {
+        title: 'Restore / Pulihkan Data dari File .json maupun Excel 5-Tab (.xlsx / .XLSX)',
+        description:
+          'Seret atau pilih file cadangan .json maupun file Excel (.xlsx/.XLSX) yang dihasilkan oleh menu Kelola Database (mendukung pencocokan nama tab secara fleksibel dan tidak sensitif huruf besar/kecil, seperti Aset/Barang atau Pengguna/Users). Tinjau ringkasan isi file pada pratinjau sebelum menjalankan pemulihan.',
+      },
+      {
+        title: 'Pilih Mode "Timpa Semua Data" vs "Gabung Data (Merge)" & Opsi Reset Aman',
+        description:
+          'Pilih "Timpa Semua Data" jika ingin mengembalikan kondisi persis seperti isi file cadangan, atau "Gabung Data (Merge)" untuk menambahkan entri yang belum ada tanpa menghapus data aktif. Di bagian paling bawah tersedia zona Reset dengan konfirmasi ganda: "Reset ke Data Contoh" (template demo) atau "Kosongkan Semua ke 0" (bersih total untuk mulai pendataan dari nol).',
       },
     ],
     tips: [
-      'Simpan file backup .json berkala sebagai cadangan offline lengkap termasuk foto resolusi asli, dan gunakan Pengaturan → Kelola Database untuk mengunduh Database Excel 5-Tab (.xlsx).',
+      'Lakukan unduh Backup JSON secara rutin (misalnya setiap akhir bulan atau sebelum pembersihan data massal) dan simpan di komputer atau Google Drive arsip sekolah.',
     ],
+    importantNote:
+      'File cadangan Excel (.xlsx) tidak memuat foto perangkat beresolusi besar atau gambar TTD; untuk mencadangkan foto dan TTD secara lengkap tanpa Google Drive, gunakan Backup JSON (.json).',
   },
   {
     id: 'laporan',
-    chapter: 'Bab 10',
-    title: 'Laporan A4 PDF (9 Mode Terpadu + Rekap Sheet) & Kirim Email / WA',
+    chapter: 'Bab 12',
+    title: '9 Mode Laporan Resmi A4 PDF, Ekspor Excel, Simpan ke Sheet, Email & WA',
     summary:
-      'Mencetak 9 mode laporan resmi PDF A4 Portrait dalam grid 3×3 (menggabungkan Semua Aset & Per Kategori, plus Rekap Nama Aset, Aset Rusak, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam mode Normal atau 1 Lembar Bingkai tanpa teks bertumpuk, Simpan Rekap ke Tab Sheet (v2.4), Barcode TTD, serta proxy WA Gateway HTTPS.',
+      'Mencetak 9 mode laporan terpadu dalam grid 3x3 (Normal multi-halaman atau 1 Lembar Siap Bingkai anti-tumpuk), memilih kolom laporan, menyimpan rekap ke tab Rekap_Laporan Spreadsheet, serta mengirim laporan via Email & WhatsApp.',
     accentColor: 'violet',
     steps: [
       {
-        title: 'Pilih 9 Mode Laporan Terpadu, Filter Khusus & Barcode TTD',
+        title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Filter Khusus',
         description:
-          'Gunakan tombol cepat "Cetak Rekap Per Ruangan" atau pilih salah satu dari 9 mode laporan: (1) Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (pilih "Semua Aset" atau saring 1 kategori aset tertentu), (4) Per Tanggal Input, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Perawatan Rutin, (7) Riwayat & Biaya Servis, (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0). Jika Apps Script v2.4 terhubung, tersedia tombol "Simpan Rekap ke Tab Sheet" untuk menulis ringkasan langsung ke tab Rekap_Laporan.',
+          'Di menu "Laporan", tersedia tombol cepat "Cetak Rekap Per Ruangan" dan 9 mode laporan: (1) Laporan Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (bisa tampilkan seluruh aset atau saring 1 kategori), (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis (filter jenis servis & rentang tanggal), (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
       },
       {
-        title: 'PDF A4 Rapi (Normal vs 1 Lembar) & Dialog Konfirmasi Sebelum Cetak / Unduh',
+        title: 'Atur Pilihan Kolom Laporan (Preset Ringkas / Standar / Semua Kolom)',
         description:
-          'Tersedia pilihan Cetak Normal (Multi-Halaman) dan Buat 1 Lembar (Siap Bingkai & Pajang) dengan tombol "Unduh PDF", "Unduh Excel", "Kirim Email", "Kirim WhatsApp", dan "Simpan Rekap ke Tab Sheet". Tinggi kop sekolah, baris ringkasan, dan blok tanda tangan 3 pejabat dihitung dinamis agar hasil PDF A4 maupun Rekap Ruangan bersih tanpa teks menumpuk.',
+          'Sesuaikan kolom tabel yang ingin ditampilkan pada pratinjau dan PDF/Excel—seperti Kode, Nama Barang, Merek/Tipe (terpisah rapi), Ruangan, Jumlah, Kondisi, Harga Satuan, Total Nilai, hingga Jadwal Servis. Gunakan preset cepat "Ringkas Portrait", "Standar", atau "Semua Kolom" agar lebar kolom ideal di kertas A4.',
       },
       {
-        title: 'Kirim Email / WhatsApp (wa.me Tanpa Token atau WA Gateway HTTPS Aman)',
+        title: 'Pilih Format PDF A4 Portrait: "Cetak Normal" vs "Buat 1 Lembar (Siap Bingkai)"',
         description:
-          'Klik "Kirim Email" atau "Kirim WhatsApp" lalu konfirmasi terlebih dahulu. Nomor tujuan 08... maupun +628... otomatis dinormalisasi ke 628.... Email mengirim lampiran PDF lewat Apps Script/MailApp, sedangkan WhatsApp mendukung opsi Pakai wa.me (Tanpa Token) atau Kirim Langsung via proxy server HTTPS WA Gateway yang memvalidasi domain publik.',
+          'Pilih "Cetak Normal (Multi-Halaman)" untuk daftar panjang dengan nomor halaman otomatis, atau pilih "Buat 1 Lembar (Siap Bingkai & Pajang)" untuk memadatkan daftar inventaris ruangan ke dalam 1 lembar A4 utuh yang cocok dibingkai/ditempel di pintu ruang kelas atau laboratorium. Tinggi kop surat, tabel, baris ringkasan, dan blok 3 tanda tangan dihitung dinamis agar bersih tanpa teks bertumpuk.',
+      },
+      {
+        title: 'Konfirmasi Sebelum Cetak/Unduh & Tombol Unduh PDF / Unduh Excel / Simpan ke Sheet',
+        description:
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (muncul bila Apps Script v2.4 atau OAuth aktif untuk menulis langsung ringkasan ke tab Rekap_Laporan di Spreadsheet, mode Replace atau Append). Setiap aksi ekspor/cetak dilengkapi dialog konfirmasi laci bawah yang ramah sentuh di HP agar tidak salah tekan.',
+      },
+      {
+        title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
+        description:
+          'Klik "Kirim Email" untuk mengirimkan file PDF laporan langsung sebagai lampiran ke email Kepala Sekolah/pihak terkait melalui Apps Script (MailApp) dengan mencantumkan nama, email, dan WA pengirim dari Profil Anda. Klik "Kirim WhatsApp" untuk mengirim lewat tautan resmi wa.me (tanpa token, opsional menyertakan link PDF Google Drive) atau kirim otomatis via proxy server WA Gateway HTTPS (Fonnte/Wablas/Webhook tervalidasi domain publik). Nomor 08... maupun +628... otomatis dinormalisasi ke 628....',
       },
     ],
     tips: [
-      'Buku Panduan PDF juga dicetak dengan Bab 1 dimulai dari halaman ke-2 agar halaman pertama bersih khusus sampul dan Daftar Isi.',
+      'Buku Panduan Pengguna ini juga dapat diunduh sebagai dokumen PDF A4 bergambar melalui tombol "Unduh Buku Panduan (PDF)" di bagian atas halaman, dengan Bab 1 dimulai rapi pada halaman ke-2 setelah Sampul dan Daftar Isi.',
+      'Untuk menempel daftar inventaris di dinding tiap ruang kelas/lab, gunakan Mode 1 (Laporan Per Ruangan) dengan opsi "Buat 1 Lembar (Siap Bingkai)" lalu pilih preset kolom "Ringkas Portrait".',
     ],
+  },
+];
+
+export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
+  {
+    id: 'faq-1',
+    category: 'Login & Koneksi',
+    question: 'Mengapa tab "Link Sheet" atau "WA Gateway" hilang di halaman Login?',
+    answer:
+      'Secara otomatis, aplikasi menyembunyikan tab "Link Sheet" dan "WA Gateway" ketika koneksi Google Spreadsheet dan konfigurasi WA Gateway sudah terhubung/aktif agar layar login tetap ringkas. Untuk membukanya kembali kapan saja, klik tombol "Kelola Link Sheet" atau "Ubah WA Gateway" pada kartu Status Koneksi Database di panel kiri layar Login.',
+  },
+  {
+    id: 'faq-2',
+    category: 'Spreadsheet & Apps Script',
+    question:
+      'Muncul pesan "Apps Script mengembalikan halaman HTML bukan JSON" saat Kirim/Tarik/Cek Koneksi?',
+    answer:
+      'Penyebabnya adalah hak akses deployment Web App di Google Apps Script belum dibuka untuk publik. Buka editor Apps Script -> Terapkan -> Kelola deployment -> Edit -> pastikan "Jalankan sebagai" dipilih Saya dan "Yang memiliki akses" dipilih Siapa saja (Anyone), lalu salin ulang URL .../exec.',
+  },
+  {
+    id: 'faq-3',
+    category: 'Pengguna & Excel',
+    question:
+      'Bagaimana cara agar angka 0 di depan Nomor WhatsApp (0812...) tidak hilang di Spreadsheet/Excel?',
+    answer:
+      'MAS.T3R v2.4 sudah otomatis memformat kolom Nomor WhatsApp sebagai Teks Biasa ("@") dan mengirim nilai dengan mode RAW sehingga angka 0 tetap terjaga. Jika Anda mengetik langsung di Google Sheets/AppSheet, pastikan fungsi trigger "onSpreadsheetChangeForAppSheet" aktif atau format kolom D pada tab Pengguna sebagai Teks Biasa.',
+  },
+  {
+    id: 'faq-4',
+    category: 'Aset & Impor Excel',
+    question:
+      'Bagaimana cara menginput barang inventaris lama sekolah yang tidak diketahui harganya?',
+    answer:
+      'Pada form Tambah/Edit Aset maupun Edit Massal, centang opsi "Barang Lama / Aset Lama". Harga satuan otomatis diset ke Rp 0 dan item tersebut akan ikut terhitung dalam indikator "Aset Lama" di Beranda serta dapat dicetak terpisah pada Laporan Mode 9 (Daftar Aset Lama Rp 0).',
+  },
+  {
+    id: 'faq-5',
+    category: 'Aset & Impor Excel',
+    question:
+      'Saya menghapus ruangan/aset lalu mengunggah ulang file Excel yang sama, apakah akan ditolak sebagai duplikat?',
+    answer:
+      'Tidak. Pengecekan duplikat saat Impor Excel hanya membandingkan dengan daftar ruangan atau aset yang saat ini aktif di database, sehingga data yang sudah dihapus aman diunggah ulang. Anda juga dapat mencentang opsi "Abaikan cek duplikat" jika memang sengaja ingin menambahkan item dengan nama serupa.',
+  },
+  {
+    id: 'faq-6',
+    category: 'QR & Printer',
+    question:
+      'Posisi cetak stiker barcode Tom & Jerry No. 121 meleset atau ukuran label mengecil saat dicetak?',
+    answer:
+      'Pastikan di jendela Print browser/sistem operasi Anda memilih ukuran kertas yang sesuai (atau cetak dari file "PDF Multi-Lembar" yang diunduh) dan atur Skala/Scale menjadi "100% / Actual Size" (matikan opsi "Fit to printable area" atau "Shrink to fit"). Gunakan pengaturan "Mulai dari Posisi Label ke" (1–10) jika lembar stiker T&J 121 masih memiliki sisa slot.',
+  },
+  {
+    id: 'faq-7',
+    category: 'QR & Kamera',
+    question:
+      'Mengapa foto QR dari galeri HP gagal terbaca saat diunggah ke menu Pindai QR?',
+    answer:
+      'Pastikan kode QR di dalam foto terlihat utuh (tidak terpotong tepinya), cukup terang, tidak terlalu miring/buram, dan memiliki kontras jelas antara kotak hitam dan latar putih. Anda juga dapat memotong (crop) foto agar lebih fokus ke area QR sebelum mengunggah ulang.',
+  },
+  {
+    id: 'faq-8',
+    category: 'Laporan & WhatsApp',
+    question:
+      'Apa perbedaan kirim WhatsApp lewat "wa.me (Tanpa Token)" dengan "WA Gateway HTTPS"?',
+    answer:
+      'Mode wa.me tidak membutuhkan token API berbayar—aplikasi membuka aplikasi WhatsApp/WA Web dengan teks laporan & link PDF Google Drive (jika Apps Script terhubung) yang sudah terisi otomatis, Anda tinggal menekan Send. Mode WA Gateway HTTPS (misal Fonnte/Wablas) mengirim pesan langsung secara otomatis di latar belakang melalui proxy server aman tanpa perlu membuka tab WhatsApp.',
+  },
+  {
+    id: 'faq-9',
+    category: 'Perangkat & Offline',
+    question:
+      'Apakah MAS.T3R bisa diinstal di HP Android / Desktop dan dipakai saat internet lambat atau offline?',
+    answer:
+      'Ya. MAS.T3R mendukung Progressive Web App (PWA) dengan Service Worker cache offline dan database lokal browser (IndexedDB). Anda bisa memasangnya ke layar utama HP ("Tambahkan ke Layar Utama / Install App"), tetap melihat atau menginput data saat offline, lalu menekan "Kirim ke Spreadsheet" ketika internet kembali terhubung.',
+  },
+  {
+    id: 'faq-10',
+    category: 'Keamanan & Hak Akses',
+    question:
+      'Mengapa tombol Hapus Aset/Ruangan atau menu Pengaturan tidak muncul di akun saya?',
+    answer:
+      'Tampilan menu disesuaikan dengan Role akun Anda. Petugas Sarpras tidak memiliki akses hapus data atau mengubah pengaturan sistem, sedangkan Kepala Sekolah khusus melihat Beranda Eksekutif dan Laporan. Jika Anda membutuhkan akses tambahan, hubungi Admin sekolah untuk memperbarui peran Anda.',
   },
 ];

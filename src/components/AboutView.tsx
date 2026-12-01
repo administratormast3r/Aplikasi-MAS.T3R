@@ -129,7 +129,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan 10 bab interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, lengkap dengan tangkapan layar terbaru dan ekspor PDF rapi (Bab 1 dimulai dari halaman 2).
+              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, dilengkapi Checklist Mulai Cepat, Matriks Hak Akses RBAC, Tanya Jawab (FAQ), tangkapan layar beranotasi, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">

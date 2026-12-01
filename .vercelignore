@@ -1,0 +1,5 @@
+android/
+dev-dist/
+dist/
+node_modules/
+.git/

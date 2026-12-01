@@ -1,7 +1,13 @@
 import { jsPDF } from 'jspdf';
 import { AppSettings } from '../types/inventory';
 import { APP_EXPANSION, APP_TAGLINE, DEFAULT_LOGO_PATH } from '../data/seedData';
-import { GuideSection, USER_GUIDE_SECTIONS } from '../data/userGuideData';
+import {
+  GUIDE_FAQ_ITEMS,
+  GuideSection,
+  QUICK_START_CHECKLIST,
+  ROLE_PERMISSION_MATRIX,
+  USER_GUIDE_SECTIONS,
+} from '../data/userGuideData';
 import { saveBytesFile } from './fileDownload';
 import { formatDateID, todayISO } from './utils';
 import {
@@ -91,7 +97,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   const coverTitleLines = doc.splitTextToSize(
-    `BUKU PANDUAN PENGGUNA ${safeAppName.toUpperCase()}`,
+    `BUKU PANDUAN PENGGUNA LENGKAP ${safeAppName.toUpperCase()}`,
     headerMaxW
   ) as string[];
 
@@ -106,7 +112,9 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.1);
   const editionLines = doc.splitTextToSize(
-    sanitizePdfText(`${safeSchoolName} · Panduan Bergambar & Tangkapan Layar · Edisi ${formatDateID(todayISO())}`),
+    sanitizePdfText(
+      `${safeSchoolName} - ${USER_GUIDE_SECTIONS.length} Bab Lengkap + Mulai Cepat + Matriks Hak Akses + FAQ - Edisi ${formatDateID(todayISO())}`
+    ),
     headerMaxW
   ) as string[];
 
@@ -160,18 +168,22 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   let cursorY = bannerHeight + 7;
 
-  // Quick Table of Contents Box (single column, clean wrapped spacing)
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  // Quick Table of Contents Box (Cover Page)
+  const tocEntries = [
+    'Bagian A. Panduan Mulai Cepat (6 Langkah Setup Awal Sekolah)',
+    'Bagian B. Matriks Hak Akses Peran (RBAC: Admin, Wakasek, Sarpras & Kepsek)',
+    ...USER_GUIDE_SECTIONS.map((sec) => `${sec.chapter}. ${sec.title}`),
+    `Bagian C. Tanya Jawab (FAQ) & Pemecahan Masalah (${GUIDE_FAQ_ITEMS.length} Topik)`,
+  ];
 
-  const tocWrapped = USER_GUIDE_SECTIONS.map((sec) =>
-    doc.splitTextToSize(
-      sanitizePdfText(`${sec.chapter}. ${sec.title}`),
-      contentW - 12
-    ) as string[]
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.1);
+
+  const tocWrapped = tocEntries.map(
+    (entry) => doc.splitTextToSize(sanitizePdfText(entry), contentW - 12) as string[]
   );
-  const lineStep = 4.0;
-  const itemGap = 2.0;
+  const lineStep = 3.9;
+  const itemGap = 1.6;
   let totalTocH = 0;
   tocWrapped.forEach((lines) => {
     totalTocH += lines.length * lineStep + itemGap;
@@ -185,19 +197,22 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.8);
   doc.setTextColor(15, 23, 42);
-  doc.text('Daftar Isi Panduan', marginX + 5, cursorY + 6.5);
+  doc.text('Daftar Isi Buku Panduan Lengkap', marginX + 5, cursorY + 6.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  doc.setFontSize(8.1);
   doc.setTextColor(51, 65, 85);
 
   let tocY = cursorY + 12.5;
-  tocWrapped.forEach((lines) => {
+  tocWrapped.forEach((lines, idx) => {
+    const isExtraSection = idx < 2 || idx === tocWrapped.length - 1;
+    doc.setFont('helvetica', isExtraSection ? 'bold' : 'normal');
+    doc.setTextColor(isExtraSection ? 15 : 51, isExtraSection ? 118 : 65, isExtraSection ? 110 : 85);
     doc.text(lines, marginX + 6, tocY);
     tocY += lines.length * lineStep + itemGap;
   });
 
-  // Start Bab 1 on the next page cleanly
+  // Start content cleanly on Page 2
   doc.addPage('a4', 'portrait');
   cursorY = 18;
 
@@ -208,6 +223,144 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     }
   };
 
+  const drawSectionBanner = (title: string, subtitle: string, palette: { fill: RGB; border: RGB; text: RGB }) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    const titleLines = doc.splitTextToSize(sanitizePdfText(title), contentW - 8) as string[];
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    const subLines = doc.splitTextToSize(sanitizePdfText(subtitle), contentW - 8) as string[];
+    const subOffset = 4.2 + titleLines.length * 4.6 + 1.2;
+    const boxH = Math.max(14, subOffset + subLines.length * 3.6 + 2.4);
+
+    ensureSpace(boxH + 14);
+    doc.setFillColor(...palette.fill);
+    doc.setDrawColor(...palette.border);
+    doc.roundedRect(marginX, cursorY, contentW, boxH, 1.8, 1.8, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(...palette.text);
+    doc.text(titleLines, marginX + 4, cursorY + 5.6);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(71, 85, 105);
+    doc.text(subLines, marginX + 4, cursorY + subOffset + 1.4);
+
+    cursorY += boxH + 4;
+  };
+
+  // ==================== BAGIAN A: PANDUAN MULAI CEPAT ====================
+  drawSectionBanner(
+    'Bagian A - Panduan Mulai Cepat (6 Langkah Setup Awal)',
+    'Urutan ringkas yang disarankan saat menyiapkan MAS.T3R dari awal untuk sekolah baru.',
+    PDF_ACCENT_PALETTE.teal
+  );
+
+  for (const item of QUICK_START_CHECKLIST) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    const tLines = doc.splitTextToSize(
+      sanitizePdfText(`${item.stepNo}. ${item.title} [${item.menuPath}]`),
+      contentW - 8
+    ) as string[];
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    const dLines = doc.splitTextToSize(sanitizePdfText(item.description), contentW - 10) as string[];
+    const blockH = tLines.length * 4.1 + dLines.length * 3.8 + 4.5;
+    ensureSpace(blockH);
+
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(marginX, cursorY, contentW, blockH - 1.5, 1.5, 1.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(tLines, marginX + 4, cursorY + 4.8);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(dLines, marginX + 6, cursorY + 4.8 + tLines.length * 4.1 + 0.5);
+
+    cursorY += blockH + 1.2;
+  }
+
+  cursorY += 3;
+
+  // ==================== BAGIAN B: MATRIKS HAK AKSES PERAN (RBAC) ====================
+  drawSectionBanner(
+    'Bagian B - Matriks Hak Akses Peran Pengguna (RBAC)',
+    'Perbandingan kewenangan antara Admin, Wakil Kepala Sekolah (WKS), Petugas Sarpras, dan Kepala Sekolah.',
+    PDF_ACCENT_PALETTE.indigo
+  );
+
+  const colWidths = [62, 22, 30, 32, 32]; // sum = 178mm
+  const drawMatrixHeader = () => {
+    const hdrH = 8;
+    ensureSpace(hdrH + 8);
+    doc.setFillColor(238, 242, 255);
+    doc.setDrawColor(199, 210, 254);
+    doc.rect(marginX, cursorY, contentW, hdrH, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(49, 46, 129);
+    const headers = ['Fitur / Kewenangan', 'Admin', 'Wakasek (WKS)', 'Petugas Sarpras', 'Kepala Sekolah'];
+    let x = marginX;
+    headers.forEach((h, i) => {
+      doc.text(h, x + 2, cursorY + 5.2);
+      if (i > 0) {
+        doc.line(x, cursorY, x, cursorY + hdrH);
+      }
+      x += colWidths[i];
+    });
+    cursorY += hdrH;
+  };
+
+  drawMatrixHeader();
+
+  ROLE_PERMISSION_MATRIX.forEach((row, idx) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.4);
+    const cells = [row.feature, row.admin, row.wakasek, row.petugas, row.kepsek];
+    const wrappedCells = cells.map(
+      (c, i) => doc.splitTextToSize(sanitizePdfText(c), colWidths[i] - 4) as string[]
+    );
+    const maxLines = Math.max(...wrappedCells.map((w) => w.length));
+    const rowH = Math.max(6.5, maxLines * 3.4 + 3);
+
+    if (cursorY + rowH > maxY) {
+      doc.addPage('a4', 'portrait');
+      cursorY = 18;
+      drawMatrixHeader();
+    }
+
+    doc.setFillColor(idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 250, idx % 2 === 0 ? 255 : 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(marginX, cursorY, contentW, rowH, 'FD');
+
+    let x = marginX;
+    wrappedCells.forEach((lines, i) => {
+      if (i > 0) {
+        doc.setDrawColor(226, 232, 240);
+        doc.line(x, cursorY, x, cursorY + rowH);
+      }
+      doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
+      doc.setTextColor(i === 0 ? 15 : 51, i === 0 ? 23 : 65, i === 0 ? 42 : 85);
+      doc.text(lines, x + 2, cursorY + 4.2);
+      x += colWidths[i];
+    });
+    cursorY += rowH;
+  });
+
+  // Start Bab 1 on clean page
+  doc.addPage('a4', 'portrait');
+  cursorY = 18;
+
+  // ==================== BAB 1 - BAB 12 ====================
   for (const section of USER_GUIDE_SECTIONS) {
     const palette = PDF_ACCENT_PALETTE[section.accentColor] ?? PDF_ACCENT_PALETTE.teal;
     const shotMeta = getGuideScreenshotMeta(section.id);
@@ -277,8 +430,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
         3.5
       : 0;
 
-    // Keep Chapter Bar + Screenshot together (or Chapter Bar + first step if no screenshot)
-    // so there is never an orphaned heading or awkward half-empty space before screenshot
+    // Keep Chapter Bar + Screenshot together
     ensureSpace(chapterBoxH + 3.5 + (shotDataUrl ? fullShotBoxH : 22));
 
     // Draw Chapter Heading Bar
@@ -335,7 +487,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       cursorY += fullShotBoxH + 5;
     }
 
-    // Steps (wrap both step title and description with exact active fonts)
+    // Steps
     section.steps.forEach((step, stepIdx) => {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
@@ -346,12 +498,12 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       const stepTitleLH = 4.3;
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
+      doc.setFontSize(8.4);
       const descLines = doc.splitTextToSize(
         sanitizePdfText(step.description),
         contentW - 8
       ) as string[];
-      const descLH = 4.1;
+      const descLH = 4.0;
 
       const blockHeight =
         stepTitleLines.length * stepTitleLH + 1.0 + descLines.length * descLH + 3.2;
@@ -364,19 +516,38 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       cursorY += stepTitleLines.length * stepTitleLH + 0.6;
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
+      doc.setFontSize(8.4);
       doc.setTextColor(51, 65, 85);
       doc.text(descLines, marginX + 6, cursorY);
       cursorY += descLines.length * descLH + 2.8;
     });
 
-    // Tips Box (measure in BOLD before rendering in BOLD so lines never overflow box)
+    // Important Note Box (Rose)
+    if (section.importantNote) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.0);
+      const noteText = sanitizePdfText(`Catatan Penting: ${section.importantNote}`);
+      const noteLines = doc.splitTextToSize(noteText, contentW - 10) as string[];
+      const noteLH = 3.9;
+      const noteBoxH = Math.max(9.5, 4.0 + noteLines.length * noteLH + 2.6);
+      ensureSpace(noteBoxH + 3);
+
+      doc.setFillColor(255, 241, 242);
+      doc.setDrawColor(254, 205, 211);
+      doc.roundedRect(marginX + 2, cursorY, contentW - 2, noteBoxH, 1.5, 1.5, 'FD');
+
+      doc.setTextColor(159, 18, 57);
+      doc.text(noteLines, marginX + 5, cursorY + 4.8);
+      cursorY += noteBoxH + 3.5;
+    }
+
+    // Tips Box (Amber)
     if (section.tips.length > 0) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.1);
-      const tipText = sanitizePdfText(`Tips: ${section.tips.join(' ')}`);
+      doc.setFontSize(8.0);
+      const tipText = sanitizePdfText(`Tips Praktis: ${section.tips.join(' | ')}`);
       const tipLines = doc.splitTextToSize(tipText, contentW - 10) as string[];
-      const tipLH = 4.0;
+      const tipLH = 3.9;
       const tipBoxH = Math.max(9.5, 4.0 + tipLines.length * tipLH + 2.8);
       ensureSpace(tipBoxH + 4);
 
@@ -393,6 +564,44 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     }
   }
 
+  // ==================== BAGIAN C: TANYA JAWAB (FAQ) ====================
+  drawSectionBanner(
+    'Bagian C - Tanya Jawab (FAQ) & Pemecahan Masalah',
+    'Jawaban atas kendala umum yang sering ditemui saat penggunaan harian maupun sinkronisasi.',
+    PDF_ACCENT_PALETTE.amber
+  );
+
+  GUIDE_FAQ_ITEMS.forEach((faq, idx) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.7);
+    const qLines = doc.splitTextToSize(
+      sanitizePdfText(`${idx + 1}. [${faq.category}] ${faq.question}`),
+      contentW - 8
+    ) as string[];
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    const aLines = doc.splitTextToSize(sanitizePdfText(faq.answer), contentW - 10) as string[];
+    const boxH = qLines.length * 4.1 + aLines.length * 3.9 + 5.2;
+    ensureSpace(boxH + 2);
+
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(marginX, cursorY, contentW, boxH - 1.5, 1.5, 1.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.7);
+    doc.setTextColor(15, 23, 42);
+    doc.text(qLines, marginX + 4, cursorY + 4.8);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(aLines, marginX + 6, cursorY + 4.8 + qLines.length * 4.1 + 0.6);
+
+    cursorY += boxH + 1.5;
+  });
+
   // Page numbers & footer
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
@@ -404,7 +613,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     doc.setFontSize(7.8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      sanitizePdfText(`Buku Panduan ${safeAppName} - ${safeSchoolName}`),
+      sanitizePdfText(`Buku Panduan Lengkap ${safeAppName} - ${safeSchoolName}`),
       marginX,
       pageHeight - 8
     );

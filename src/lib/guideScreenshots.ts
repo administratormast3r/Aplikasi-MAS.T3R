@@ -103,6 +103,26 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
       '[3] Restore (.json / .xlsx / .XLSX Case-Insensitive, Tab Aset/Barang & Users) Timpa/Gabung',
     ],
   },
+  'detail-servis': {
+    title: 'Tangkapan Layar: Detail Aset, Foto Perangkat, Riwayat Servis & Kartu Servis PDF A4',
+    caption:
+      'Jendela Detail Aset menampilkan foto perangkat (terkompresi otomatis & siap unggah ke Google Drive), riwayat perawatan lengkap beserta biaya, serta tombol cetak Kartu Pemeliharaan / Kartu Servis PDF A4 resmi.',
+    callouts: [
+      '[1] Kartu Detail Aset: Kode, Lokasi, Nilai, Status Servis & Upload Foto Kompres Otomatis',
+      '[2] Form Catat Perawatan: Tanggal, Jenis (Rutin/Perbaikan/Inspeksi), Teknisi & Biaya (Rp)',
+      '[3] Riwayat Log Servis Kronologis & Tombol Cetak Kartu Servis PDF A4 Siap Tempel',
+    ],
+  },
+  'pejabat-ttd': {
+    title: 'Tangkapan Layar: Pejabat Penandatangan Laporan, Upload Barcode TTD & Mode QR Otomatis',
+    caption:
+      'Pengaturan 3 Pejabat Resmi Laporan (Kepala Sekolah, Wakasek Sarpras, dan Admin Inventaris) lengkap dengan NIP/NIK, Kota Penandatanganan, serta pilihan TTD Basah, Upload Gambar TTD, atau Barcode QR TTD (otomatis/kustom).',
+    callouts: [
+      '[1] Identitas 3 Pejabat Resmi (Kepala Sekolah, Wakasek Sarpras & Admin) + NIP/NIK',
+      '[2] 3 Mode Tanda Tangan: Kolom Kosong (TTD Basah), Upload Gambar TTD, & Barcode QR TTD',
+      '[3] Upload Barcode TTD Pribadi/Instansi (PNG/JPG) atau Pakai QR Verifikasi Otomatis MAS.T3R',
+    ],
+  },
   laporan: {
     title: 'Tangkapan Layar: 9 Mode Laporan A4 PDF Anti-Tumpuk, Konfirmasi Laci Bawah & WA HTTPS',
     caption:
@@ -521,7 +541,11 @@ export async function renderGuideChapterScreenshot(
   drawButton(ctx, sbX + 12, sbY + 134, sbW - 24, 30, 'Pindai QR', '#faf5ff', '#6b21a8', '#e9d5ff', 11);
 
   const activeMenuId =
-    sectionId === 'qr-tj121' ? 'aset' : sectionId;
+    sectionId === 'qr-tj121' || sectionId === 'detail-servis'
+      ? 'aset'
+      : sectionId === 'pejabat-ttd'
+      ? 'signatures'
+      : sectionId;
   APP_SIDEBAR_MENUS.forEach((m, idx) => {
     const my = sbY + 172 + idx * 27;
     const isAct = m.id === activeMenuId;
@@ -1632,6 +1656,249 @@ export async function renderGuideChapterScreenshot(
     ctx.fillStyle = '#5b21b6';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
     ctx.fillText('• Kop, tabel, ringkasan & 3 TTD PDF diukur dinamis tanpa teks menumpuk.   ·   • Dialog konfirmasi bottom-sheet HP & proxy WA Gateway HTTPS domain publik.', mcX + 14, repFootY + 42);
+  } else if (sectionId === 'detail-servis') {
+    roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#99f6e4', 1.2);
+
+    // Header
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mcX + 1, bodyY + 1, mcW - 2, 54, [12, 12, 0, 0]);
+    ctx.fillStyle = '#f0fdfa';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 14.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Detail Aset & Kartu Servis — Proyektor LCD Epson EB-X500', mcX + 16, bodyY + 24);
+    ctx.fillStyle = '#0f766e';
+    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    ctx.fillText('INV-SKL-0036  ·  Ruang Kelas X-A (R-0017)  ·  Jadwal Servis Berikutnya: 15 Mar 2027 (Aman)', mcX + 16, bodyY + 42);
+    drawButton(ctx, mcX + mcW - 280, bodyY + 13, 132, 28, 'Kartu Servis PDF', '#4f46e5', '#ffffff', undefined, 10);
+    drawButton(ctx, mcX + mcW - 140, bodyY + 13, 124, 28, 'Label QR Aset', '#ffffff', '#0f766e', '#5eead4', 10);
+
+    // Left column: Photo & Specs
+    const dLeftW = 350;
+    roundRect(ctx, mcX + 16, bodyY + 66, dLeftW, 396, 11, '#f8fafc', '#e2e8f0', 1.1);
+    roundRect(ctx, mcX + 30, bodyY + 80, dLeftW - 28, 152, 10, '#ffffff', '#cbd5e1', 1);
+    roundRect(ctx, mcX + 46, bodyY + 98, dLeftW - 60, 96, 8, '#e2e8f0');
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Foto Perangkat (Kompresi ≤ 800px)', mcX + 30 + (dLeftW - 28) / 2, bodyY + 144);
+    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Siap sinkron ke folder Foto_Aset Google Drive', mcX + 30 + (dLeftW - 28) / 2, bodyY + 162);
+    ctx.textAlign = 'left';
+    drawButton(ctx, mcX + 44, bodyY + 200, 140, 24, 'Unggah / Ganti Foto', '#0d9488', '#ffffff', undefined, 9.5);
+    drawButton(ctx, mcX + 192, bodyY + 200, 126, 24, 'Hapus Foto', '#fff1f2', '#be123c', '#fecdd3', 9.5);
+    drawBadge(ctx, mcX + 26, bodyY + 76, '1');
+
+    const specs = [
+      ['Merek / Tipe', 'Epson EB-X500 XGA'],
+      ['Jumlah & Satuan', '1 Unit'],
+      ['Harga / Nilai', 'Rp 6.850.000'],
+      ['Interval Servis', '180 Hari (6 Bulan)'],
+      ['Kondisi Saat Ini', 'Baik (Terawat)'],
+    ];
+    specs.forEach((sp, i) => {
+      const sy = bodyY + 252 + i * 38;
+      roundRect(ctx, mcX + 30, sy, dLeftW - 28, 32, 7, '#ffffff', '#e2e8f0', 1);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+      ctx.fillText(sp[0], mcX + 42, sy + 20);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 10px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(sp[1], mcX + dLeftW - 10, sy + 20);
+      ctx.textAlign = 'left';
+    });
+
+    // Right column: Quick Maintenance Form & History Table
+    const dRightX = mcX + dLeftW + 28;
+    const dRightW = mcW - dLeftW - 44;
+
+    roundRect(ctx, dRightX, bodyY + 66, dRightW, 168, 11, '#ecfdf5', '#a7f3d0', 1.1);
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+    ctx.fillText('Catat Servis / Perawatan Baru (Teknisi Internal / Pihak Ke-3)', dRightX + 16, bodyY + 88);
+    drawBadge(ctx, dRightX + dRightW - 16, bodyY + 74, '2');
+
+    const fHalf = (dRightW - 44) / 2;
+    roundRect(ctx, dRightX + 16, bodyY + 100, fHalf, 28, 7, '#ffffff', '#cbd5e1', 1);
+    ctx.fillStyle = '#334155';
+    ctx.font = '500 10px Inter, system-ui, sans-serif';
+    ctx.fillText('Tanggal: 01 Des 2026  ·  Jenis: Rutin ▾', dRightX + 26, bodyY + 118);
+
+    roundRect(ctx, dRightX + 28 + fHalf, bodyY + 100, fHalf, 28, 7, '#ffffff', '#cbd5e1', 1);
+    ctx.fillText('Teknisi: CV Mitra Proyektor (Pihak Ke-3)', dRightX + 38 + fHalf, bodyY + 118);
+
+    roundRect(ctx, dRightX + 16, bodyY + 136, fHalf, 28, 7, '#ffffff', '#cbd5e1', 1);
+    ctx.fillText('Biaya Servis: Rp 175.000', dRightX + 26, bodyY + 154);
+
+    roundRect(ctx, dRightX + 28 + fHalf, bodyY + 136, fHalf, 28, 7, '#ffffff', '#cbd5e1', 1);
+    ctx.fillText('Kondisi Hasil: Baik ▾', dRightX + 38 + fHalf, bodyY + 154);
+
+    roundRect(ctx, dRightX + 16, bodyY + 172, dRightW - 196, 46, 7, '#ffffff', '#cbd5e1', 1);
+    ctx.fillText('Catatan: Pembersihan filter debu, kalibrasi fokus & cek lampu (240 jam).', dRightX + 26, bodyY + 199);
+    drawButton(ctx, dRightX + dRightW - 170, bodyY + 177, 154, 36, 'Simpan Log Servis', '#059669', '#ffffff', undefined, 10.5);
+
+    // Log History List
+    roundRect(ctx, dRightX, bodyY + 244, dRightW, 218, 11, '#ffffff', '#cbd5e1', 1.1);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+    ctx.fillText('Riwayat Perawatan & Log Servis Kronologis', dRightX + 16, bodyY + 266);
+    drawBadge(ctx, dRightX + 12, bodyY + 244, '3');
+
+    const logsDemo = [
+      { dt: '01 Des 2026', tp: 'Rutin', tech: 'CV Mitra Proyektor', cost: 'Rp 175.000', res: 'Baik', note: 'Pembersihan filter & kalibrasi fokus' },
+      { dt: '04 Jun 2026', tp: 'Inspeksi', tech: 'Tim Sarpras Sekolah', cost: 'Rp 0', res: 'Baik', note: 'Pengecekan kabel HDMI & bracket plafon' },
+      { dt: '12 Jan 2026', tp: 'Perbaikan', tech: 'Service Center Epson', cost: 'Rp 450.000', res: 'Baik', note: 'Penggantian kipas pendingin internal' },
+    ];
+    logsDemo.forEach((lg, i) => {
+      const ly = bodyY + 280 + i * 56;
+      roundRect(ctx, dRightX + 14, ly, dRightW - 28, 48, 8, '#f8fafc', '#e2e8f0', 1);
+      ctx.fillStyle = '#0f766e';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(lg.dt, dRightX + 24, ly + 18);
+      roundRect(ctx, dRightX + 112, ly + 6, 64, 17, 5, '#eef2ff', '#c7d2fe', 1);
+      ctx.fillStyle = '#3730a3';
+      ctx.font = 'bold 9px Inter, system-ui, sans-serif';
+      ctx.fillText(lg.tp, dRightX + 122, ly + 18);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 10px Inter, system-ui, sans-serif';
+      ctx.fillText(`${lg.tech}  ·  ${lg.cost}`, dRightX + 188, ly + 18);
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+      ctx.fillText(lg.note, dRightX + 24, ly + 37);
+      drawButton(ctx, dRightX + dRightW - 102, ly + 12, 74, 22, lg.res, '#ecfdf5', '#065f46', '#a7f3d0', 9.5);
+    });
+
+    const dtFootY = bodyY + 482;
+    roundRect(ctx, mcX, dtFootY, mcW, 58, 11, '#f0fdfa', '#5eead4', 1.2);
+    ctx.fillStyle = '#134e4a';
+    ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Kartu Servis PDF A4 & Jadwal Berikutnya Otomatis', mcX + 14, dtFootY + 21);
+    ctx.fillStyle = '#0f766e';
+    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+    ctx.fillText('• Setiap log servis memperbarui kondisi terkini & menghitung jadwal servis berikutnya.   ·   • Tombol "Kartu Servis PDF" mencetak riwayat resmi ukuran A4.', mcX + 14, dtFootY + 42);
+  } else if (sectionId === 'pejabat-ttd') {
+    roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#c7d2fe', 1.2);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mcX + 1, bodyY + 1, mcW - 2, 54, [12, 12, 0, 0]);
+    ctx.fillStyle = '#eef2ff';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 14.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Pejabat Penandatangan Laporan & Pengaturan Tanda Tangan (TTD)', mcX + 16, bodyY + 24);
+    ctx.fillStyle = '#4338ca';
+    ctx.font = '500 10px Inter, system-ui, sans-serif';
+    ctx.fillText('Muncul di kaki seluruh laporan PDF A4 resmi · Kota Penandatanganan: Semarang / Jakarta / Sesuai Sekolah', mcX + 16, bodyY + 42);
+    drawButton(ctx, mcX + mcW - 216, bodyY + 13, 200, 28, 'Simpan Nama & TTD Pejabat', '#0d9488', '#ffffff', undefined, 10);
+
+    const officials = [
+      {
+        title: '1. Kepala Sekolah',
+        name: 'Drs. Yohanes Budi Santoso, M.Pd',
+        nip: 'NIP. 19720412 199802 1 003',
+        mode: 'Barcode QR TTD (Upload Gambar Kustom)',
+        modeTag: 'QR Upload',
+        bg: '#f0fdfa',
+        bd: '#99f6e4',
+      },
+      {
+        title: '2. Wakil Kepala Sekolah Sarpras',
+        name: 'Maria Clara Indrawati, S.T',
+        nip: 'NIP. 19810918 200604 2 011',
+        mode: 'Barcode QR TTD (QR Verifikasi Otomatis)',
+        modeTag: 'QR Otomatis',
+        bg: '#eef2ff',
+        bd: '#c7d2fe',
+      },
+      {
+        title: '3. Admin / Petugas Inventaris',
+        name: 'Antonius Seno Pratomo, S.Kom',
+        nip: 'NIK. 2019.04.018',
+        mode: 'Upload Gambar TTD (PNG Transparan)',
+        modeTag: 'Gambar TTD',
+        bg: '#f8fafc',
+        bd: '#cbd5e1',
+      },
+    ];
+
+    const colW = (mcW - 56) / 3;
+    officials.forEach((ofc, idx) => {
+      const ox = mcX + 16 + idx * (colW + 12);
+      const oy = bodyY + 68;
+      roundRect(ctx, ox, oy, colW, 336, 11, ofc.bg, ofc.bd, 1.2);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+      ctx.fillText(ofc.title, ox + 14, oy + 24);
+
+      roundRect(ctx, ox + 14, oy + 36, colW - 28, 30, 7, '#ffffff', '#cbd5e1', 1);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '600 10px Inter, system-ui, sans-serif';
+      ctx.fillText(ofc.name, ox + 22, oy + 55);
+
+      roundRect(ctx, ox + 14, oy + 74, colW - 28, 28, 7, '#ffffff', '#cbd5e1', 1);
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 9.5px monospace';
+      ctx.fillText(ofc.nip, ox + 22, oy + 92);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
+      ctx.fillText('Pilih Jenis Tanda Tangan:', ox + 14, oy + 120);
+
+      const mBtnW = (colW - 36) / 3;
+      drawButton(ctx, ox + 14, oy + 128, mBtnW, 24, 'TTD Basah', '#ffffff', '#475569', '#cbd5e1', 8.5);
+      drawButton(ctx, ox + 18 + mBtnW, oy + 128, mBtnW, 24, 'Gambar TTD', idx === 2 ? '#4f46e5' : '#ffffff', idx === 2 ? '#ffffff' : '#475569', idx === 2 ? undefined : '#cbd5e1', 8.5);
+      drawButton(ctx, ox + 22 + mBtnW * 2, oy + 128, mBtnW, 24, 'Barcode QR', idx < 2 ? '#0d9488' : '#ffffff', idx < 2 ? '#ffffff' : '#475569', idx < 2 ? undefined : '#cbd5e1', 8.5);
+
+      roundRect(ctx, ox + 14, oy + 162, colW - 28, 124, 9, '#ffffff', '#cbd5e1', 1);
+      // QR or signature preview box
+      if (idx < 2) {
+        roundRect(ctx, ox + colW / 2 - 34, oy + 174, 68, 68, 6, '#0f172a');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ox + colW / 2 - 26, oy + 182, 16, 16);
+        ctx.fillRect(ox + colW / 2 + 10, oy + 182, 16, 16);
+        ctx.fillRect(ox + colW / 2 - 26, oy + 218, 16, 16);
+        ctx.fillRect(ox + colW / 2 - 2, oy + 204, 12, 12);
+      } else {
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ox + 56, oy + 222);
+        ctx.bezierCurveTo(ox + 92, oy + 178, ox + 132, oy + 242, ox + 184, oy + 196);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ofc.modeTag, ox + colW / 2, oy + 266);
+      ctx.textAlign = 'left';
+
+      drawButton(ctx, ox + 14, oy + 294, colW - 28, 28, idx === 0 ? 'Upload Barcode TTD (PNG/JPG)' : idx === 1 ? 'Pakai QR Otomatis / Upload QR' : 'Unggah Gambar TTD (PNG)', '#4f46e5', '#ffffff', undefined, 9.5);
+    });
+    drawBadge(ctx, mcX + 20, bodyY + 68, '1');
+    drawBadge(ctx, mcX + 16 + colW + 12 + 20, bodyY + 196, '2');
+    drawBadge(ctx, mcX + 16 + (colW + 12) * 2 + 20, bodyY + 362, '3');
+
+    // Bottom city & date preview strip inside card
+    roundRect(ctx, mcX + 16, bodyY + 414, mcW - 32, 48, 9, '#f8fafc', '#e2e8f0', 1);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Kota & Format Pengesahan:  "Semarang, 01 Desember 2026"   ·   Susunan Kolom PDF: Kiri (Kepsek) · Tengah (Wakasek) · Kanan (Admin)', mcX + 30, bodyY + 442);
+
+    const ttdFootY = bodyY + 482;
+    roundRect(ctx, mcX, ttdFootY, mcW, 58, 11, '#eef2ff', '#c7d2fe', 1.2);
+    ctx.fillStyle = '#312e81';
+    ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Fleksibel Untuk Tanda Tangan Basah, Stempel PNG, maupun Verifikasi QR Elektronik', mcX + 14, ttdFootY + 21);
+    ctx.fillStyle = '#4338ca';
+    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+    ctx.fillText('• Setiap pejabat bisa memakai jenis TTD berbeda.   ·   • Barcode TTD tersimpan di Backup JSON dan ikut tampil rapi di semua 9 mode laporan PDF.', mcX + 14, ttdFootY + 42);
   }
 
   return canvas.toDataURL('image/png');

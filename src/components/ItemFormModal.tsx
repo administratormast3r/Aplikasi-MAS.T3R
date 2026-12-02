@@ -847,7 +847,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   )
                 ) : (
                   <span className="text-[11px] text-slate-400">
-                    Opsional, otomatis diunggah ke Google Drive saat disimpan
+                    Opsional, otomatis diunggah ke Google Drive (maks. 5 MB)
                   </span>
                 )}
               </div>

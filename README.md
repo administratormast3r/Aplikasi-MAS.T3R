@@ -35,8 +35,11 @@
   - **Input Cepat Perawatan di Header (`Catat Servis`) & Menu `Action ▾`**: catat pekerjaan servis/perbaikan tanpa harus membuka Detail Aset lewat tombol **`Catat Servis`** di header menu Aset atau pilihan **`Catat Servis / Perawatan`** di dalam tombol **`Action ▾`** tiap baris/kartu aset. Kolom **Petugas / Teknisi** sengaja dikosongkan secara bawaan agar fleksibel diisi oleh teknisi internal maupun pihak ke-3.
   - **Header Tabel Klik-Urut, Salin Aset, Bulk Edit Lengkap & Bulk Delete**: klik judul kolom tabel untuk mengurutkan data naik/turun, salin aset dengan kode berurutan melanjutkan nomor terakhir, ubah secara massal lewat **Edit Massal** (lokasi, kondisi, merek, **harga satuan / Aset Lama `Rp 0`**, dan **jadwal servis** dengan interval preset s.d. 3 tahun beserta tanggal servis terakhir/berikutnya), serta hapus banyak aset sekaligus (**Bulk Delete**).
   - **Impor Excel Validasi & Anti-Duplikat**: template `.xlsx` multi-sheet per ruangan dilengkapi sheet `Referensi_Input` dengan **Data Validation Dropdown List** dan deduplikasi otomatis sehingga unggah ulang file berisi data lama + baru hanya memasukkan baris yang belum ada.
-- **Manajemen Lokasi & Ruangan (PIC)**:
+- **Manajemen Lokasi & Ruangan (PIC) & Form Checklist Kebersihan A4 Siap Bingkai**:
   - Pendataan ruangan lengkap dengan **Penanggung Jawab (PIC)**, header kolom tabel klik-urut, **Aksi Massal (Edit Massal & Bulk Delete)**, **Salin** ruangan, PDF per ruangan, serta template impor Excel ber-**Data Validation Dropdown** dan deduplikasi otomatis.
+  - **Form Checklist Kebersihan Ruangan A4 (Siap Bingkai & Diisi Manual Setiap Hari)**: tombol **Checklist Kebersihan A4** di menu Lokasi (dan dari menu **Laporan** serta tombol **`Action ▾ -> Cetak Checklist Kebersihan A4`** tiap baris ruangan) menghasilkan file cetak PDF A4 Portrait berbingkai ganda untuk dipajang di dinding ruangan. Dilengkapi tabel checklist harian tanggal 1 s.d. 31 untuk 7 aspek kebersihan (lantai, kaca/pintu, meja/kursi/papan, tempat sampah, filter AC & ventilasi, kerapian kabel, dan keamanan/penguncian alat), instruksi paraf, serta 3 kolom tanda tangan (Petugas Piket/Kebersihan, PIC Ruangan, dan Wakasek Sarpras/Kepala Sekolah).
+- **Proteksi Batas Ukuran Upload Foto (Maksimal 5 MB)**:
+  - Setiap pengunggahan foto aset melalui **Tambah/Edit Aset**, **Input Cepat Ruang**, maupun **Detail Aset** dilengkapi validasi ketat batas ukuran maksimal **5 MB**. Apabila file foto yang dipilih melebihi 5 MB, aplikasi langsung memberikan peringatan ukuran file secara transparan dan meminta pengguna memilih foto dengan ukuran maksimal 5 MB sebelum dikompresi otomatis.
 - **Tampilan Full-Screen 1 Layar, Tabel Kontras Mode Gelap & Daftar Vertikal Khusus Handphone**:
   - Seluruh halaman aplikasi menyesuaikan **lebar penuh 1 layar** (desktop hingga layar lebar tanpa terpusat sempit), dengan tabel Daftar Aset, Daftar Lokasi, dan Pratinjau Laporan yang mendukung **Mode Terang & Mode Gelap (Dark Mode)** berkontras tinggi tanpa latar putih menyilaukan.
   - Saat dibuka melalui **handphone**, Daftar Aset dan Daftar Lokasi otomatis tampil sebagai **daftar vertikal terstruktur** yang rapi dengan 1 tombol **`Action ▾`** terpadu per baris tanpa tulisan maupun tombol yang terpotong.
@@ -48,7 +51,7 @@
   - **Nomor Urut Otomatis Tersinkronisasi**: counter kode aset & ruangan otomatis menyesuaikan nomor tertinggi dari daftar — baik saat unggah/impor data maupun **otomatis menyesuaikan turun setiap kali barang atau ruangan dihapus** (satuan maupun *Bulk Delete*).
   - **PWA Service Worker Push Reminders**: pengingat jadwal perawatan rutin dikirim periodik melalui Service Worker PWA + tombol uji pengingat manual di Pengaturan.
 - **Laporan Resmi A4 Portrait, Kartu Servis, Buku Panduan PDF Rapi (Cover + Daftar Isi) & Kirim Email / WhatsApp (Apps Script v2.9)**:
-  - Seluruh ekspor PDF (**Buku Panduan** bernuansa Biru Tarakanita lengkap dengan **Halaman Cover** di halaman 1, **Daftar Isi bernomor halaman tanpa ruang kosong** di halaman 2, Bagian A Mulai Cepat, Bagian B Matriks RBAC, Bab 1–12 beserta tangkapan layar beranotasi terbaru, dan Bagian C **12 FAQ**; serta **Kartu Monitoring Servis**, **Rekap Per Ruangan**, **Laporan A4 Normal / 1 Lembar**, dan **Stiker Barcode T&J 121 / A4**) dilengkapi sanitasi teks WinAnsi & pengukuran tinggi dinamis sehingga bebas simbol rusak maupun teks bertumpuk. Menu web **Buku Panduan** juga dilengkapi **Daftar Isi interaktif 3-kolom** (15 bagian utama).
+  - Seluruh ekspor PDF (**Buku Panduan** bernuansa Biru Tarakanita lengkap dengan **Halaman Cover** di halaman 1, **Daftar Isi bernomor halaman tanpa ruang kosong** di halaman 2, Bagian A Mulai Cepat, Bagian B Matriks RBAC, Bab 1–12 beserta tangkapan layar beranotasi terbaru, dan Bagian C **14 FAQ**; serta **Form Checklist Kebersihan Ruangan A4 Siap Bingkai**, **Kartu Monitoring Servis**, **Rekap Per Ruangan**, **Laporan A4 Normal / 1 Lembar**, dan **Stiker Barcode T&J 121 / A4**) dilengkapi sanitasi teks WinAnsi & pengukuran tinggi dinamis sehingga bebas simbol rusak maupun teks bertumpuk. Menu web **Buku Panduan** juga dilengkapi **Daftar Isi interaktif 3-kolom** (15 bagian utama).
   - **9 mode laporan terpadu** (**Per Ruangan**, **Cetak Rekap Per Ruangan**, **Semua Aset & Per Kategori** dengan filter kategori atau semua aset, **Per Tanggal**, **Rekap Jumlah Berdasarkan Nama Aset**, **Perawatan Rutin**, **Riwayat & Biaya Servis**, **Aset Rusak & Perlu Perbaikan**, serta **Daftar Aset Lama (Rp 0)** dalam format pratinjau tabel/kartu, PDF A4 Normal/1 Lembar, Excel `.xlsx`, serta tombol **Simpan Rekap ke Tab Sheet** `Rekap_Laporan` yang mendukung **Apps Script v2.9** maupun **Google OAuth** dengan verifikasi ketat & tautan langsung `#gid`) lengkap dengan kop sekolah, pemilih kolom A4 Portrait, baris **TOTAL**, dan blok tanda tangan 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD).
   - **Kirim Laporan via Email atau WhatsApp (Opsi `wa.me` Tanpa Token atau Gateway Langsung)**: langsung dari menu **Laporan** (**Kirim Email**, **Kirim WhatsApp**), pengguna dapat memasukkan email atau nomor WhatsApp tujuan (`08...` maupun `+628...` otomatis dinormalisasi ke `628...`). Email mengirim lampiran **PDF A4** lewat `MailApp`. Untuk **WhatsApp**, tersedia pilihan **Pakai `wa.me` (Tanpa Token)** maupun **Langsung Tanpa Buka WA (Fonnte / Wablas / Webhook HTTPS)** yang tervalidasi aman.
 - **Pengguna, Cek Password, Nomor WhatsApp (Angka 0 Terjaga) & RBAC**:
@@ -95,6 +98,18 @@ Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), s
   - `action: 'sendReportEmail'`: mengirim laporan PDF A4 resmi + ringkasan HTML melalui `MailApp.sendEmail` dengan `replyTo` email pengguna pengirim.
   - `action: 'sendReportWhatsApp'`: menormalisasi nomor tujuan ke format `62...`, menyimpan lampiran PDF ke folder Drive `'MAS.T3R - Laporan Terkirim'`, mengembalikan status transparan `gatewayConfigured` + tautan `wa.me/62...` untuk diluncurkan langsung oleh aplikasi, atau mengirim langsung melalui `WA_GATEWAY_URL` di Script Properties.
 - Fungsi `onSpreadsheetChangeForAppSheet(e)` otomatis melengkapi kolom `ID`/`UID`, format teks (`@`) pada kode/tanggal/Nomor WhatsApp, menyinkronkan **`ID Ruangan` ↔ `Nama Ruangan`** lewat tab `Ruangan`, memaksa `Harga Satuan = 0` jika `Aset Lama = 'Ya'`, menghitung `Jadwal Servis Berikutnya` otomatis bila `Interval Servis (Hari) > 0` (hingga 1095 hari), normalisasi tanggal `YYYY-MM-DD`, timestamp ISO, serta nilai default apabila ada baris baru yang ditambahkan dari antarmuka **Google AppSheet** maupun edit langsung di Spreadsheet.
+
+---
+
+## Tangkapan Layar Aplikasi
+
+| Halaman Masuk & Admin Awal | Dashboard Eksekutif (Light Mode) |
+| :---: | :---: |
+| ![Halaman Login](docs/screenshots/01-login.png) | ![Dashboard Light](docs/screenshots/02-dashboard-light.png) |
+
+| Dashboard Eksekutif (Dark Mode) | Manajemen Lokasi & Ruangan |
+| :---: | :---: |
+| ![Dashboard Dark](docs/screenshots/03-dashboard-dark.png) | ![Lokasi & Ruangan](docs/screenshots/05-lokasi.png) |
 
 ---
 

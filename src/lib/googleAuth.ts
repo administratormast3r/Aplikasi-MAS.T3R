@@ -6,42 +6,8 @@ export const SCOPES = [
 // Access token kept strictly in JS memory (never localStorage / sessionStorage)
 let cachedAccessToken: string | null = null;
 
-interface SarprasNativeAuthBridge {
-  isSupported: () => boolean;
-  startGoogleSignIn: (authUrl: string) => boolean;
-  startLocalGoogleSignIn?: (includeWorkspace: boolean) => boolean;
-  consumePendingAuthResult?: () => string;
-}
-
-function getNativeAuthBridge(): SarprasNativeAuthBridge | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as { SarprasNativeAuth?: SarprasNativeAuthBridge };
-  return win.SarprasNativeAuth ?? null;
-}
-
-export function hasNativeGoogleBridge(): boolean {
-  try {
-    return Boolean(getNativeAuthBridge()?.isSupported?.());
-  } catch {
-    return false;
-  }
-}
-
-export function isAndroidNativeWebView(): boolean {
-  if (typeof window === 'undefined') return false;
-  const win = window as unknown as {
-    Capacitor?: { isNativePlatform?: () => boolean };
-  };
-  if (win.Capacitor?.isNativePlatform?.()) return true;
-  return /Android/i.test(navigator.userAgent) && /;\s*wv\)/i.test(navigator.userAgent);
-}
-
 export function getAccessToken(): string | null {
   return cachedAccessToken;
-}
-
-export function setWorkspaceAccessToken(token: string | null): void {
-  cachedAccessToken = token;
 }
 
 export function clearWorkspaceAccessToken(): void {

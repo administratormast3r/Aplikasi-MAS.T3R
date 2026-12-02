@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   KeyRound,
   MessageSquare,
-  Phone,
   RefreshCw,
   Trash2,
   UserCheck,

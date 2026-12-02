@@ -7,6 +7,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Copy,
   Edit3,
   FileText,
@@ -64,6 +65,8 @@ interface LocationsViewProps {
     }
   ) => Promise<void>;
   onBulkDeleteRooms?: (roomIds: string[]) => Promise<void>;
+  onDownloadCleanlinessChecklist?: (room: LocationRoom) => void;
+  onOpenCleanlinessChecklistModal?: () => void;
   recentRoomIds?: string[];
 }
 
@@ -92,6 +95,8 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
   canBulkEdit = false,
   onBulkUpdateRooms,
   onBulkDeleteRooms,
+  onDownloadCleanlinessChecklist,
+  onOpenCleanlinessChecklistModal,
   recentRoomIds = [],
 }) => {
   const [search, setSearch] = useState('');
@@ -567,6 +572,16 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
               <Printer className="h-4 w-4 text-amber-600 shrink-0" />
               <span className="truncate">Cetak Barcode</span>
             </button>
+            {onOpenCleanlinessChecklistModal && (
+              <button
+                type="button"
+                onClick={onOpenCleanlinessChecklistModal}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-teal-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-teal-900 hover:bg-teal-50 whitespace-nowrap"
+              >
+                <ClipboardCheck className="h-4 w-4 text-teal-600 shrink-0" />
+                <span className="truncate">Checklist Kebersihan A4</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onAddRoom}
@@ -888,6 +903,19 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                             icon: FileText,
                             onClick: () => onDownloadRoomPDF(room.id),
                           },
+                          {
+                            id: 'checklist',
+                            label: 'Cetak Checklist Kebersihan A4',
+                            icon: ClipboardCheck,
+                            tone: 'teal',
+                            onClick: () => {
+                              if (onDownloadCleanlinessChecklist) {
+                                onDownloadCleanlinessChecklist(room);
+                              } else if (onOpenCleanlinessChecklistModal) {
+                                onOpenCleanlinessChecklistModal();
+                              }
+                            },
+                          },
                           ...(canDelete
                             ? [
                                 {
@@ -1096,6 +1124,19 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                                   label: 'Unduh PDF Ruangan',
                                   icon: FileText,
                                   onClick: () => onDownloadRoomPDF(room.id),
+                                },
+                                {
+                                  id: 'checklist',
+                                  label: 'Cetak Checklist Kebersihan A4',
+                                  icon: ClipboardCheck,
+                                  tone: 'teal',
+                                  onClick: () => {
+                                    if (onDownloadCleanlinessChecklist) {
+                                      onDownloadCleanlinessChecklist(room);
+                                    } else if (onOpenCleanlinessChecklistModal) {
+                                      onOpenCleanlinessChecklistModal();
+                                    }
+                                  },
                                 },
                                 ...(canDelete
                                   ? [

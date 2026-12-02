@@ -239,15 +239,15 @@ const APP_SIDEBAR_MENUS: {
   indent?: boolean;
 }[] = [
   { id: 'beranda', label: 'Beranda', accent: '#00529B', bgActive: '#eff6ff' },
-  { id: 'aset', label: 'Aset', accent: '#003B73', bgActive: '#eff6ff' },
+  { id: 'aset', label: 'Aset', accent: '#4f46e5', bgActive: '#eef2ff' },
   { id: 'lokasi', label: 'Lokasi', accent: '#d97706', bgActive: '#fffbeb' },
   { id: 'laporan', label: 'Laporan', accent: '#7c3aed', bgActive: '#f5f3ff' },
   { id: 'pengaturan', label: 'Pengaturan ▾', accent: '#e11d48', bgActive: '#fff1f2' },
-  { id: 'signatures', label: 'Pejabat & TTD', accent: '#00529B', bgActive: '#eff6ff', indent: true },
+  { id: 'signatures', label: 'Pejabat & TTD', accent: '#9333ea', bgActive: '#faf5ff', indent: true },
   { id: 'spreadsheet', label: 'Kelola Database', accent: '#059669', bgActive: '#ecfdf5', indent: true },
   { id: 'backup', label: 'Backup & Restore', accent: '#0284c7', bgActive: '#f0f9ff', indent: true },
   { id: 'akun-sync', label: 'Pengguna & Role', accent: '#c026d3', bgActive: '#fdf4ff', indent: true },
-  { id: 'guide', label: 'Buku Panduan', accent: '#00529B', bgActive: '#eff6ff' },
+  { id: 'guide', label: 'Buku Panduan', accent: '#0d9488', bgActive: '#f0fdfa' },
 ];
 
 export async function renderGuideChapterScreenshot(
@@ -563,7 +563,7 @@ export async function renderGuideChapterScreenshot(
       : `500 ${m.indent ? 10.5 : 11.5}px Inter, system-ui, sans-serif`;
     ctx.fillText(m.label, sbX + leftPad + 23, my + 16);
   });
-  drawButton(ctx, sbX + 12, sbY + sbH - 42, sbW - 24, 30, 'Tentang Aplikasi', '#eff6ff', '#00529B', '#bfdbfe', 11);
+  drawButton(ctx, sbX + 12, sbY + sbH - 42, sbW - 24, 30, 'Tentang Aplikasi', '#ecfeff', '#0e7490', '#a5f3fc', 11);
 
   // Main Canvas Content Area
   const mcX = sbX + sbW + 18;
@@ -630,13 +630,13 @@ export async function renderGuideChapterScreenshot(
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
     ctx.fillText('Admin', mcX + mcW - 67, bodyY + 34);
 
-    // 1b. Prominent Total Semua Aset di Semua Ruangan Banner
+    // 1b. Prominent Total Semua Aset di Semua Ruangan Banner (Sky/Cyan)
     const sumY = bodyY + 66;
-    roundRect(ctx, mcX, sumY, mcW, 48, 11, '#eff6ff', '#93c5fd', 1.2);
-    ctx.fillStyle = '#003B73';
+    roundRect(ctx, mcX, sumY, mcW, 48, 11, '#f0f9ff', '#7dd3fc', 1.2);
+    ctx.fillStyle = '#0369a1';
     ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
     ctx.fillText('TOTAL SEMUA ASET DI SEMUA RUANGAN', mcX + 14, sumY + 19);
-    ctx.fillStyle = '#00529B';
+    ctx.fillStyle = '#0284c7';
     ctx.font = '600 10.5px Inter, system-ui, sans-serif';
     ctx.fillText('18/18 Ruangan Terisi  ·  36 Jenis Barang  ·  8 Aset Lama', mcX + 14, sumY + 37);
     ctx.fillStyle = '#0f172a';
@@ -644,13 +644,13 @@ export async function renderGuideChapterScreenshot(
     ctx.fillText('142 Unit Fisik', mcX + mcW - 144, sumY + 30);
     drawBadge(ctx, mcX + mcW - 160, bodyY + 66, '2');
 
-    // 2. 4 KPI Cards
+    // 2. 4 Multi-Color KPI Cards (Indigo, Rose, Amber, Teal)
     const kpiY = sumY + 54;
     const kpis = [
-      { title: 'Total Nilai Aset', val: 'Rp 485.750.000', sub: '142 unit · 8 aset lama', border: '#93c5fd', bg: '#eff6ff', accent: '#003B73', strip: '#00529B' },
-      { title: 'Aset Kategori Rusak', val: '4 jenis', sub: 'Ringan: 3 · Berat: 1', border: '#fecdd3', bg: '#fff1f2', accent: '#881337', strip: '#f43f5e' },
-      { title: 'Perlu Perawatan', val: '5 item', sub: 'Overdue: 2 · Due Soon: 3', border: '#fde68a', bg: '#fffbeb', accent: '#78350f', strip: '#f59e0b' },
-      { title: 'Lokasi & Ruangan', val: '18 ruangan', sub: 'Kondisi baik 89%', border: '#bae6fd', bg: '#f0f9ff', accent: '#003B73', strip: '#0284c7' },
+      { title: 'Total Nilai Aset', val: 'Rp 485.750.000', sub: '142 unit · 8 aset lama', border: '#a5b4fc', bg: '#eef2ff', accent: '#3730a3', strip: '#4f46e5' },
+      { title: 'Aset Kategori Rusak', val: '4 jenis', sub: 'Ringan: 3 · Berat: 1', border: '#fecdd3', bg: '#fff1f2', accent: '#881337', strip: '#e11d48' },
+      { title: 'Perlu Perawatan', val: '5 item', sub: 'Overdue: 2 · Due Soon: 3', border: '#fde68a', bg: '#fffbeb', accent: '#78350f', strip: '#d97706' },
+      { title: 'Lokasi & Ruangan', val: '18 ruangan', sub: 'Kondisi baik 89%', border: '#99f6e4', bg: '#f0fdfa', accent: '#115e59', strip: '#0d9488' },
     ];
     const kpiW = (mcW - 36) / 4;
     kpis.forEach((k, idx) => {
@@ -669,13 +669,13 @@ export async function renderGuideChapterScreenshot(
       ctx.fillText(k.sub, kx + 12, kpiY + 55);
     });
 
-    // Ringkasan Kondisi Kesehatan Aset strip
+    // Ringkasan Kondisi Kesehatan Aset strip (Emerald)
     const hY = kpiY + 70;
-    roundRect(ctx, mcX, hY, mcW, 74, 11, '#ffffff', '#e2e8f0', 1.1);
-    ctx.fillStyle = '#0f172a';
+    roundRect(ctx, mcX, hY, mcW, 74, 11, '#ecfdf5', '#a7f3d0', 1.1);
+    ctx.fillStyle = '#065f46';
     ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
     ctx.fillText('Ringkasan Kondisi Kesehatan Aset', mcX + 14, hY + 18);
-    ctx.fillStyle = '#00529B';
+    ctx.fillStyle = '#047857';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
     ctx.fillText('Lihat Daftar Aset →', mcX + mcW - 120, hY + 18);
 
@@ -701,11 +701,11 @@ export async function renderGuideChapterScreenshot(
       ctx.fillText(hc.val, hx + 10, hY + 63);
     });
 
-    // 3. Charts row (Sebaran Nilai with stacked atas-bawah buttons & untruncated text!)
+    // 3. Charts row (Donut Violet + Sebaran Nilai Blue)
     const chY = hY + 80;
     const chH = 186;
-    roundRect(ctx, mcX, chY, 340, chH, 12, '#ffffff', '#e2e8f0', 1.2);
-    ctx.fillStyle = '#0f172a';
+    roundRect(ctx, mcX, chY, 340, chH, 12, '#f5f3ff', '#ddd6fe', 1.2);
+    ctx.fillStyle = '#5b21b6';
     ctx.font = 'bold 12.5px Inter, system-ui, sans-serif';
     ctx.fillText('Grafik Kondisi Aset', mcX + 14, chY + 22);
     const dCx = mcX + 82;
@@ -742,8 +742,8 @@ export async function renderGuideChapterScreenshot(
 
     const bX = mcX + 352;
     const bW = mcW - 352;
-    roundRect(ctx, bX, chY, bW, chH, 12, '#ffffff', '#e2e8f0', 1.2);
-    ctx.fillStyle = '#0f172a';
+    roundRect(ctx, bX, chY, bW, chH, 12, '#eff6ff', '#bfdbfe', 1.2);
+    ctx.fillStyle = '#003B73';
     ctx.font = 'bold 12px Inter, system-ui, sans-serif';
     ctx.fillText('Sebaran Nilai & Jumlah Aset', bX + 14, chY + 21);
 

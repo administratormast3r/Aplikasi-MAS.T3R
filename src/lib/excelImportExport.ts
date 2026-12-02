@@ -198,7 +198,6 @@ export async function downloadItemImportTemplate(
   const catEndRow = 1 + safeCategories.length;
   const condEndRow = 1 + VALID_CONDITIONS.length;
   const legacyEndRow = 1 + VALID_LEGACY_FLAGS.length;
-  const roomEndRow = Math.max(2, 1 + roomSheets.length);
 
   const itemHeader = [
     'Kode Aset (Opsional)',
@@ -282,9 +281,6 @@ export async function downloadItemImportTemplate(
     styleHeaderRow(wsFallback);
 
     applyListValidation(wsFallback, 'D2:D500', `'Referensi_Input'!$E$2:$E$${catEndRow}`, 'Kategori Aset');
-    if (roomSheets.length > 0) {
-      applyListValidation(wsFallback, 'E2:E500', `'Referensi_Input'!$C$2:$C$${roomEndRow}`, 'Ruangan');
-    }
     applyListValidation(wsFallback, 'H2:H500', `'Referensi_Input'!$F$2:$F$${condEndRow}`, 'Kondisi Aset');
     applyListValidation(wsFallback, 'I2:I500', `'Referensi_Input'!$G$2:$G$${legacyEndRow}`, 'Status Aset Lama');
   }

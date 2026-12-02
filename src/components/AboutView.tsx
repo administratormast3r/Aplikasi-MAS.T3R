@@ -17,7 +17,6 @@ import {
 import { AppSettings } from '../types/inventory';
 import { APP_EXPANSION, APP_TAGLINE } from '../data/seedData';
 import { exportUserGuidePDF } from '../lib/guidePdf';
-import { BrandLogo } from './BrandLogo';
 
 interface AboutViewProps {
   settings: AppSettings;
@@ -30,26 +29,26 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset, Catat Servis Cepat (Header & Action ▾), Rekap Nama Sama & Edit Massal',
-      desc: 'Tersedia tombol cepat "Catat Servis" di header maupun menu "Catat Servis / Perawatan" di dalam tombol Action ▾ tiap baris aset (kolom teknisi dikosongkan untuk pihak ke-3/internal). Mendukung Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, & impor Excel Rupiah.',
+      title: 'Daftar Aset, Batas Foto 5 MB, Catat Servis Cepat, Rekap Nama Sama & Edit Massal',
+      desc: 'Tersedia tombol cepat "Catat Servis" di header maupun menu "Catat Servis / Perawatan" di dalam tombol Action ▾ tiap baris aset (kolom teknisi dikosongkan untuk pihak ke-3/internal). Dilengkapi proteksi batas upload foto maksimal 5 MB dengan notifikasi peringatan jelas, Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, & impor Excel Rupiah.',
       badgeClass: 'bg-blue-100 text-[#00529B] border-blue-200',
     },
     {
       icon: Building2,
-      title: 'Lokasi & Ruangan (Action ▾), Aksi Massal & Impor Ruangan Tervalidasi',
-      desc: 'Seluruh tombol aksi ruangan terintegrasi rapi dalam 1 tombol Action ▾. Mendukung tabel penuh 1 layar berkontras jelas, daftar kartu HP vertikal, Aksi Massal, serta impor ulang Excel ruangan akurat dengan opsi abaikan cek duplikat.',
+      title: 'Lokasi & Ruangan, Checklist Kebersihan A4 Siap Bingkai & Impor Valid',
+      desc: 'Seluruh tombol aksi ruangan terintegrasi rapi dalam 1 tombol Action ▾. Dilengkapi Form Checklist Kebersihan Ruangan A4 siap cetak & bingkai untuk diisi manual setiap hari oleh petugas piket, Aksi Massal, serta impor ulang Excel ruangan akurat dengan opsi abaikan cek duplikat.',
       badgeClass: 'bg-amber-100 text-amber-700 border-amber-200',
     },
     {
       icon: Smartphone,
-      title: 'Beranda Lengkap (Jadwal Servis & Nama Barang), Full 1 Layar & Mobile',
-      desc: 'Beranda menampilkan seluruh daftar Jadwal Servis (Semua Terjadwal, Mendesak, Aman) serta Sebaran Nilai & Jumlah Aset per Kategori, Ruangan, maupun Nama Barang. Mendukung penuh lebar 1 layar desktop/tablet dan bilah navigasi bawah 5-tombol di handphone.',
+      title: 'Beranda Multi-Warna Lengkap (Jadwal Servis & Nama Barang), Full 1 Layar & Mobile',
+      desc: 'Setiap bagian Beranda tampil dengan aksen warna berbeda (Hero Biru Tarakanita, Banner Total Aset Biru Langit, 4 KPI Indigo/Merah/Kuning/Teal, Kesehatan Aset Hijau, Grafik Kondisi Ungu, Sebaran Nilai Biru, Perawatan & Ruangan) serta bilah navigasi multi-warna 11 menu di desktop & 5-tombol di handphone.',
       badgeClass: 'bg-sky-100 text-[#00529B] border-sky-200',
     },
     {
       icon: Wrench,
-      title: 'Sidebar Logo Proporsional, Kartu Sinkronisasi & Pejabat Barcode TTD',
-      desc: 'Logo bilah samping sejajar batas teks MAS.T3R, info sinkronisasi Sheet terpusat di atas Pindai QR, serta Pejabat & TTD Laporan mendukung upload gambar Barcode TTD kustom (PNG/JPG) atau QR otomatis.',
+      title: 'Menu Navigasi Berbeda Warna, Kartu Sinkronisasi & Pejabat Barcode TTD',
+      desc: 'Setiap menu di bilah samping & sub-pengaturan memiliki identitas warna tersendiri (Beranda Biru, Aset Indigo, Lokasi Amber, Laporan Violet, Pengaturan Rose, Pejabat TTD Ungu, Pengguna Fuchsia, Database Emerald, Backup Sky, Panduan Teal, Tentang Cyan), info sinkronisasi Sheet terpusat, & upload Barcode TTD kustom.',
       badgeClass: 'bg-rose-100 text-rose-700 border-rose-200',
     },
     {
@@ -108,7 +107,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), simpan &amp; tarik foto aset Google Drive (<code>Foto_Aset</code>) terpadu dalam Kirim/Tarik Spreadsheet disertai indikator &ldquo;Siap dikirim X foto&rdquo;, input cepat perawatan, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v2.9.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berbasis Web &amp; PWA Android ergonomis (navigasi bawah 5-tombol &amp; laci bawah), simpan &amp; tarik foto aset Google Drive (<code>Foto_Aset</code>) terpadu dalam Kirim/Tarik Spreadsheet disertai indikator &ldquo;Siap dikirim X foto&rdquo;, input cepat perawatan, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v2.9.
             </p>
           </div>
         </div>
@@ -129,7 +128,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4 (termasuk tema Biru Tarakanita, simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code> terpadu di Kirim/Tarik Spreadsheet, serta indikator &ldquo;Siap dikirim X foto&rdquo;), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web, Checklist Mulai Cepat, Matriks Hak Akses RBAC, 12 Tanya Jawab (FAQ) termasuk Apps Script v2.9 &amp; Rekap_Laporan, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
+              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4 (termasuk tema Biru Tarakanita, Form Checklist Kebersihan Ruangan A4 siap bingkai, proteksi batas foto maks. 5 MB, simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code> terpadu di Kirim/Tarik Spreadsheet, serta indikator &ldquo;Siap dikirim X foto&rdquo;), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web, Checklist Mulai Cepat, Matriks Hak Akses RBAC, 14 Tanya Jawab (FAQ) termasuk Apps Script v2.9 &amp; Rekap_Laporan, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">

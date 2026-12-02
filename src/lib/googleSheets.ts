@@ -8,7 +8,6 @@ import {
 import {
   downloadDriveImageAsDataUrl,
   findOrCreateDriveFolder,
-  moveFileIntoFolder,
   uploadImageDataUrlToDrive,
 } from './googleDrive';
 import { dedupeById, normalizeLegacyBrandTitle } from './utils';
@@ -19,7 +18,6 @@ import {
 } from './googleSheetsSimple';
 
 const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
-const DRIVE_BASE = 'https://www.googleapis.com/drive/v3/files';
 
 export const TAB_NAMES = {
   ROOMS: 'Ruangan',
@@ -33,12 +31,6 @@ export const SUMMARY_TAB_NAMES = {
   ITEM_NAME_SUMMARY: 'Rekap_Nama_Aset',
   SERVICE_SCHEDULE: 'Jadwal_Servis',
 } as const;
-
-export interface SpreadsheetSummary {
-  id: string;
-  name: string;
-  modifiedTime?: string;
-}
 
 export function extractSpreadsheetId(input: string): string {
   const trimmed = input.trim();
@@ -78,20 +70,6 @@ async function fetchJsonWithAuth<T>(
   return (await res.json()) as T;
 }
 
-export async function listAppSpreadsheets(
-  accessToken: string
-): Promise<SpreadsheetSummary[]> {
-  const query = encodeURIComponent(
-    "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false"
-  );
-  const url = `${DRIVE_BASE}?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=20`;
-  const data = await fetchJsonWithAuth<{ files?: SpreadsheetSummary[] }>(
-    url,
-    accessToken
-  );
-  return data.files ?? [];
-}
-
 async function getSpreadsheetMetaFull(
   accessToken: string,
   spreadsheetId: string
@@ -127,48 +105,6 @@ export async function getSpreadsheetMeta(
   return {
     title: full.title,
     sheetTitles: full.sheets.map((s) => s.title),
-  };
-}
-
-export async function createInventorySpreadsheet(
-  accessToken: string,
-  title: string,
-  folderId?: string
-): Promise<{ spreadsheetId: string; title: string; folderId: string }> {
-  const targetFolderId =
-    folderId || (await findOrCreateDriveFolder(accessToken, 'MAS.T3R - Database Sekolah'));
-
-  const body = {
-    properties: { title },
-    sheets: [
-      { properties: { title: TAB_NAMES.ITEMS } },
-      { properties: { title: TAB_NAMES.ROOMS } },
-      { properties: { title: TAB_NAMES.LOGS } },
-      { properties: { title: TAB_NAMES.SETTINGS } },
-      { properties: { title: TAB_NAMES.USERS } },
-      { properties: { title: SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY } },
-      { properties: { title: SUMMARY_TAB_NAMES.SERVICE_SCHEDULE } },
-    ],
-  };
-
-  const data = await fetchJsonWithAuth<{
-    spreadsheetId: string;
-    properties?: { title?: string };
-  }>(SHEETS_BASE, accessToken, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-
-  try {
-    await moveFileIntoFolder(accessToken, data.spreadsheetId, targetFolderId);
-  } catch {
-    // Non-fatal if move fails on restricted folder
-  }
-
-  return {
-    spreadsheetId: data.spreadsheetId,
-    title: data.properties?.title || title,
-    folderId: targetFolderId,
   };
 }
 

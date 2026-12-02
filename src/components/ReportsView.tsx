@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ClipboardCheck,
   Columns3,
   ExternalLink,
   Eye,
@@ -88,6 +89,7 @@ interface ReportsViewProps {
   currentUser?: UserProfile;
   users?: StoredUserRecord[];
   onOpenSheetsSettings?: () => void;
+  onOpenCleanlinessChecklistModal?: () => void;
   onNotify?: (msg: string, type?: 'success' | 'error') => void;
 }
 
@@ -102,6 +104,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   currentUser,
   users = [],
   onOpenSheetsSettings,
+  onOpenCleanlinessChecklistModal,
   onNotify,
 }) => {
   const REPORTS_PREFS_KEY = 'mast3r_reports_prefs_v1';
@@ -1048,6 +1051,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <Printer className="h-4 w-4 text-violet-600 shrink-0" />
               <span>Cetak Barcode (T&amp;J 121)</span>
             </button>
+            {onOpenCleanlinessChecklistModal && (
+              <button
+                type="button"
+                onClick={onOpenCleanlinessChecklistModal}
+                className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-3.5 sm:px-4 text-xs font-semibold text-teal-900 hover:bg-teal-50 whitespace-nowrap"
+              >
+                <ClipboardCheck className="h-4 w-4 text-teal-600 shrink-0" />
+                <span>Checklist Kebersihan A4</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => requestConfirmReportAction('send-email')}

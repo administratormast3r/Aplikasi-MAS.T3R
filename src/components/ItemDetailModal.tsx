@@ -247,31 +247,36 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               ) : null}
 
               {canEdit && (
-                <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <Camera className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
-                    <span>Kamera</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      disabled={photoBusy}
-                      onChange={handlePhotoSelect}
-                      className="hidden"
-                    />
-                  </label>
-                  <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <ImagePlus className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
-                    <span>Galeri</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={photoBusy}
-                      onChange={handlePhotoSelect}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+                <>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+                      <Camera className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
+                      <span>Kamera</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={photoBusy}
+                        onChange={handlePhotoSelect}
+                        className="hidden"
+                      />
+                    </label>
+                    <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
+                      <span>Galeri</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={photoBusy}
+                        onChange={handlePhotoSelect}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  <span className="text-[10px] text-slate-400 block text-center mt-1">
+                    Maksimal 5 MB per foto
+                  </span>
+                </>
               )}
               {photoError && (
                 <p className="text-[11px] font-medium text-rose-600">{photoError}</p>

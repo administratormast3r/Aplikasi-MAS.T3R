@@ -165,20 +165,6 @@ export async function verifyPassword(
   };
 }
 
-export function isValidUserRole(val: string): val is UserRole {
-  return (
-    val === 'admin' ||
-    val === 'petugas_sarpras' ||
-    val === 'wakasek_sarpras' ||
-    val === 'kepala_sekolah' ||
-    val === 'pending'
-  );
-}
-
-export function isValidUserStatus(val: string): val is UserStatus {
-  return val === 'active' || val === 'pending' || val === 'suspended';
-}
-
 export async function createUserRecord(params: {
   email: string;
   displayName: string;

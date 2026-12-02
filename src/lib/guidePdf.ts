@@ -22,16 +22,16 @@ const PDF_ACCENT_PALETTE: Record<
   GuideSection['accentColor'],
   { fill: RGB; border: RGB; text: RGB }
 > = {
-  teal: { fill: [239, 246, 255], border: [191, 219, 254], text: [0, 82, 155] },
+  teal: { fill: [240, 253, 250], border: [153, 246, 228], text: [15, 118, 110] },
   amber: { fill: [255, 251, 235], border: [253, 230, 138], text: [180, 83, 9] },
-  indigo: { fill: [239, 246, 255], border: [147, 197, 253], text: [0, 59, 115] },
+  indigo: { fill: [238, 242, 255], border: [199, 210, 254], text: [67, 56, 202] },
   purple: { fill: [250, 245, 255], border: [233, 213, 255], text: [126, 34, 206] },
   violet: { fill: [245, 243, 255], border: [221, 214, 254], text: [109, 40, 217] },
   emerald: { fill: [236, 253, 245], border: [167, 243, 208], text: [4, 120, 87] },
   sky: { fill: [240, 249, 255], border: [186, 230, 253], text: [3, 105, 161] },
   rose: { fill: [255, 241, 242], border: [254, 205, 211], text: [190, 18, 60] },
   fuchsia: { fill: [253, 244, 255], border: [245, 208, 254], text: [162, 28, 175] },
-  cyan: { fill: [240, 249, 255], border: [186, 230, 253], text: [0, 82, 155] },
+  cyan: { fill: [236, 254, 255], border: [165, 243, 252], text: [8, 145, 178] },
 };
 
 interface TocRecord {

@@ -83,17 +83,17 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
   {
     id: 'qs-5',
     stepNo: 5,
-    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset',
+    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset (Foto Maks. 5 MB)',
     description:
-      'Tambahkan ruangan secara manual atau lewat Impor Excel template 5-tab. Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus), atau Impor Excel massal.',
+      'Tambahkan ruangan secara manual atau lewat Impor Excel template 5-tab. Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 siap bingkai dari menu Lokasi atau Laporan. Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto otomatis ke Google Drive maks. 5 MB), atau Impor Excel massal.',
     menuPath: 'Lokasi & Aset',
   },
   {
     id: 'qs-6',
     stepNo: 6,
-    title: 'Cetak Stiker Barcode QR (T&J 121) & Cek Laporan Resmi',
+    title: 'Cetak Stiker Barcode QR (T&J 121), Checklist Kebersihan A4 & Laporan',
     description:
-      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Uji pemindaian lewat "Pindai QR" dan cetak laporan PDF A4 pertama Anda.',
+      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Cetak Form Checklist Kebersihan A4 untuk ditaruh di bingkai dinding kelas/lab, uji pemindaian lewat "Pindai QR", dan cetak laporan PDF A4 pertama Anda.',
     menuPath: 'Aset / Lokasi / Laporan -> Cetak Barcode (T&J 121)',
   },
 ];
@@ -136,6 +136,13 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
   },
   {
     feature: 'Lihat, Cetak PDF, Unduh Excel & Kirim Email/WA Laporan',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Ya',
+  },
+  {
+    feature: 'Cetak Form Checklist Kebersihan Ruangan A4 Siap Bingkai',
     admin: 'Ya',
     wakasek: 'Ya',
     petugas: 'Ya',
@@ -222,24 +229,24 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'teal',
     steps: [
       {
-        title: 'Bilah Samping (Sidebar), Kartu Sinkronisasi & Status Foto Drive',
+        title: 'Bilah Samping (Sidebar) Multi-Warna, Kartu Sinkronisasi & Status Foto Drive',
         description:
-          'Di Desktop/Tablet, bilah samping kiri bertema Biru ciri khas Tarakanita menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" jika ada foto menunggu unggah ke Drive, dan tombol "Kelola Link Sheet") tepat di atas tombol "Pindai QR", lalu daftar menu utama serta dropdown Pengaturan.',
+          'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" jika ada foto menunggu unggah ke Drive, dan tombol "Kelola Link Sheet") tepat di atas tombol "Pindai QR", lalu daftar menu dengan warna ikon dan aksen aktif yang berbeda-beda tiap menu (Beranda Biru Tarakanita, Aset Indigo, Lokasi Amber, Laporan Violet, Pengaturan Rose, Pejabat & TTD Ungu, Kelola Database Emerald, Backup & Restore Sky, Pengguna & Role Fuchsia, Buku Panduan Teal, Tentang Aplikasi Cyan).',
       },
       {
         title: 'Bilah Atas (Top Bar), Pencarian, Sinkron Cepat & Navigasi Mobile 5-Tombol',
         description:
-          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" (sekaligus mengunggah antrean foto ke Drive) dan "Tarik dari Sheets" (ikut menarik foto aset dari Drive) bagi Admin/WKS, ikon Lonceng Notifikasi Servis dengan angka pengingat, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis: Beranda, Aset, Lokasi, Laporan, dan Menu (untuk membuka laci samping penuh).',
+          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" (sekaligus mengunggah antrean foto ke Drive) dan "Tarik dari Sheets" (ikut menarik foto aset dari Drive) bagi Admin/WKS, ikon Lonceng Notifikasi Servis dengan angka pengingat, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis dengan warna aktif berbeda-beda (Beranda Biru, Aset Indigo, Lokasi Amber, Laporan Violet, Menu ☰).',
       },
       {
-        title: 'Banner Total Aset, 4 KPI Utama & Ringkasan Kesehatan Aset',
+        title: 'Hero Biru Tarakanita, Banner Total Aset & 4 KPI Multi-Warna',
         description:
-          'Bagian atas Beranda merangkum Total Unit Fisik lintas ruangan, jumlah Ruangan Terisi, Jenis Barang, dan jumlah Aset Lama (Rp 0), diikuti 4 kartu KPI (Total Nilai Aset, Aset Kategori Rusak, Perlu Perawatan dengan rincian Terlambat · Segera · Aman, dan Lokasi & Ruangan) serta bilah progres Kondisi Kesehatan Aset.',
+          'Bagian atas Beranda menampilkan Hero Banner Biru ciri khas Tarakanita, Banner Total Semua Aset bernuansa Sky/Cyan, 4 kartu KPI dengan aksen warna berbeda (Total Nilai Aset Indigo, Aset Kategori Rusak Rose, Jadwal Perawatan Amber, Lokasi & Ruangan Teal), serta kartu Ringkasan Kondisi Kesehatan Aset bernuansa Emerald.',
       },
       {
-        title: 'Daftar Jadwal Servis Lengkap di Beranda (Semua Terjadwal / Mendesak / Aman)',
+        title: 'Daftar Jadwal Servis, Ringkasan Ruangan & Pemantauan Jadwal Perawatan',
         description:
-          'Kartu "Jadwal Servis" menampilkan seluruh aset yang memiliki interval perawatan—dilengkapi tab filter "Semua Terjadwal", "Mendesak" (Overdue & Due Soon), dan "Terjadwal Aman", serta tombol "Lihat Semua" untuk melompat ke menu Aset. Klik nama aset untuk langsung membuka kartu detail dan mencatat servis.',
+          'Setiap blok lanjutan di Beranda dibedakan dengan aksen warna lembut yang kontras di Mode Terang & Gelap: Grafik Proporsi Kondisi Fisik (Violet), Sebaran Nilai & Jumlah Aset (Biru Tarakanita), Jadwal Servis / Aset Rusak (Amber/Rose) lengkap dengan tab filter "Semua Terjadwal", "Mendesak", dan "Terjadwal Aman", Ringkasan Aset per Ruangan (Teal), serta tabel Pemantauan Jadwal Perawatan (Indigo).',
       },
       {
         title: 'Grafik Sebaran Nilai & Jumlah Aset (Kategori / Ruangan / Nama Barang)',
@@ -290,8 +297,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
         description:
           'Pada modal "+ Tambah Ruangan -> tab Impor Excel", unduh template Excel yang sudah dilengkapi sheet "Referensi_Input" ber-dropdown Kategori & Lantai. Pembacaan kolom memprioritaskan judul persis (sehingga "Nama Ruangan"/"Kode Ruangan" tidak tertukar "ID Ruangan"). Cek duplikat hanya membandingkan terhadap ruangan aktif sehingga aman mengunggah ulang file pasca penghapusan (atau centang "Abaikan cek duplikat").',
       },
+      {
+        title: 'Cetak Form Checklist Kebersihan Ruangan A4 (Siap Bingkai & Diisi Manual Setiap Hari)',
+        description:
+          'Klik tombol "Checklist Kebersihan A4" di header menu Lokasi (atau dari tombol "Action ▾ -> Cetak Checklist Kebersihan A4" pada baris ruangan terkait, atau dari menu Laporan). Form ini dicetak dalam ukuran kertas A4 Portrait berbingkai ganda yang dirancang khusus untuk ditaruh di dalam bingkai kaca dinding ruangan. Form dilengkapi kop sekolah, nama ruangan & PIC, tabel checklist harian tanggal 1 s.d. 31 (menyapu/mengepel, kaca/pintu, meja/kursi/papan, tempat sampah, filter AC/ventilasi, kabel proyektor, dan penguncian/keamanan), catatan instruksi, serta 3 kolom tanda tangan (Petugas Piket/Kebersihan, PIC Ruangan, dan Wakasek/Kepala Sekolah) yang siap diisi paraf/centang manual setiap hari.',
+      },
     ],
     tips: [
+      'Cetak Form Checklist Kebersihan A4 setiap awal bulan, masukkan ke dalam bingkai kaca di dinding ruangan kelas atau laboratorium, dan minta petugas piket memberi centang atau paraf setiap selesai membersihkan ruangan.',
       'Menghapus ruangan tidak akan langsung membuang barang inventaris di dalamnya tanpa peringatan; sistem akan menampilkan konfirmasi jumlah aset yang terdampak di ruangan tersebut.',
       'Penanda "Baru" otomatis tampil pada ruangan yang baru saja ditambahkan pada sesi atau hari terkait agar mudah ditemukan di baris teratas.',
     ],
@@ -305,9 +318,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'indigo',
     steps: [
       {
-        title: 'Tambah Aset Baru (+ Auto-Simpan Foto Drive), "Barang Lama" & Interval Servis 3 Tahun',
+        title: 'Tambah Aset Baru (+ Auto-Simpan Foto Drive), Batas Foto 5 MB, "Barang Lama" & Interval Servis 3 Tahun',
         description:
-          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat, dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Setiap foto yang diunggah lewat modal Tambah/Edit Aset otomatis dikirim ke Google Drive ("Foto_Aset") saat koneksi aktif—atau masuk antrean "Siap dikirim X foto" bila masih offline.',
+          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat (maksimal 5 MB per foto dengan peringatan otomatis jika ukuran melebihi batas), dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Setiap foto yang diunggah lewat modal Tambah/Edit Aset otomatis dikirim ke Google Drive ("Foto_Aset") saat koneksi aktif—atau masuk antrean "Siap dikirim X foto" bila masih offline.',
       },
       {
         title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang + Foto di 1 Ruangan Sekaligus',
@@ -354,9 +367,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Klik langsung nama barang pada tabel/kartu aset, pilih "Action ▾ -> Lihat Detail", klik aset pada kartu Jadwal Servis Beranda, atau pindai stiker QR aset. Jendela Detail menampilkan kode aset, lokasi ruangan + kode ruangan, merek/tipe, jumlah, total nilai, status jadwal perawatan (Overdue/Due Soon/Aman), dan catatan aset.',
       },
       {
-        title: 'Unggah Foto Perangkat -> Simpan Otomatis ke Google Drive & Status "Siap dikirim X foto"',
+        title: 'Unggah Foto Perangkat (Batas Maksimal 5 MB) -> Simpan Otomatis ke Google Drive',
         description:
-          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), unggah foto kondisi nyata perangkat dari kamera atau galeri. Sistem otomatis mengompres ukuran foto (maks. lebar 800px) dan langsung mengunggahnya ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v2.9 atau Google OAuth terhubung (ID & link Drive langsung tersimpan). Bila koneksi belum aktif atau offline, status lencana menampilkan "Siap dikirim 1 foto ke Google Drive" dan seluruh antrean ("Siap dikirim X foto") langsung ikut terkirim lewat tombol terpadu "Kirim ke Spreadsheet (+X Foto)" (serta terunduh otomatis ketika menjalankan "Tarik dari Spreadsheet").',
+          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), unggah foto kondisi nyata perangkat dari kamera atau galeri dengan ukuran maksimal 5 MB (sistem otomatis memberi peringatan jika foto melebihi 5 MB). Gambar otomatis dikompresi (maks. lebar 800px) dan langsung diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v2.9 atau Google OAuth terhubung. Bila koneksi belum aktif atau offline, status lencana menampilkan "Siap dikirim 1 foto ke Google Drive" dan seluruh antrean ("Siap dikirim X foto") langsung ikut terkirim lewat tombol terpadu "Kirim ke Spreadsheet (+X Foto)" (serta terunduh otomatis ketika menjalankan "Tarik dari Spreadsheet").',
       },
       {
         title: 'Catat Riwayat Perawatan & Hitung Jadwal Servis Berikutnya Otomatis',
@@ -611,7 +624,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Filter Khusus',
         description:
-          'Di menu "Laporan", tersedia tombol cepat "Cetak Rekap Per Ruangan" dan 9 mode laporan: (1) Laporan Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (bisa tampilkan seluruh aset atau saring 1 kategori), (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis (filter jenis servis & rentang tanggal), (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
+          'Di menu "Laporan", tersedia tombol aksi cepat "Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" (untuk mengunduh form checklist kebersihan harian siap bingkai), serta 9 mode laporan: (1) Laporan Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (bisa tampilkan seluruh aset atau saring 1 kategori), (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis (filter jenis servis & rentang tanggal), (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
       },
       {
         title: 'Atur Pilihan Kolom Laporan (Preset Ringkas / Standar / Semua Kolom)',
@@ -736,5 +749,21 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Bagaimana cara kerja simpan & tarik foto aset Google Drive serta arti indikator "Siap dikirim X foto"?',
     answer:
       'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v2.9 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto" (tampil di sidebar, header, Daftar Aset, Detail Aset, & Kelola Database). Setelah terhubung, cukup klik tombol terpadu "Kirim ke Spreadsheet (+X Foto)" untuk mengirim seluruh data beserta foto tertunda—dan sebaliknya saat menekan "Tarik dari Spreadsheet", foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
+  },
+  {
+    id: 'faq-13',
+    category: 'Kebersihan & Lokasi',
+    question:
+      'Bagaimana cara mencetak dan menggunakan Form Checklist Kebersihan Ruangan A4 Siap Bingkai?',
+    answer:
+      'Klik tombol "Checklist Kebersihan A4" di header menu Lokasi atau Laporan (atau lewat tombol Action ▾ -> "Cetak Checklist Kebersihan A4" pada salah satu baris ruangan). Pilih ruangan dan bulan/periode pemeriksaan, lalu klik "Unduh Checklist A4 (PDF)". File PDF dirancang dengan bingkai ganda elegan ukuran A4 Portrait siap cetak untuk ditaruh di dalam bingkai kaca dinding kelas/laboratorium. Tabel mencakup 31 kolom tanggal harian untuk 7 item kebersihan utama (lantai, kaca/kusen, meja/kursi/papan, tempat sampah, filter AC & ventilasi, kerapian kabel, dan keamanan/penguncian alat) yang siap diparaf atau dicentang manual oleh petugas kebersihan/piket setiap hari, serta 3 kolom tanda tangan resmi (Petugas Kebersihan, PIC Ruangan, dan Wakasek/Kepala Sekolah).',
+  },
+  {
+    id: 'faq-14',
+    category: 'Foto Aset & Media',
+    question:
+      'Berapa batas ukuran foto aset yang dapat diunggah dan apa yang terjadi jika melebihi batas?',
+    answer:
+      'Batas maksimal ukuran foto aset yang dapat diunggah adalah 5 MB per foto (baik dari kamera langsung maupun unggah galeri pada form Tambah/Edit Aset, Input Cepat per Ruang, dan Detail Aset). Jika file foto yang Anda pilih melebihi batas 5 MB, sistem akan langsung menolak file tersebut dan memunculkan notifikasi peringatan jelas yang menampilkan ukuran file foto yang Anda pilih, lalu meminta Anda memilih foto yang berukuran maksimal 5 MB sebelum dikompresi otomatis (lebar maks. 800px) dan diunggah ke Google Drive.',
   },
 ];

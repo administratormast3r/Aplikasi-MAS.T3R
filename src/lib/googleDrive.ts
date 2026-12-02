@@ -70,28 +70,6 @@ export async function findOrCreateDriveFolder(
   return created.id;
 }
 
-export async function moveFileIntoFolder(
-  accessToken: string,
-  fileId: string,
-  targetFolderId: string
-): Promise<void> {
-  const meta = await driveJson<{ parents?: string[] }>(
-    `${DRIVE_FILES_API}/${encodeURIComponent(fileId)}?fields=parents`,
-    accessToken
-  );
-  const previousParents = (meta.parents ?? []).join(',');
-  const removeParam = previousParents
-    ? `&removeParents=${encodeURIComponent(previousParents)}`
-    : '';
-  await driveJson(
-    `${DRIVE_FILES_API}/${encodeURIComponent(fileId)}?addParents=${encodeURIComponent(
-      targetFolderId
-    )}${removeParam}`,
-    accessToken,
-    { method: 'PATCH', body: JSON.stringify({}) }
-  );
-}
-
 function dataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string; ext: string } {
   const [header, base64] = dataUrl.split(',');
   const mimeMatch = header.match(/data:(.*?);base64/);
@@ -174,59 +152,6 @@ export async function downloadDriveImageAsDataUrl(
     reader.onerror = () => reject(new Error('Gagal membaca gambar dari Google Drive.'));
     reader.readAsDataURL(blob);
   });
-}
-
-export async function uploadJsonBackupToDrive(
-  accessToken: string,
-  folderId: string,
-  fileName: string,
-  jsonText: string
-): Promise<{ id: string; name: string }> {
-  const boundary = `mas_t3r_json_${Date.now().toString(36)}`;
-  const metadata = {
-    name: fileName,
-    mimeType: 'application/json',
-    parents: [folderId],
-  };
-
-  const body = new Blob(
-    [
-      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(
-        metadata
-      )}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${jsonText}\r\n--${boundary}--`,
-    ],
-    { type: `multipart/related; boundary=${boundary}` }
-  );
-
-  const res = await fetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=id,name`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': `multipart/related; boundary=${boundary}`,
-    },
-    body,
-  });
-
-  if (!res.ok) {
-    throw new Error(`Gagal mengunggah cadangan ke Google Drive (HTTP ${res.status}).`);
-  }
-  return (await res.json()) as { id: string; name: string };
-}
-
-export async function listDriveFolderContents(
-  accessToken: string,
-  folderId: string
-): Promise<DriveFileInfo[]> {
-  const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
-  const data = await driveJson<{ files?: DriveFileInfo[] }>(
-    `${DRIVE_FILES_API}?q=${q}&fields=files(id,name,mimeType,modifiedTime)&orderBy=modifiedTime desc&pageSize=30`,
-    accessToken
-  );
-  return data.files ?? [];
-}
-
-export function getDriveThumbnailUrl(fileId: string, size = 1000): string {
-  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId.trim())}&sz=w${size}`;
 }
 
 export async function uploadAssetPhotoViaOAuth(

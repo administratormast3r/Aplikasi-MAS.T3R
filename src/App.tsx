@@ -83,9 +83,11 @@ import {
 } from './lib/utils';
 import { exportReportToPDF } from './lib/reports';
 import { exportAssetMonitoringCardPDF } from './lib/maintenanceCard';
+import { exportRoomCleanlinessChecklistPDF } from './lib/cleanlinessChecklist';
 import { saveTextFile } from './lib/fileDownload';
 import { BrandLogo } from './components/BrandLogo';
 import { DashboardView } from './components/DashboardView';
+import { RoomCleanlinessChecklistModal } from './components/RoomCleanlinessChecklistModal';
 import { ConditionFilter, InventoryView, MaintenanceFilter } from './components/InventoryView';
 import { LocationsView } from './components/LocationsView';
 import { ReportsView } from './components/ReportsView';
@@ -452,6 +454,7 @@ export default function App() {
     scope: LabelTargetScope;
     roomId: string;
   }>({ open: false, scope: 'items', roomId: 'ALL' });
+  const [cleanlinessChecklistOpen, setCleanlinessChecklistOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [confirmPullSheets, setConfirmPullSheets] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState | null>(null);
@@ -2795,6 +2798,15 @@ export default function App() {
     }
   };
 
+  const handleDownloadCleanlinessChecklist = async (room: LocationRoom) => {
+    try {
+      const filename = await exportRoomCleanlinessChecklistPDF(room, settings);
+      showToast(`Form Checklist Kebersihan PDF berhasil diunduh: ${filename}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membuat PDF checklist kebersihan.', 'error');
+    }
+  };
+
   const handleApplyDriveSyncResult = async (payload: {
     spreadsheetId: string | null;
     spreadsheetTitle: string | null;
@@ -3071,6 +3083,9 @@ export default function App() {
     TabView,
     {
       activeNav: string;
+      idleNavHover: string;
+      activeIconWrap: string;
+      idleIconWrap: string;
       activeIcon: string;
       idleIcon: string;
       mobileActive: string;
@@ -3078,81 +3093,114 @@ export default function App() {
     }
   > = {
     home: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/30',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200 shadow-2xs',
+      idleNavHover: 'hover:bg-blue-50/50 hover:text-blue-900',
+      activeIconWrap: 'bg-[#00529B] text-white',
+      idleIconWrap: 'bg-blue-50 text-[#00529B] border border-blue-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-[#00529B]',
+      mobileActive: 'text-[#00529B] bg-blue-50/90 border border-blue-200/80',
+      pageBg: 'bg-blue-50/25',
     },
     items: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/30',
+      activeNav: 'bg-indigo-50 text-indigo-900 border border-indigo-200 shadow-2xs',
+      idleNavHover: 'hover:bg-indigo-50/50 hover:text-indigo-900',
+      activeIconWrap: 'bg-indigo-600 text-white',
+      idleIconWrap: 'bg-indigo-50 text-indigo-600 border border-indigo-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-indigo-600',
+      mobileActive: 'text-indigo-700 bg-indigo-50/90 border border-indigo-200/80',
+      pageBg: 'bg-indigo-50/25',
     },
     locations: {
-      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200',
-      activeIcon: 'text-sky-700',
-      idleIcon: 'text-sky-600/80',
-      mobileActive: 'text-sky-800 bg-sky-50/90',
-      pageBg: 'bg-sky-50/30',
+      activeNav: 'bg-amber-50 text-amber-900 border border-amber-200 shadow-2xs',
+      idleNavHover: 'hover:bg-amber-50/50 hover:text-amber-900',
+      activeIconWrap: 'bg-amber-600 text-white',
+      idleIconWrap: 'bg-amber-50 text-amber-700 border border-amber-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-amber-600',
+      mobileActive: 'text-amber-800 bg-amber-50/90 border border-amber-200/80',
+      pageBg: 'bg-amber-50/25',
     },
     reports: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/30',
-    },
-    backup: {
-      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200',
-      activeIcon: 'text-sky-700',
-      idleIcon: 'text-sky-600/80',
-      mobileActive: 'text-sky-800 bg-sky-50/90',
-      pageBg: 'bg-sky-50/30',
-    },
-    sheets: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/30',
+      activeNav: 'bg-violet-50 text-violet-900 border border-violet-200 shadow-2xs',
+      idleNavHover: 'hover:bg-violet-50/50 hover:text-violet-900',
+      activeIconWrap: 'bg-violet-600 text-white',
+      idleIconWrap: 'bg-violet-50 text-violet-700 border border-violet-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-violet-600',
+      mobileActive: 'text-violet-800 bg-violet-50/90 border border-violet-200/80',
+      pageBg: 'bg-violet-50/25',
     },
     settings: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/25',
+      activeNav: 'bg-rose-50 text-rose-900 border border-rose-200 shadow-2xs',
+      idleNavHover: 'hover:bg-rose-50/50 hover:text-rose-900',
+      activeIconWrap: 'bg-rose-600 text-white',
+      idleIconWrap: 'bg-rose-50 text-rose-600 border border-rose-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-rose-600',
+      mobileActive: 'text-rose-800 bg-rose-50/90 border border-rose-200/80',
+      pageBg: 'bg-rose-50/25',
     },
     signatures: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/25',
+      activeNav: 'bg-purple-50 text-purple-900 border border-purple-200 shadow-2xs',
+      idleNavHover: 'hover:bg-purple-50/50 hover:text-purple-900',
+      activeIconWrap: 'bg-purple-600 text-white',
+      idleIconWrap: 'bg-purple-50 text-purple-700 border border-purple-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-purple-600',
+      mobileActive: 'text-purple-800 bg-purple-50/90 border border-purple-200/80',
+      pageBg: 'bg-purple-50/25',
     },
     users: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/25',
+      activeNav: 'bg-fuchsia-50 text-fuchsia-900 border border-fuchsia-200 shadow-2xs',
+      idleNavHover: 'hover:bg-fuchsia-50/50 hover:text-fuchsia-900',
+      activeIconWrap: 'bg-fuchsia-600 text-white',
+      idleIconWrap: 'bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-fuchsia-600',
+      mobileActive: 'text-fuchsia-800 bg-fuchsia-50/90 border border-fuchsia-200/80',
+      pageBg: 'bg-fuchsia-50/20',
+    },
+    sheets: {
+      activeNav: 'bg-emerald-50 text-emerald-900 border border-emerald-200 shadow-2xs',
+      idleNavHover: 'hover:bg-emerald-50/50 hover:text-emerald-900',
+      activeIconWrap: 'bg-emerald-600 text-white',
+      idleIconWrap: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-emerald-600',
+      mobileActive: 'text-emerald-800 bg-emerald-50/90 border border-emerald-200/80',
+      pageBg: 'bg-emerald-50/25',
+    },
+    backup: {
+      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200 shadow-2xs',
+      idleNavHover: 'hover:bg-sky-50/50 hover:text-sky-900',
+      activeIconWrap: 'bg-sky-600 text-white',
+      idleIconWrap: 'bg-sky-50 text-sky-700 border border-sky-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-sky-600',
+      mobileActive: 'text-sky-800 bg-sky-50/90 border border-sky-200/80',
+      pageBg: 'bg-sky-50/25',
     },
     guide: {
-      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-sky-600/80',
-      mobileActive: 'text-[#00529B] bg-sky-50/90',
-      pageBg: 'bg-sky-50/30',
+      activeNav: 'bg-teal-50 text-teal-900 border border-teal-200 shadow-2xs',
+      idleNavHover: 'hover:bg-teal-50/50 hover:text-teal-900',
+      activeIconWrap: 'bg-teal-600 text-white',
+      idleIconWrap: 'bg-teal-50 text-teal-700 border border-teal-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-teal-600',
+      mobileActive: 'text-teal-800 bg-teal-50/90 border border-teal-200/80',
+      pageBg: 'bg-teal-50/25',
     },
     about: {
-      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
-      activeIcon: 'text-[#00529B]',
-      idleIcon: 'text-blue-600/80',
-      mobileActive: 'text-[#00529B] bg-blue-50/90',
-      pageBg: 'bg-blue-50/30',
+      activeNav: 'bg-cyan-50 text-cyan-900 border border-cyan-200 shadow-2xs',
+      idleNavHover: 'hover:bg-cyan-50/50 hover:text-cyan-900',
+      activeIconWrap: 'bg-cyan-600 text-white',
+      idleIconWrap: 'bg-cyan-50 text-cyan-700 border border-cyan-100',
+      activeIcon: 'text-white',
+      idleIcon: 'text-cyan-600',
+      mobileActive: 'text-cyan-800 bg-cyan-50/90 border border-cyan-200/80',
+      pageBg: 'bg-cyan-50/25',
     },
   };
 
@@ -3454,7 +3502,7 @@ export default function App() {
               )}
             </div>
 
-            <nav className="flex-1 space-y-1 px-3 pb-4 overflow-y-auto pt-1">
+            <nav className="flex-1 space-y-1.5 px-3 pb-4 overflow-y-auto pt-1">
               {visibleNavItems.map((nav) => {
                 const Icon = nav.icon;
                 const active = activeTab === nav.id;
@@ -3464,17 +3512,19 @@ export default function App() {
                     key={nav.id}
                     type="button"
                     onClick={() => handleNavigate(nav.id)}
-                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
                       active
                         ? style.activeNav
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        : `text-slate-700 ${style.idleNavHover}`
                     }`}
                   >
-                    <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? style.activeIcon : style.idleIcon
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                        active ? style.activeIconWrap : style.idleIconWrap
                       }`}
-                    />
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
                     <span className="min-w-0 leading-snug">{nav.label}</span>
                   </button>
                 );
@@ -3486,29 +3536,33 @@ export default function App() {
                     type="button"
                     onClick={() => setSettingsMenuOpen((prev) => !prev)}
                     aria-expanded={settingsMenuOpen}
-                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
                       isSettingsSubActive
-                        ? 'bg-blue-50 text-blue-900 border border-blue-200'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'bg-rose-50 text-rose-900 border border-rose-200 shadow-2xs'
+                        : 'text-slate-700 hover:bg-rose-50/50 hover:text-rose-900'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <Settings
-                        className={`h-4 w-4 shrink-0 ${
-                          isSettingsSubActive ? 'text-[#00529B]' : 'text-blue-600/80'
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                          isSettingsSubActive
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-rose-50 text-rose-600 border border-rose-100'
                         }`}
-                      />
+                      >
+                        <Settings className="h-4 w-4" />
+                      </span>
                       <span className="min-w-0 leading-snug">Pengaturan</span>
                     </span>
                     {settingsMenuOpen ? (
-                      <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                      <ChevronUp className="h-4 w-4 shrink-0 text-rose-500" />
                     ) : (
                       <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
                     )}
                   </button>
 
                   {settingsMenuOpen && (
-                    <div className="ml-3 pl-2.5 border-l border-slate-200 space-y-1">
+                    <div className="ml-3.5 pl-2.5 border-l border-slate-200 space-y-1">
                       {visibleSettingsSubItems.map((sub) => {
                         const SubIcon = sub.icon;
                         const active = activeTab === sub.id;
@@ -3518,17 +3572,19 @@ export default function App() {
                             key={sub.id}
                             type="button"
                             onClick={() => handleNavigate(sub.id)}
-                            className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
+                            className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
                               active
                                 ? style.activeNav
-                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                : `text-slate-600 ${style.idleNavHover}`
                             }`}
                           >
-                            <SubIcon
-                              className={`h-3.5 w-3.5 shrink-0 ${
-                                active ? style.activeIcon : style.idleIcon
+                            <span
+                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                                active ? style.activeIconWrap : style.idleIconWrap
                               }`}
-                            />
+                            >
+                              <SubIcon className="h-3.5 w-3.5" />
+                            </span>
                             <span className="min-w-0 leading-snug">{sub.label}</span>
                           </button>
                         );
@@ -3542,19 +3598,21 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('guide')}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
                     activeTab === 'guide'
                       ? TAB_THEME.guide.activeNav
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      : `text-slate-700 ${TAB_THEME.guide.idleNavHover}`
                   }`}
                 >
-                  <BookOpen
-                    className={`h-4 w-4 shrink-0 ${
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                       activeTab === 'guide'
-                        ? TAB_THEME.guide.activeIcon
-                        : TAB_THEME.guide.idleIcon
+                        ? TAB_THEME.guide.activeIconWrap
+                        : TAB_THEME.guide.idleIconWrap
                     }`}
-                  />
+                  >
+                    <BookOpen className="h-4 w-4" />
+                  </span>
                   <span className="min-w-0 leading-snug">Buku Panduan</span>
                 </button>
               )}
@@ -3566,19 +3624,21 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('about')}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
                     activeTab === 'about'
                       ? TAB_THEME.about.activeNav
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      : `text-slate-700 ${TAB_THEME.about.idleNavHover}`
                   }`}
                 >
-                  <Info
-                    className={`h-4 w-4 shrink-0 ${
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                       activeTab === 'about'
-                        ? TAB_THEME.about.activeIcon
-                        : TAB_THEME.about.idleIcon
+                        ? TAB_THEME.about.activeIconWrap
+                        : TAB_THEME.about.idleIconWrap
                     }`}
-                  />
+                  >
+                    <Info className="h-4 w-4" />
+                  </span>
                   <span className="min-w-0 leading-snug">Tentang Aplikasi</span>
                 </button>
               </div>
@@ -3692,8 +3752,8 @@ export default function App() {
               className="fixed top-[60px] right-3 lg:top-[68px] lg:right-20 z-50 w-64 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1 no-print"
             >
               <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800 mb-1">
-                <Settings className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <Settings className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
                   Menu Pengaturan
                 </span>
               </div>
@@ -3707,17 +3767,19 @@ export default function App() {
                     type="button"
                     role="menuitem"
                     onClick={() => handleNavigate(sub.id)}
-                    className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
+                    className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-normal break-words text-left ${
                       active
                         ? style.activeNav
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        : `text-slate-700 dark:text-slate-200 ${style.idleNavHover}`
                     }`}
                   >
-                    <SubIcon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? style.activeIcon : style.idleIcon
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
+                        active ? style.activeIconWrap : style.idleIconWrap
                       }`}
-                    />
+                    >
+                      <SubIcon className="h-3.5 w-3.5" />
+                    </span>
                     <span className="min-w-0 leading-snug">{sub.label}</span>
                   </button>
                 );
@@ -4247,6 +4309,8 @@ export default function App() {
                   canBulkEdit={perms.canWriteAssets}
                   onBulkUpdateRooms={handleBulkUpdateRooms}
                   onBulkDeleteRooms={handleBulkDeleteRooms}
+                  onDownloadCleanlinessChecklist={handleDownloadCleanlinessChecklist}
+                  onOpenCleanlinessChecklistModal={() => setCleanlinessChecklistOpen(true)}
                   recentRoomIds={recentRoomIds}
                 />
               )}
@@ -4273,6 +4337,7 @@ export default function App() {
                       ? () => handleNavigate('sheets')
                       : undefined
                   }
+                  onOpenCleanlinessChecklistModal={() => setCleanlinessChecklistOpen(true)}
                   onNotify={(msg, type) => showToast(msg, type ?? 'success')}
                 />
               )}
@@ -4330,12 +4395,15 @@ export default function App() {
 
               {activeTab === 'signatures' && perms.allowedTabs.includes('signatures') && (
                 <section className="space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                      <h1 className="text-xl font-bold text-slate-900">
+                  <div className="rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50/75 via-white to-white p-5 flex items-start gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white">
+                      <FileSignature className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h1 className="text-lg sm:text-xl font-bold text-slate-900">
                         Pejabat Penandatangan &amp; Tanda Tangan Laporan
                       </h1>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
                         Atur pejabat sekolah beserta stempel QR atau gambar tanda tangan untuk seluruh laporan PDF resmi.
                       </p>
                     </div>
@@ -4459,7 +4527,7 @@ export default function App() {
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
-                <Icon className={`h-5 w-5 ${active ? style.activeIcon : style.idleIcon}`} />
+                <Icon className={`h-5 w-5 ${style.idleIcon}`} />
                 <span className="max-w-full truncate px-0.5 text-[10.5px] font-semibold tracking-tight whitespace-nowrap">
                   {nav.mobileLabel ?? nav.label}
                 </span>
@@ -4476,11 +4544,11 @@ export default function App() {
             aria-expanded={mobileMenuOpen}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 px-1 transition-colors ${
               mobileMenuOpen || isSettingsSubActive || activeTab === 'guide' || activeTab === 'about'
-                ? 'text-[#00529B] bg-blue-50/90 dark:bg-blue-950/60 dark:text-blue-300'
+                ? 'text-rose-700 bg-rose-50/90 border border-rose-200/80 dark:bg-rose-950/60 dark:text-rose-300'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-5 w-5 text-rose-600 dark:text-rose-400" />
             <span className="max-w-full truncate px-0.5 text-[10.5px] font-semibold tracking-tight whitespace-nowrap">
               Menu
             </span>
@@ -4625,6 +4693,14 @@ export default function App() {
           items={items}
           locations={locations}
           settings={settings}
+        />
+
+        <RoomCleanlinessChecklistModal
+          isOpen={cleanlinessChecklistOpen}
+          onClose={() => setCleanlinessChecklistOpen(false)}
+          locations={locations}
+          settings={settings}
+          onNotify={(msg, type) => showToast(msg, type ?? 'success')}
         />
 
         <NotificationDrawer

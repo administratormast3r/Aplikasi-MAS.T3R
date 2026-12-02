@@ -660,7 +660,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                     1 foto siap dikirim ke Drive
                   </span>
                 ) : (
-                  <span className="text-[11px] text-slate-500">Opsional</span>
+                  <span className="text-[11px] text-slate-500">Opsional (maks. 5 MB)</span>
                 )}
               </div>
 

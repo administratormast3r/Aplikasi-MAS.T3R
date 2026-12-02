@@ -49,12 +49,12 @@ const ACCENT_STYLES: Record<
   }
 > = {
   teal: {
-    cardBorder: 'border-blue-200',
-    headerBg: 'bg-blue-50/70 hover:bg-blue-100/60',
-    badge: 'bg-blue-100 text-[#00529B] border border-blue-200',
-    stepNum: 'bg-[#00529B] text-white',
-    pillActive: 'bg-[#00529B] text-white',
-    screenshotBorder: 'border-blue-200 bg-blue-50/30',
+    cardBorder: 'border-teal-200',
+    headerBg: 'bg-teal-50/70 hover:bg-teal-100/60',
+    badge: 'bg-teal-100 text-teal-800 border border-teal-200',
+    stepNum: 'bg-teal-600 text-white',
+    pillActive: 'bg-teal-600 text-white',
+    screenshotBorder: 'border-teal-200 bg-teal-50/30',
   },
   amber: {
     cardBorder: 'border-amber-200',
@@ -65,12 +65,12 @@ const ACCENT_STYLES: Record<
     screenshotBorder: 'border-amber-200 bg-amber-50/30',
   },
   indigo: {
-    cardBorder: 'border-blue-300',
-    headerBg: 'bg-blue-50/80 hover:bg-blue-100/70',
-    badge: 'bg-blue-100 text-[#003B73] border border-blue-300',
-    stepNum: 'bg-[#003B73] text-white',
-    pillActive: 'bg-[#003B73] text-white',
-    screenshotBorder: 'border-blue-200 bg-blue-50/40',
+    cardBorder: 'border-indigo-200',
+    headerBg: 'bg-indigo-50/70 hover:bg-indigo-100/60',
+    badge: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
+    stepNum: 'bg-indigo-600 text-white',
+    pillActive: 'bg-indigo-600 text-white',
+    screenshotBorder: 'border-indigo-200 bg-indigo-50/30',
   },
   purple: {
     cardBorder: 'border-purple-200',
@@ -121,12 +121,12 @@ const ACCENT_STYLES: Record<
     screenshotBorder: 'border-fuchsia-200 bg-fuchsia-50/30',
   },
   cyan: {
-    cardBorder: 'border-sky-200',
-    headerBg: 'bg-sky-50/70 hover:bg-sky-100/60',
-    badge: 'bg-sky-100 text-[#00529B] border border-sky-200',
-    stepNum: 'bg-[#00529B] text-white',
-    pillActive: 'bg-[#00529B] text-white',
-    screenshotBorder: 'border-sky-200 bg-sky-50/30',
+    cardBorder: 'border-cyan-200',
+    headerBg: 'bg-cyan-50/70 hover:bg-cyan-100/60',
+    badge: 'bg-cyan-100 text-cyan-800 border border-cyan-200',
+    stepNum: 'bg-cyan-600 text-white',
+    pillActive: 'bg-cyan-600 text-white',
+    screenshotBorder: 'border-cyan-200 bg-cyan-50/30',
   },
 };
 

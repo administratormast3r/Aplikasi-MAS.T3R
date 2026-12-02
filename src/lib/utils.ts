@@ -181,14 +181,6 @@ export function generateNextItemCode(
   return { code: candidate, nextCounter: seq };
 }
 
-export function generateItemCode(
-  existingCodes: string[],
-  customPrefix?: string,
-  currentCounter = 0
-): string {
-  return generateNextItemCode(existingCodes, customPrefix, currentCounter).code;
-}
-
 export function generateNextRoomCode(
   existingCodes: string[],
   customPrefix?: string,
@@ -243,11 +235,33 @@ export function extractHighestSequentialNumber(
   return maxSeq;
 }
 
+export const MAX_PHOTO_SIZE_MB = 5;
+
+export function validateImageFileSize(
+  file: File,
+  maxMb = MAX_PHOTO_SIZE_MB
+): { ok: boolean; message?: string } {
+  const maxBytes = maxMb * 1024 * 1024;
+  if (file.size > maxBytes) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    return {
+      ok: false,
+      message: `Ukuran file foto melebihi batas (maksimal ${maxMb} MB). File yang Anda pilih berukuran ${sizeMb} MB. Silakan pilih foto dengan ukuran lebih kecil.`,
+    };
+  }
+  return { ok: true };
+}
+
 export async function compressImageFile(
   file: File,
   maxDimension = 800,
-  quality = 0.78
+  quality = 0.78,
+  maxMb = MAX_PHOTO_SIZE_MB
 ): Promise<string> {
+  const check = validateImageFileSize(file, maxMb);
+  if (!check.ok) {
+    throw new Error(check.message);
+  }
   return new Promise((resolve, reject) => {
     const canUseObjectUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
     const decodeSource = (src: string, revoke?: () => void) => {

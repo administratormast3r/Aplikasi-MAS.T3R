@@ -511,14 +511,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Total Semua Aset di Semua Ruangan Banner (#13) */}
       <section
         aria-label="Total Semua Aset di Semua Ruangan"
-        className="rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-gradient-to-r from-blue-50/90 via-white to-sky-50/80 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-2xs"
+        className="rounded-2xl border border-sky-200 dark:border-sky-800 bg-gradient-to-r from-sky-50/90 via-white to-cyan-50/80 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-2xs"
       >
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#00529B] text-white shadow-sm">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-sm">
             <Package className="h-6 w-6" />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#00529B] dark:text-blue-300">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
               Total Semua Aset di Semua Ruangan
             </p>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -526,8 +526,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {totalUnits.toLocaleString('id-ID')} unit
               </span>
               <span className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
-                (<strong className="font-mono-tabular text-[#00529B] dark:text-blue-300">{items.length}</strong> jenis barang) tersebar di{' '}
-                <strong className="font-mono-tabular text-blue-700 dark:text-blue-300">
+                (<strong className="font-mono-tabular text-sky-700 dark:text-sky-300">{items.length}</strong> jenis barang) tersebar di{' '}
+                <strong className="font-mono-tabular text-cyan-700 dark:text-cyan-300">
                   {activeRoomsCount}
                 </strong>{' '}
                 dari {locations.length} ruangan
@@ -544,7 +544,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate(canOpenAssets ? 'items' : 'reports')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 text-xs font-bold text-white hover:bg-[#003B73] transition-colors"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-700 transition-colors"
           >
             <span>{canOpenAssets ? 'Lihat Semua Aset' : 'Lihat Laporan'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -553,7 +553,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('locations')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-slate-800 px-3.5 text-xs font-semibold text-[#00529B] dark:text-blue-200 hover:bg-blue-50 transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-sky-200 dark:border-sky-700 bg-white dark:bg-slate-800 px-3.5 text-xs font-semibold text-sky-800 dark:text-sky-200 hover:bg-sky-50 transition-colors"
             >
               <Building2 className="h-3.5 w-3.5" />
               <span>Per Ruangan</span>
@@ -567,26 +567,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         aria-label="Ringkasan Eksekutif Sarpras"
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
       >
-        {/* 1. Total Nilai Aset */}
+        {/* 1. Total Nilai Aset (Indigo) */}
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 text-left hover:border-[#00529B] dark:hover:border-blue-500 transition-colors"
+          className="group relative overflow-hidden rounded-2xl border border-indigo-200/80 dark:border-slate-800 bg-gradient-to-br from-indigo-50/45 via-white to-white dark:from-slate-900 dark:to-slate-900 p-4 sm:p-5 text-left hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors"
         >
-          <div className="absolute inset-x-0 top-0 h-1 bg-[#00529B]" />
+          <div className="absolute inset-x-0 top-0 h-1 bg-indigo-600" />
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-indigo-900 dark:text-indigo-200">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800">
                 <Wallet className="h-4 w-4" />
               </span>
               <span>Total Nilai Aset</span>
             </span>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#00529B] group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="h-4 w-4 text-indigo-400 group-hover:text-indigo-700 group-hover:translate-x-0.5 transition-all" />
           </div>
           <p className="mt-3.5 font-mono-tabular text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 truncate">
             {formatRupiah(totalAssetValue)}
           </p>
-          <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-2.5 pt-2.5 border-t border-indigo-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>
               <strong className="font-mono-tabular text-slate-800 dark:text-slate-200">
                 {totalUnits}
@@ -594,7 +594,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               unit{legacyItemsCount > 0 ? ` (${legacyItemsCount} lama)` : ''}
             </span>
             <span>
-              <strong className="font-mono-tabular text-[#00529B] dark:text-blue-300">
+              <strong className="font-mono-tabular text-indigo-700 dark:text-indigo-300">
                 {items.length}
               </strong>{' '}
               jenis aset
@@ -602,39 +602,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </button>
 
-        {/* 2. Aset Kategori Rusak */}
+        {/* 2. Aset Kategori Rusak (Rose Frame + Semantic Value) */}
         <button
           type="button"
           onClick={canOpenAssets ? onViewDamagedItems : () => onNavigate('reports')}
-          className={`group relative overflow-hidden rounded-2xl border bg-white dark:bg-slate-900 p-4 sm:p-5 text-left transition-colors ${
-            damagedCount > 0
-              ? 'border-slate-200 dark:border-slate-800 hover:border-rose-400 dark:hover:border-rose-500'
-              : 'border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-500'
-          }`}
+          className="group relative overflow-hidden rounded-2xl border border-rose-200/80 dark:border-slate-800 bg-gradient-to-br from-rose-50/45 via-white to-white dark:from-slate-900 dark:to-slate-900 p-4 sm:p-5 text-left hover:border-rose-400 dark:hover:border-rose-500 transition-colors"
         >
-          <div
-            className={`absolute inset-x-0 top-0 h-1 ${
-              damagedCount > 0 ? 'bg-rose-600' : 'bg-emerald-600'
-            }`}
-          />
+          <div className="absolute inset-x-0 top-0 h-1 bg-rose-600" />
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
-                  damagedCount > 0
-                    ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border-rose-200/70 dark:border-rose-800'
-                    : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800'
-                }`}
-              >
+            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-rose-900 dark:text-rose-200">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border-rose-200/80 dark:border-rose-800">
                 <ShieldAlert className="h-4 w-4" />
               </span>
               <span>Aset Kategori Rusak</span>
             </span>
-            <ArrowRight
-              className={`h-4 w-4 text-slate-400 group-hover:translate-x-0.5 transition-all ${
-                damagedCount > 0 ? 'group-hover:text-rose-600' : 'group-hover:text-emerald-600'
-              }`}
-            />
+            <ArrowRight className="h-4 w-4 text-rose-400 group-hover:text-rose-600 group-hover:translate-x-0.5 transition-all" />
           </div>
           <div className="mt-3.5 flex items-baseline gap-2">
             <p
@@ -650,7 +632,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ({damagedUnits} unit)
             </span>
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="mt-2.5 pt-2.5 border-t border-rose-100/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 truncate">
             <span>
               Ringan:{' '}
               <strong className="font-mono-tabular text-orange-700 dark:text-orange-300">
@@ -667,31 +649,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </button>
 
-        {/* 3. Jadwal Perawatan */}
+        {/* 3. Jadwal Perawatan (Amber Frame + Semantic Value) */}
         <button
           type="button"
           onClick={canOpenAssets ? onOpenNotifications : () => onNavigate('reports')}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 text-left hover:border-amber-400 dark:hover:border-amber-500 transition-colors"
+          className="group relative overflow-hidden rounded-2xl border border-amber-200/80 dark:border-slate-800 bg-gradient-to-br from-amber-50/45 via-white to-white dark:from-slate-900 dark:to-slate-900 p-4 sm:p-5 text-left hover:border-amber-400 dark:hover:border-amber-500 transition-colors"
         >
-          <div
-            className={`absolute inset-x-0 top-0 h-1 ${
-              dueItems.length > 0 ? 'bg-amber-500' : 'bg-emerald-600'
-            }`}
-          />
+          <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" />
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
-                  dueItems.length > 0
-                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 border-amber-200/70 dark:border-amber-800'
-                    : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-800'
-                }`}
-              >
+            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800">
                 <Wrench className="h-4 w-4" />
               </span>
               <span>Jadwal Perawatan</span>
             </span>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="h-4 w-4 text-amber-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all" />
           </div>
           <div className="mt-3.5 flex items-baseline gap-2">
             <p
@@ -709,7 +681,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             )}
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="mt-2.5 pt-2.5 border-t border-amber-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 truncate">
             <span>
               Terlambat:{' '}
               <strong className="font-mono-tabular text-rose-700 dark:text-rose-300">
@@ -729,28 +701,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </button>
 
-        {/* 4. Lokasi Ruangan */}
+        {/* 4. Lokasi Ruangan (Teal) */}
         <button
           type="button"
           onClick={() => onNavigate(canOpenAssets ? 'locations' : 'reports')}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 text-left hover:border-blue-400 dark:hover:border-blue-500 transition-colors"
+          className="group relative overflow-hidden rounded-2xl border border-teal-200/80 dark:border-slate-800 bg-gradient-to-br from-teal-50/45 via-white to-white dark:from-slate-900 dark:to-slate-900 p-4 sm:p-5 text-left hover:border-teal-400 dark:hover:border-teal-500 transition-colors"
         >
-          <div className="absolute inset-x-0 top-0 h-1 bg-blue-600" />
+          <div className="absolute inset-x-0 top-0 h-1 bg-teal-600" />
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+            <span className="inline-flex items-center gap-2.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800">
                 <Building2 className="h-4 w-4" />
               </span>
               <span>Lokasi &amp; Ruangan</span>
             </span>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#00529B] group-hover:translate-x-0.5 transition-all" />
+            <ArrowRight className="h-4 w-4 text-teal-400 group-hover:text-teal-700 group-hover:translate-x-0.5 transition-all" />
           </div>
           <p className="mt-3.5 font-mono-tabular text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
             {locations.length} ruangan
           </p>
-          <div className="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-2.5 pt-2.5 border-t border-teal-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>
-              <strong className="font-mono-tabular text-[#00529B] dark:text-blue-300">
+              <strong className="font-mono-tabular text-teal-700 dark:text-teal-300">
                 {activeRoomsCount}
               </strong>{' '}
               terisi aset
@@ -765,10 +737,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       </section>
 
-      {/* Ringkasan Kondisi Kesehatan Aset */}
+      {/* Ringkasan Kondisi Kesehatan Aset (Emerald Framing) */}
       <section
         aria-label="Ringkasan Kesehatan Kondisi Aset Sekolah"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+        className="rounded-2xl border border-emerald-200/80 dark:border-slate-800 bg-gradient-to-br from-emerald-50/35 via-white to-white dark:from-slate-900 dark:to-slate-900 p-5 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -805,7 +777,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onNavigate(canOpenAssets ? 'items' : 'reports');
               }
             }}
-            className="inline-flex min-h-[36px] items-center gap-1.5 self-start sm:self-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex min-h-[36px] items-center gap-1.5 self-start sm:self-auto rounded-xl border border-emerald-200 dark:border-slate-700 bg-emerald-50/70 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0 transition-colors"
           >
             <span>{canOpenAssets ? 'Lihat Daftar Aset' : 'Buka Laporan'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -987,13 +959,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Visual Analytics Section (Donut & Distribution Charts) */}
+      {/* Visual Analytics Section (Donut Violet & Distribution Chart Blue) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Donut Chart: Asset Condition Health */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+        {/* Donut Chart: Asset Condition Health (Violet Accent) */}
+        <div className="lg:col-span-5 rounded-2xl border border-violet-200/80 dark:border-slate-800 bg-gradient-to-br from-violet-50/40 via-white to-white dark:from-slate-900 dark:to-slate-900 p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-violet-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
                 <PieChart className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -1009,7 +981,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('items')}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                className="rounded-lg border border-violet-200 dark:border-slate-700 bg-violet-50/80 dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
                 Detail
               </button>
@@ -1101,11 +1073,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
 
-        {/* Horizontal Bar Chart: Asset Distribution */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+        {/* Horizontal Bar Chart: Asset Distribution (Tarakanita Blue Accent) */}
+        <div className="lg:col-span-7 rounded-2xl border border-blue-200/80 dark:border-slate-800 bg-gradient-to-br from-blue-50/40 via-white to-white dark:from-slate-900 dark:to-slate-900 p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-blue-100 dark:border-slate-800 pb-3">
             <div className="flex items-start gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 mt-0.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 border border-blue-200 dark:border-blue-800 mt-0.5">
                 <BarChart3 className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -1251,19 +1223,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Actionable Operational Split: Alerts & Top Room Valuations */}
+      {/* Actionable Operational Split: Alerts (Amber/Rose) & Top Room Valuations (Teal) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Prioritas Perhatian: Servis & Aset Rusak */}
-        <section className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-            <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 text-xs font-bold w-full sm:w-auto">
+        <section
+          className={`lg:col-span-6 rounded-2xl border p-4 sm:p-5 ${
+            alertTab === 'maintenance'
+              ? 'border-amber-200/80 bg-gradient-to-br from-amber-50/35 via-white to-white dark:border-slate-800 dark:from-slate-900 dark:to-slate-900'
+              : 'border-rose-200/80 bg-gradient-to-br from-rose-50/35 via-white to-white dark:border-slate-800 dark:from-slate-900 dark:to-slate-900'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-100/80 dark:border-slate-800 pb-3.5">
+            <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 text-xs font-bold w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setAlertTab('maintenance')}
                 className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 transition-colors whitespace-nowrap ${
                   alertTab === 'maintenance'
                     ? 'bg-amber-500 text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-700'
                 }`}
               >
                 <Wrench className="h-3.5 w-3.5 shrink-0" />
@@ -1275,7 +1253,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 className={`inline-flex min-h-[40px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 transition-colors whitespace-nowrap ${
                   alertTab === 'damaged'
                     ? 'bg-rose-600 text-white'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-slate-700'
                 }`}
               >
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
@@ -1287,7 +1265,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={alertTab === 'maintenance' ? onOpenNotifications : onViewDamagedItems}
-                className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 self-start sm:self-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+                className="inline-flex min-h-[40px] sm:min-h-[34px] items-center gap-1 self-start sm:self-auto rounded-lg border border-amber-200 dark:border-slate-700 bg-amber-50/70 dark:bg-slate-800 px-3 text-xs font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-700 whitespace-nowrap"
               >
                 <span>Kelola Semua</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1489,12 +1467,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </section>
 
-        {/* Ringkasan Ruangan dengan Nilai & Mini Health Bar */}
-        <section className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-3">
+        {/* Ringkasan Ruangan dengan Nilai & Mini Health Bar (Teal Accent) */}
+        <section className="lg:col-span-6 rounded-2xl border border-teal-200/80 dark:border-slate-800 bg-gradient-to-br from-teal-50/35 via-white to-white dark:from-slate-900 dark:to-slate-900 p-5 flex flex-col justify-between gap-3">
           <div>
-            <div className="flex items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+            <div className="flex items-center justify-between gap-4 border-b border-teal-100 dark:border-slate-800 pb-3.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
                   <Building2 className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -1509,7 +1487,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate(canOpenAssets ? 'locations' : 'reports')}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-teal-200 dark:border-slate-700 bg-teal-50/80 dark:bg-slate-800 px-3 text-xs font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
                 <span>{canOpenAssets ? 'Semua Lokasi' : 'Lihat Laporan'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1610,14 +1588,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       </div>
 
-      {/* Tabel Pemantauan Status Perawatan Aset (Overdue / Due Soon / Aman) */}
+      {/* Tabel Pemantauan Status Perawatan Aset (Indigo Framing) */}
       <section
         aria-label="Tabel Pemantauan Status Perawatan"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+        className="rounded-2xl border border-indigo-200/80 dark:border-slate-800 bg-gradient-to-br from-indigo-50/35 via-white to-white dark:from-slate-900 dark:to-slate-900 p-5 space-y-4"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-indigo-100 dark:border-slate-800 pb-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
               <Wrench className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -1641,7 +1619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 setShowAllMaintenanceRows(false);
               }}
               aria-label="Filter ruangan pada tabel pemantauan perawatan"
-              className="min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-[#00529B] focus:outline-none"
+              className="min-h-[38px] rounded-xl border border-indigo-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-indigo-500 focus:outline-none"
             >
               <option value="ALL">Semua Ruangan ({locations.length})</option>
               {locations.map((loc) => (
@@ -1655,7 +1633,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onViewMaintenanceStatus(maintenanceTableFilter)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 text-xs font-bold text-white hover:bg-[#003B73] whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white hover:bg-indigo-700 whitespace-nowrap"
               >
                 <span>Buka di Daftar Aset</span>
                 <ArrowRight className="h-3.5 w-3.5" />

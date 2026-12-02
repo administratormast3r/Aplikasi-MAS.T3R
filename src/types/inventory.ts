@@ -33,16 +33,6 @@ export interface StoredUserRecord extends UserProfile {
   passwordHash?: string;
 }
 
-export interface RoleInvite {
-  id: string;
-  email: string;
-  displayName: string;
-  role: AssignedRole;
-  invitedBy: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export type TabView =
   | 'home'
   | 'items'

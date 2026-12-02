@@ -33,12 +33,6 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg',
-              sizes: '1024x1024',
-              type: 'image/jpeg',
-              purpose: 'any',
-            },
-            {
               src: '/pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',

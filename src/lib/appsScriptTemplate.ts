@@ -119,7 +119,7 @@ function ensureSheet_(ss, name) {
 
   var candidates = name === TAB_USERS
     ? [TAB_USERS, 'Users', 'User', 'Daftar Pengguna', 'Daftar_Pengguna']
-    : (name === TAB_ITEMS ? [TAB_ITEMS, 'Barang'] : [name]);
+    : (name === TAB_ITEMS ? [TAB_ITEMS, 'Barang', 'Inventaris'] : [name]);
   var sh = findSheetByNames_(ss, candidates);
   if (sh) {
     try {
@@ -128,16 +128,16 @@ function ensureSheet_(ss, name) {
         SpreadsheetApp.flush();
       }
     } catch (renameTabErr) {
-      // Jika rename gagal (mis. tab lama terkunci), akan ditangani di bawah
+      // Jika rename gagal, gunakan tab yang ditemukan
     }
-    var verified = ss.getSheetByName(name);
+    var verified = ss.getSheetByName(name) || sh;
     if (verified) {
       try {
         if (typeof verified.isSheetHidden === 'function' && verified.isSheetHidden()) {
           verified.showSheet();
         }
       } catch (showVerifiedErr) {
-        // Abaikan jika gagal menampilkan tab
+        // Abaikan
       }
       return verified;
     }

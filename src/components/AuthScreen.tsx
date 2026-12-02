@@ -61,7 +61,7 @@ interface AuthScreenProps {
     email: string;
     password: string;
     phoneNumber?: string;
-  }) => Promise<StoredUserRecord>;
+  }) => Promise<{ user: StoredUserRecord; syncError?: string }>;
   onConnectSpreadsheet: (payload: {
     spreadsheetId: string | null;
     appsScriptUrl: string | null;
@@ -231,16 +231,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
     setBusy(true);
     try {
-      const created = await onRegisterUser({
+      const regRes = await onRegisterUser({
         displayName: displayName.trim(),
         email: email.trim().toLowerCase(),
         password,
         phoneNumber: phoneNumber.trim(),
       });
-      await onLoginSuccess(created);
-      setInfoMsg(
-        'Akun berhasil didaftarkan. Menunggu penetapan Role oleh Admin di tab Pengguna Spreadsheet / AppSheet.'
-      );
+      await onLoginSuccess(regRes.user);
+      if (regRes.syncError) {
+        setErrorMsg(
+          `Akun terdaftar di perangkat ini, namun gagal otomatis masuk ke tab Pengguna Google Sheets: ${regRes.syncError}`
+        );
+      } else {
+        setInfoMsg(
+          'Akun berhasil didaftarkan. Menunggu penetapan Role oleh Admin di tab Pengguna Spreadsheet / AppSheet.'
+        );
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Gagal mendaftarkan akun.'

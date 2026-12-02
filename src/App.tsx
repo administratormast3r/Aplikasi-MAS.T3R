@@ -120,7 +120,11 @@ import {
   pullDatabaseViaAppsScript,
   pushDatabaseViaAppsScript,
 } from './lib/appsScriptTemplate';
-import { clearWorkspaceAccessToken, getAccessToken } from './lib/googleAuth';
+import {
+  clearWorkspaceAccessToken,
+  getAccessToken,
+  requestGoogleWorkspaceToken,
+} from './lib/googleAuth';
 import {
   clearStoredSession,
   createUserRecord,
@@ -200,6 +204,43 @@ function dedupeUsersByUid(list: StoredUserRecord[]): StoredUserRecord[] {
     map.set(user.uid, user);
   }
   return Array.from(map.values());
+}
+
+function mergeStartupUsers(
+  localUsers: StoredUserRecord[],
+  pulledUsers: StoredUserRecord[],
+  lastSyncedAt: string | null | undefined,
+  activeSessionUid?: string | null
+): { users: StoredUserRecord[]; hasUnsyncedLocal: boolean } {
+  if (pulledUsers.length === 0) {
+    return {
+      users: dedupeUsersByUid(localUsers),
+      hasUnsyncedLocal: localUsers.length > 0,
+    };
+  }
+  const merged = [...pulledUsers];
+  const pulledUids = new Set(pulledUsers.map((u) => u.uid));
+  const pulledEmails = new Set(
+    pulledUsers.map((u) => u.email.trim().toLowerCase())
+  );
+  let hasUnsyncedLocal = false;
+
+  for (const localUser of localUsers) {
+    const emailLower = localUser.email.trim().toLowerCase();
+    const existsInPulled =
+      pulledUids.has(localUser.uid) || pulledEmails.has(emailLower);
+    const isCurrentSessionUser =
+      Boolean(activeSessionUid) && localUser.uid === activeSessionUid;
+    const isNewerThanLastSync =
+      !lastSyncedAt ||
+      (Boolean(localUser.updatedAt) && localUser.updatedAt > lastSyncedAt);
+    if (!existsInPulled && (isNewerThanLastSync || isCurrentSessionUser)) {
+      merged.push(localUser);
+      hasUnsyncedLocal = true;
+    }
+  }
+
+  return { users: dedupeUsersByUid(merged), hasUnsyncedLocal };
 }
 
 function mergePulledSettings(
@@ -463,7 +504,8 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3800);
+    const duration = toast.type === 'error' ? 10000 : 4200;
+    const timer = window.setTimeout(() => setToast(null), duration);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -581,7 +623,13 @@ export default function App() {
                     ? pulled.maintenanceLogs
                     : data.maintenanceLogs
                 );
-                const nextUsers = dedupeUsersByUid(pulledHasUsers ? pulled.users : data.users);
+                const userMerge = mergeStartupUsers(
+                  data.users,
+                  pulled.users,
+                  mergedSettings.lastSyncedAt,
+                  getStoredSession()?.uid ?? null
+                );
+                const nextUsers = userMerge.users;
                 const merged = mergePulledSettings(mergedSettings, pulled.settingsPatch);
                 const nextSettings = syncCountersWithData(
                   {
@@ -604,11 +652,46 @@ export default function App() {
                   users: nextUsers,
                 });
                 if (!mounted) return;
+                latestSyncRef.current = {
+                  settings: nextSettings,
+                  locations: nextLocs,
+                  items: nextItems,
+                  maintenanceLogs: nextLogs,
+                  users: nextUsers,
+                  hasPendingSync: userMerge.hasUnsyncedLocal,
+                };
                 setSettings(nextSettings);
                 setLocations(nextLocs);
                 setItems(nextItems);
                 setMaintenanceLogs(nextLogs);
                 setUsers(nextUsers);
+                if (userMerge.hasUnsyncedLocal) {
+                  setHasPendingSync(true);
+                  if (isValidAppsScriptUrl(nextSettings.appsScriptUrl || '')) {
+                    pushDatabaseViaAppsScript(nextSettings.appsScriptUrl!, {
+                      settings: nextSettings,
+                      locations: nextLocs,
+                      items: nextItems,
+                      maintenanceLogs: nextLogs,
+                      users: nextUsers,
+                    })
+                      .then((pushRes) => {
+                        if (!mounted || pushRes.targetMismatch) return;
+                        const syncedCfg: AppSettings = {
+                          ...nextSettings,
+                          lastSyncedAt: pushRes.syncedAt,
+                        };
+                        saveSettingsDB(syncedCfg).catch(() => {});
+                        setSettings(syncedCfg);
+                        latestSyncRef.current.settings = syncedCfg;
+                        latestSyncRef.current.hasPendingSync = false;
+                        setHasPendingSync(false);
+                      })
+                      .catch(() => {
+                        // Keep hasPendingSync = true so user sees sync banner
+                      });
+                  }
+                }
               }
             } else if (mergedSettings.spreadsheetId && data.users.length === 0) {
               const pubUsers = await readPublicUsersFromSpreadsheet(mergedSettings.spreadsheetId);
@@ -813,6 +896,11 @@ export default function App() {
 
       if (hasScript) {
         const res = await pushDatabaseViaAppsScript(scriptUrl, snapshot);
+        if (res.targetMismatch) {
+          throw new Error(
+            `URL Apps Script terhubung ke Spreadsheet "${res.spreadsheetTitle}" (${res.spreadsheetId}), berbeda dengan Link Spreadsheet yang tersimpan (${targetSheetId}). Periksa pengaturan di menu Kelola Database.`
+          );
+        }
         const updatedSettings: AppSettings = {
           ...snapshot.settings,
           spreadsheetId: res.spreadsheetId || targetSheetId,
@@ -826,10 +914,14 @@ export default function App() {
           spreadsheetTitle: updatedSettings.spreadsheetTitle ?? null,
           appsScriptUrl: updatedSettings.appsScriptUrl ?? null,
         });
+        latestSyncRef.current.settings = updatedSettings;
         setSettings(updatedSettings);
         setHasPendingSync(false);
         if (!options?.silent) {
-          showToast('Seluruh data berhasil dikirim ke Google Spreadsheet!');
+          const userCount = res.counts?.users ?? snapshot.users.length;
+          showToast(
+            `Seluruh data (${userCount} pengguna, ${snapshot.locations.length} ruangan, ${snapshot.items.length} aset) berhasil dikirim ke Google Spreadsheet!`
+          );
         }
         return true;
       }
@@ -848,11 +940,15 @@ export default function App() {
         const dedupedItems = dedupeById(res.updatedItems);
         await saveSettingsDB(updatedSettings);
         await saveItemsBatchDB(dedupedItems);
+        latestSyncRef.current.settings = updatedSettings;
+        latestSyncRef.current.items = dedupedItems;
         setSettings(updatedSettings);
         setItems(dedupedItems);
         setHasPendingSync(false);
         if (!options?.silent) {
-          showToast('Seluruh data berhasil dikirim ke Google Spreadsheet & Drive!');
+          showToast(
+            `Seluruh data (${res.userCount} pengguna, ${snapshot.locations.length} ruangan, ${dedupedItems.length} aset) berhasil dikirim ke Google Spreadsheet!`
+          );
         }
         return true;
       }
@@ -950,14 +1046,15 @@ export default function App() {
       const nextUsers = dedupeUsersByUid(
         users.map((u) => (u.uid === targetUser.uid ? targetUser : u))
       );
+      latestSyncRef.current.users = nextUsers;
       setUsers(nextUsers);
       try {
         await pushSnapshotToSpreadsheet(
           {
-            settings,
-            locations,
-            items,
-            maintenanceLogs,
+            settings: latestSyncRef.current.settings,
+            locations: latestSyncRef.current.locations,
+            items: latestSyncRef.current.items,
+            maintenanceLogs: latestSyncRef.current.maintenanceLogs,
             users: nextUsers,
           },
           { silent: true }
@@ -993,25 +1090,46 @@ export default function App() {
     });
     await saveUserDB(adminRecord);
     const nextUsers = dedupeUsersByUid([adminRecord, ...users]);
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
     setStoredSession(adminRecord);
     setSessionUid(adminRecord.uid);
+    const hasSheetConfig = Boolean(
+      latestSyncRef.current.settings.spreadsheetId ||
+        isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || '')
+    );
+    let syncWarning: string | null = null;
     try {
       const synced = await pushSnapshotToSpreadsheet(
         {
-          settings,
-          locations,
-          items,
-          maintenanceLogs,
+          settings: latestSyncRef.current.settings,
+          locations: latestSyncRef.current.locations,
+          items: latestSyncRef.current.items,
+          maintenanceLogs: latestSyncRef.current.maintenanceLogs,
           users: nextUsers,
         },
         { silent: true }
       );
-      if (!synced && settings.spreadsheetId) setHasPendingSync(true);
-    } catch {
+      if (!synced && hasSheetConfig) {
+        setHasPendingSync(true);
+        syncWarning =
+          'URL Apps Script Web App belum diisi sehingga akun Admin belum masuk ke tab Pengguna Google Sheets.';
+      }
+    } catch (err) {
       markDirtyOrPush();
+      syncWarning =
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim akun Admin ke Google Sheets.';
     }
-    showToast(`Akun Admin "${adminRecord.displayName}" berhasil dibuat.`);
+    if (syncWarning) {
+      showToast(
+        `Akun Admin "${adminRecord.displayName}" dibuat di aplikasi, tetapi belum masuk ke Spreadsheet: ${syncWarning}`,
+        'error'
+      );
+    } else {
+      showToast(`Akun Admin "${adminRecord.displayName}" berhasil dibuat.`);
+    }
   };
 
   const handleRegisterUser = async (payload: {
@@ -1019,7 +1137,7 @@ export default function App() {
     email: string;
     password: string;
     phoneNumber?: string;
-  }): Promise<StoredUserRecord> => {
+  }): Promise<{ user: StoredUserRecord; syncError?: string }> => {
     const cleanEmail = payload.email.trim().toLowerCase();
     if (users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
       throw new Error('Alamat email tersebut sudah terdaftar di sistem.');
@@ -1034,25 +1152,40 @@ export default function App() {
     });
     await saveUserDB(newUser);
     const nextUsers = dedupeUsersByUid([...users, newUser]);
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
     setStoredSession(newUser);
     setSessionUid(newUser.uid);
+
+    const hasSheetConfig = Boolean(
+      latestSyncRef.current.settings.spreadsheetId ||
+        isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || '')
+    );
+    let syncError: string | undefined;
     try {
       const synced = await pushSnapshotToSpreadsheet(
         {
-          settings,
-          locations,
-          items,
-          maintenanceLogs,
+          settings: latestSyncRef.current.settings,
+          locations: latestSyncRef.current.locations,
+          items: latestSyncRef.current.items,
+          maintenanceLogs: latestSyncRef.current.maintenanceLogs,
           users: nextUsers,
         },
         { silent: true }
       );
-      if (!synced && settings.spreadsheetId) setHasPendingSync(true);
-    } catch {
+      if (!synced && hasSheetConfig) {
+        setHasPendingSync(true);
+        syncError =
+          'URL Apps Script Web App belum aktif di Spreadsheet ini sehingga pendaftaran baru tersimpan di perangkat ini saja.';
+      }
+    } catch (err) {
       markDirtyOrPush();
+      syncError =
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim pendaftaran pengguna ke Google Spreadsheet.';
     }
-    return newUser;
+    return { user: newUser, syncError };
   };
 
   const handleConnectSpreadsheetFromAuth = async (payload: {
@@ -1106,6 +1239,14 @@ export default function App() {
       }
     }
 
+    const pulledEmails = new Set(pulledUsers.map((u) => u.email.trim().toLowerCase()));
+    const pulledUids = new Set(pulledUsers.map((u) => u.uid));
+    const localOnlyUsers = users.filter(
+      (u) => !pulledUids.has(u.uid) && !pulledEmails.has(u.email.trim().toLowerCase())
+    );
+    const hasUnsyncedUsers = localOnlyUsers.length > 0;
+    const finalUsers = dedupeUsersByUid([...pulledUsers, ...localOnlyUsers]);
+
     const merged = mergePulledSettings(settings, pulledSettingsPatch);
     const nextSettings = syncCountersWithData(
       {
@@ -1113,7 +1254,9 @@ export default function App() {
         spreadsheetId: resolvedId,
         spreadsheetTitle: resolvedTitle || null,
         appsScriptUrl: payload.appsScriptUrl || merged.appsScriptUrl || null,
-        lastSyncedAt: new Date().toISOString(),
+        lastSyncedAt: hasUnsyncedUsers
+          ? merged.lastSyncedAt ?? null
+          : new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },
       pulledLocations,
@@ -1127,7 +1270,7 @@ export default function App() {
       locations: pulledLocations,
       items: pulledItems,
       maintenanceLogs: pulledLogs,
-      users: pulledUsers,
+      users: finalUsers,
     };
 
     await restoreFullBackupDB(backupPayload);
@@ -1137,14 +1280,39 @@ export default function App() {
       appsScriptUrl: nextSettings.appsScriptUrl ?? null,
     });
 
+    latestSyncRef.current = {
+      settings: nextSettings,
+      locations: pulledLocations,
+      items: pulledItems,
+      maintenanceLogs: pulledLogs,
+      users: finalUsers,
+      hasPendingSync: hasUnsyncedUsers,
+    };
     setSettings(nextSettings);
     setLocations(pulledLocations);
     setItems(pulledItems);
     setMaintenanceLogs(pulledLogs);
-    setUsers(pulledUsers);
-    setHasPendingSync(false);
+    setUsers(finalUsers);
+    setHasPendingSync(hasUnsyncedUsers);
 
-    return { userCount: pulledUsers.length };
+    if (hasUnsyncedUsers && isValidAppsScriptUrl(nextSettings.appsScriptUrl || '')) {
+      try {
+        await pushSnapshotToSpreadsheet(
+          {
+            settings: nextSettings,
+            locations: pulledLocations,
+            items: pulledItems,
+            maintenanceLogs: pulledLogs,
+            users: finalUsers,
+          },
+          { silent: true }
+        );
+      } catch {
+        // Keep hasPendingSync = true
+      }
+    }
+
+    return { userCount: finalUsers.length };
   };
 
   const handleDisconnectSpreadsheetFromAuth = async (): Promise<void> => {
@@ -1231,13 +1399,54 @@ export default function App() {
 
   // ==================== USER MANAGEMENT HANDLERS ====================
 
+  const syncUpdatedUsersToSheet = async (
+    nextUsers: StoredUserRecord[]
+  ): Promise<{ syncedToSheet: boolean; syncError?: string }> => {
+    const snap = latestSyncRef.current;
+    const hasScript = isValidAppsScriptUrl(snap.settings.appsScriptUrl || '');
+    const hasTarget = Boolean(snap.settings.spreadsheetId) || hasScript;
+    if (!hasTarget) {
+      return { syncedToSheet: false };
+    }
+    try {
+      const synced = await pushSnapshotToSpreadsheet(
+        {
+          settings: snap.settings,
+          locations: snap.locations,
+          items: snap.items,
+          maintenanceLogs: snap.maintenanceLogs,
+          users: nextUsers,
+        },
+        { silent: true }
+      );
+      if (!synced) {
+        setHasPendingSync(true);
+        return {
+          syncedToSheet: false,
+          syncError:
+            'Data akun tersimpan di perangkat, namun belum bisa dikirim otomatis ke tab Pengguna karena URL Apps Script Web App belum diisi atau izin Google Sheets belum aktif.',
+        };
+      }
+      return { syncedToSheet: true };
+    } catch (err) {
+      markDirtyOrPush(snap.settings);
+      return {
+        syncedToSheet: false,
+        syncError:
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengirim data pengguna ke Google Spreadsheet.',
+      };
+    }
+  };
+
   const handleCreateUser = async (payload: {
     displayName: string;
     email: string;
     password: string;
     phoneNumber?: string;
     role: AssignedRole;
-  }) => {
+  }): Promise<{ syncedToSheet: boolean; syncError?: string }> => {
     const cleanEmail = payload.email.trim().toLowerCase();
     if (users.some((u) => u.email.trim().toLowerCase() === cleanEmail)) {
       throw new Error(`Email ${cleanEmail} sudah terdaftar.`);
@@ -1252,18 +1461,9 @@ export default function App() {
     });
     await saveUserDB(newUser);
     const nextUsers = dedupeUsersByUid([...users, newUser]);
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    try {
-      const synced = await pushSnapshotToSpreadsheet(
-        { settings, locations, items, maintenanceLogs, users: nextUsers },
-        { silent: true }
-      );
-      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
-        setHasPendingSync(true);
-      }
-    } catch {
-      markDirtyOrPush();
-    }
+    return await syncUpdatedUsersToSheet(nextUsers);
   };
 
   const handleUpdateUser = async (
@@ -1275,7 +1475,7 @@ export default function App() {
       role: UserRole;
       status: UserStatus;
     }
-  ) => {
+  ): Promise<{ syncedToSheet: boolean; syncError?: string }> => {
     if (!perms.canManageUsers) {
       throw new Error('Hanya Admin yang dapat mengubah data akun pengguna.');
     }
@@ -1319,18 +1519,9 @@ export default function App() {
     const nextUsers = dedupeUsersByUid(
       users.map((u) => (u.uid === uid ? updatedUser : u))
     );
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    try {
-      const synced = await pushSnapshotToSpreadsheet(
-        { settings, locations, items, maintenanceLogs, users: nextUsers },
-        { silent: true }
-      );
-      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
-        setHasPendingSync(true);
-      }
-    } catch {
-      markDirtyOrPush();
-    }
+    return await syncUpdatedUsersToSheet(nextUsers);
   };
 
   const handleUpdateOwnProfile = async (updates: {
@@ -1372,22 +1563,20 @@ export default function App() {
     const nextUsers = dedupeUsersByUid(
       users.map((u) => (u.uid === userProfile.uid ? updatedUser : u))
     );
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    showToast('Profil Anda berhasil diperbarui.');
-    try {
-      const synced = await pushSnapshotToSpreadsheet(
-        { settings, locations, items, maintenanceLogs, users: nextUsers },
-        { silent: true }
-      );
-      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
-        setHasPendingSync(true);
-      }
-    } catch {
-      markDirtyOrPush();
+    const syncRes = await syncUpdatedUsersToSheet(nextUsers);
+    if (syncRes.syncError) {
+      showToast(`Profil disimpan lokal, namun gagal kirim ke Sheets: ${syncRes.syncError}`, 'error');
+    } else {
+      showToast('Profil Anda berhasil diperbarui.');
     }
   };
 
-  const handleResetUserPassword = async (uid: string, newPassword: string) => {
+  const handleResetUserPassword = async (
+    uid: string,
+    newPassword: string
+  ): Promise<{ syncedToSheet: boolean; syncError?: string }> => {
     if (uid !== userProfile?.uid && !perms.canResetOtherUsersPassword) {
       throw new Error('Hanya Admin dan WKS yang dapat mereset password pengguna lain.');
     }
@@ -1407,18 +1596,9 @@ export default function App() {
     const nextUsers = dedupeUsersByUid(
       users.map((u) => (u.uid === uid ? updatedUser : u))
     );
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    try {
-      const synced = await pushSnapshotToSpreadsheet(
-        { settings, locations, items, maintenanceLogs, users: nextUsers },
-        { silent: true }
-      );
-      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
-        setHasPendingSync(true);
-      }
-    } catch {
-      markDirtyOrPush();
-    }
+    return await syncUpdatedUsersToSheet(nextUsers);
   };
 
   const handleDeleteUser = async (uid: string) => {
@@ -1433,28 +1613,11 @@ export default function App() {
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
 
-    void pushSnapshotToSpreadsheet(
-      {
-        settings: latestSyncRef.current.settings,
-        locations: latestSyncRef.current.locations,
-        items: latestSyncRef.current.items,
-        maintenanceLogs: latestSyncRef.current.maintenanceLogs,
-        users: nextUsers,
-      },
-      { silent: true }
-    )
-      .then((synced) => {
-        if (
-          !synced &&
-          (latestSyncRef.current.settings.spreadsheetId ||
-            isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || ''))
-        ) {
-          setHasPendingSync(true);
-        }
-      })
-      .catch(() => {
-        markDirtyOrPush();
-      });
+    void syncUpdatedUsersToSheet(nextUsers).then((res) => {
+      if (res.syncError) {
+        showToast(res.syncError, 'error');
+      }
+    });
   };
 
   const handleChangeOwnPassword = async (
@@ -1479,33 +1642,39 @@ export default function App() {
     const nextUsers = dedupeUsersByUid(
       users.map((u) => (u.uid === userProfile.uid ? updatedUser : u))
     );
+    latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    try {
-      const synced = await pushSnapshotToSpreadsheet(
-        { settings, locations, items, maintenanceLogs, users: nextUsers },
-        { silent: true }
-      );
-      if (!synced && (settings.spreadsheetId || isValidAppsScriptUrl(settings.appsScriptUrl || ''))) {
-        setHasPendingSync(true);
-      }
-    } catch {
-      markDirtyOrPush();
+    const syncRes = await syncUpdatedUsersToSheet(nextUsers);
+    if (syncRes.syncError) {
+      showToast(`Password diubah di perangkat, namun gagal kirim ke Sheets: ${syncRes.syncError}`, 'error');
     }
   };
 
-  const handleSyncUsersToSheet = async () => {
-    if (!settings.spreadsheetId && !isValidAppsScriptUrl(settings.appsScriptUrl || '')) {
+  const handleSyncUsersToSheet = async (): Promise<{ userCount: number }> => {
+    const snap = latestSyncRef.current;
+    const hasScript = isValidAppsScriptUrl(snap.settings.appsScriptUrl || '');
+    if (!snap.settings.spreadsheetId && !hasScript) {
       throw new Error('Link Google Spreadsheet atau URL Apps Script belum dihubungkan.');
     }
+    if (!hasScript && !getAccessToken() && snap.settings.spreadsheetId) {
+      await requestGoogleWorkspaceToken();
+    }
     const pushed = await pushSnapshotToSpreadsheet(
-      { settings, locations, items, maintenanceLogs, users },
+      {
+        settings: snap.settings,
+        locations: snap.locations,
+        items: snap.items,
+        maintenanceLogs: snap.maintenanceLogs,
+        users: snap.users,
+      },
       { silent: true }
     );
     if (!pushed) {
       throw new Error(
-        'Untuk menulis ke Spreadsheet, isi URL Google Apps Script Web App atau hubungkan izin Google Sheets di menu Google Sheets.'
+        'Untuk menulis ke Spreadsheet, isi URL Google Apps Script Web App atau hubungkan izin Google Sheets di menu Kelola Database.'
       );
     }
+    return { userCount: snap.users.length };
   };
 
   // ==================== INVENTORY, ROOMS, SETTINGS & REPORTS ====================
@@ -2262,6 +2431,14 @@ export default function App() {
       users: nextUsers,
     };
     await restoreFullBackupDB(payload);
+    latestSyncRef.current = {
+      settings: restoredSettings,
+      locations: nextLocs,
+      items: nextItems,
+      maintenanceLogs: nextLogs,
+      users: nextUsers,
+      hasPendingSync: true,
+    };
     setSettings(restoredSettings);
     setLocations(nextLocs);
     setItems(nextItems);
@@ -2355,15 +2532,18 @@ export default function App() {
       spreadsheetTitle: updated.spreadsheetTitle ?? null,
       appsScriptUrl: updated.appsScriptUrl ?? null,
     });
+    latestSyncRef.current.settings = updated;
     setSettings(updated);
 
     if (payload.updatedItems) {
       const deduped = dedupeById(payload.updatedItems);
       await saveItemsBatchDB(deduped);
+      latestSyncRef.current.items = deduped;
       setItems(deduped);
     }
 
     if (!payload.spreadsheetId || payload.syncedAt) {
+      latestSyncRef.current.hasPendingSync = false;
       setHasPendingSync(false);
     }
   };
@@ -2382,8 +2562,19 @@ export default function App() {
     const nextLocations = dedupeById(data.locations);
     const nextItems = dedupeById(data.items);
     const nextLogs = dedupeById(data.maintenanceLogs);
-    const nextUsers =
+    let nextUsers =
       data.users && data.users.length > 0 ? dedupeUsersByUid(data.users) : users;
+    const activeMissingFromPulled = Boolean(
+      userProfile &&
+        !nextUsers.some(
+          (u) =>
+            u.uid === userProfile.uid ||
+            u.email.trim().toLowerCase() === userProfile.email.trim().toLowerCase()
+        )
+    );
+    if (activeMissingFromPulled && userProfile) {
+      nextUsers = dedupeUsersByUid([...nextUsers, userProfile]);
+    }
 
     const merged = mergePulledSettings(settings, data.settingsPatch);
     const mergedSettings = syncCountersWithData(
@@ -2415,41 +2606,62 @@ export default function App() {
       appsScriptUrl: mergedSettings.appsScriptUrl ?? null,
     });
 
+    latestSyncRef.current = {
+      settings: mergedSettings,
+      locations: nextLocations,
+      items: nextItems,
+      maintenanceLogs: nextLogs,
+      users: nextUsers,
+      hasPendingSync: activeMissingFromPulled,
+    };
     setSettings(mergedSettings);
     setLocations(nextLocations);
     setItems(nextItems);
     setMaintenanceLogs(nextLogs);
     setUsers(nextUsers);
-    setHasPendingSync(false);
-    showToast('Data terbaru berhasil ditarik dari Google Spreadsheet.');
+    setHasPendingSync(activeMissingFromPulled);
+    if (activeMissingFromPulled) {
+      showToast(
+        'Data aset/ruangan ditarik dari Spreadsheet. Akun Anda dipertahankan secara lokal karena belum ada di tab Pengguna — klik "Kirim ke Sheets" untuk menyimpannya.',
+        'info'
+      );
+    } else {
+      showToast('Data terbaru berhasil ditarik dari Google Spreadsheet.');
+    }
   };
 
   const handleHeaderPushSheets = async () => {
     setUserMenuOpen(false);
-    const hasScript = isValidAppsScriptUrl(settings.appsScriptUrl || '');
-    if (!settings.spreadsheetId && !hasScript) {
+    const snap = latestSyncRef.current;
+    const hasScript = isValidAppsScriptUrl(snap.settings.appsScriptUrl || '');
+    if (!snap.settings.spreadsheetId && !hasScript) {
       showToast('Hubungkan Google Spreadsheet atau URL Apps Script terlebih dahulu.', 'error');
       handleNavigate('sheets');
-      return;
-    }
-    const canWrite = hasScript || Boolean(getAccessToken());
-    if (!canWrite) {
-      handleNavigate('sheets');
-      showToast(
-        'Tempel URL Apps Script Web App atau berikan izin Google Sheets untuk mengirim data.',
-        'error'
-      );
       return;
     }
     if (syncingSheets) return;
     setSyncingSheets('push');
     try {
+      if (!hasScript && !getAccessToken() && snap.settings.spreadsheetId) {
+        try {
+          await requestGoogleWorkspaceToken();
+        } catch (authErr) {
+          handleNavigate('sheets');
+          showToast(
+            authErr instanceof Error
+              ? authErr.message
+              : 'Tempel URL Apps Script Web App atau berikan izin Google Sheets untuk mengirim data.',
+            'error'
+          );
+          return;
+        }
+      }
       await pushSnapshotToSpreadsheet({
-        settings,
-        locations,
-        items,
-        maintenanceLogs,
-        users,
+        settings: snap.settings,
+        locations: snap.locations,
+        items: snap.items,
+        maintenanceLogs: snap.maintenanceLogs,
+        users: snap.users,
       });
     } catch (err) {
       showToast(
@@ -4171,22 +4383,32 @@ export default function App() {
         {toast && (
           <div
             role="status"
-            className={`no-print fixed top-16 lg:top-5 inset-x-3 sm:inset-x-auto sm:right-4 z-50 flex max-w-sm mx-auto sm:mx-0 items-center gap-2 rounded-xl border bg-white dark:bg-slate-900 px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-lg ${
+            className={`no-print fixed top-16 lg:top-5 inset-x-3 sm:inset-x-auto sm:right-4 z-50 flex max-w-md mx-auto sm:mx-0 items-start justify-between gap-2.5 rounded-xl border bg-white dark:bg-slate-900 px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-lg ${
               toast.type === 'error'
-                ? 'border-rose-200 dark:border-rose-800'
+                ? 'border-rose-300 dark:border-rose-800'
                 : toast.type === 'info'
                   ? 'border-sky-200 dark:border-sky-800'
                   : 'border-emerald-200 dark:border-emerald-800'
             }`}
           >
-            {toast.type === 'error' ? (
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-            ) : toast.type === 'info' ? (
-              <Info className="h-4 w-4 shrink-0 text-sky-600" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            )}
-            <span>{toast.msg}</span>
+            <div className="flex items-start gap-2 min-w-0">
+              {toast.type === 'error' ? (
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+              ) : toast.type === 'info' ? (
+                <Info className="h-4 w-4 shrink-0 text-sky-600 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+              )}
+              <span className="leading-relaxed break-words">{toast.msg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="shrink-0 rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Tutup notifikasi"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 

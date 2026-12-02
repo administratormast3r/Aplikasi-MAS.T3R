@@ -95,13 +95,16 @@ export async function listAppSpreadsheets(
 async function getSpreadsheetMetaFull(
   accessToken: string,
   spreadsheetId: string
-): Promise<{ title: string; sheets: { sheetId: number; title: string }[] }> {
+): Promise<{
+  title: string;
+  sheets: { sheetId: number; title: string; hidden?: boolean }[];
+}> {
   const url = `${SHEETS_BASE}/${encodeURIComponent(
     spreadsheetId
-  )}?fields=properties.title,sheets.properties(sheetId,title)`;
+  )}?fields=properties.title,sheets.properties(sheetId,title,hidden)`;
   const data = await fetchJsonWithAuth<{
     properties?: { title?: string };
-    sheets?: { properties?: { sheetId?: number; title?: string } }[];
+    sheets?: { properties?: { sheetId?: number; title?: string; hidden?: boolean } }[];
   }>(url, accessToken);
 
   return {
@@ -110,6 +113,7 @@ async function getSpreadsheetMetaFull(
       .map((s) => ({
         sheetId: Number(s.properties?.sheetId ?? 0),
         title: String(s.properties?.title ?? ''),
+        hidden: Boolean(s.properties?.hidden),
       }))
       .filter((s) => Boolean(s.title)),
   };
@@ -172,8 +176,10 @@ async function ensureRequiredTabs(
   accessToken: string,
   spreadsheetId: string
 ): Promise<string> {
-  const meta = await getSpreadsheetMeta(accessToken, spreadsheetId);
-  const existing = new Set(meta.sheetTitles);
+  const meta = await getSpreadsheetMetaFull(accessToken, spreadsheetId);
+  const byLower = new Map(
+    meta.sheets.map((s) => [s.title.trim().toLowerCase(), s])
+  );
   const required = [
     TAB_NAMES.ITEMS,
     TAB_NAMES.ROOMS,
@@ -183,19 +189,33 @@ async function ensureRequiredTabs(
     SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY,
     SUMMARY_TAB_NAMES.SERVICE_SCHEDULE,
   ];
-  const missing = required.filter((name) => !existing.has(name));
 
-  if (missing.length > 0) {
+  const requests: Record<string, unknown>[] = [];
+  for (const canonical of required) {
+    const existingSheet = byLower.get(canonical.toLowerCase());
+    if (!existingSheet) {
+      requests.push({ addSheet: { properties: { title: canonical } } });
+    } else if (existingSheet.title !== canonical || existingSheet.hidden) {
+      requests.push({
+        updateSheetProperties: {
+          properties: {
+            sheetId: existingSheet.sheetId,
+            title: canonical,
+            hidden: false,
+          },
+          fields: 'title,hidden',
+        },
+      });
+    }
+  }
+
+  if (requests.length > 0) {
     await fetchJsonWithAuth(
       `${SHEETS_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
       accessToken,
       {
         method: 'POST',
-        body: JSON.stringify({
-          requests: missing.map((title) => ({
-            addSheet: { properties: { title } },
-          })),
-        }),
+        body: JSON.stringify({ requests }),
       }
     );
   }
@@ -214,51 +234,75 @@ export async function writeDatabaseToSheet(
   }
 ): Promise<{
   spreadsheetTitle: string;
-  driveFolderId: string;
+  driveFolderId: string | null;
   driveLogoFileId: string | null;
   updatedItems: InventoryItem[];
   uploadedMediaCount: number;
+  userCount: number;
 }> {
   const spreadsheetTitle = await ensureRequiredTabs(accessToken, spreadsheetId);
 
-  const driveFolderId =
-    payload.settings.driveFolderId ||
-    (await findOrCreateDriveFolder(accessToken, 'MAS.T3R - Database Sekolah'));
-  const photosFolderId = await findOrCreateDriveFolder(
-    accessToken,
-    'Foto_Aset',
-    driveFolderId
-  );
-
-  let uploadedMediaCount = 0;
-
+  let driveFolderId = payload.settings.driveFolderId ?? null;
   let driveLogoFileId = payload.settings.driveLogoFileId ?? null;
-  if (payload.settings.customLogo) {
-    driveLogoFileId = await uploadImageDataUrlToDrive(
-      accessToken,
-      photosFolderId,
-      'logo-sekolah',
-      payload.settings.customLogo,
-      driveLogoFileId
-    );
-    uploadedMediaCount += 1;
-  }
+  let uploadedMediaCount = 0;
+  let updatedItems: InventoryItem[] = [...payload.items];
 
-  const updatedItems: InventoryItem[] = [];
-  for (const item of payload.items) {
-    if (item.photoDataUrl && !item.drivePhotoFileId) {
-      const fileId = await uploadImageDataUrlToDrive(
-        accessToken,
-        photosFolderId,
-        `${item.code}-${item.id}`,
-        item.photoDataUrl,
-        null
-      );
-      uploadedMediaCount += 1;
-      updatedItems.push({ ...item, drivePhotoFileId: fileId });
-    } else {
-      updatedItems.push(item);
+  try {
+    const resolvedDriveFolderId =
+      driveFolderId ||
+      (await findOrCreateDriveFolder(accessToken, 'MAS.T3R - Database Sekolah'));
+    driveFolderId = resolvedDriveFolderId;
+    const photosFolderId = await findOrCreateDriveFolder(
+      accessToken,
+      'Foto_Aset',
+      resolvedDriveFolderId
+    );
+
+    if (
+      payload.settings.customLogo &&
+      payload.settings.customLogo.startsWith('data:image/')
+    ) {
+      try {
+        driveLogoFileId = await uploadImageDataUrlToDrive(
+          accessToken,
+          photosFolderId,
+          'logo-sekolah',
+          payload.settings.customLogo,
+          driveLogoFileId
+        );
+        uploadedMediaCount += 1;
+      } catch {
+        // Non-fatal: continue writing Sheets tabs
+      }
     }
+
+    const nextItems: InventoryItem[] = [];
+    for (const item of payload.items) {
+      if (
+        item.photoDataUrl &&
+        item.photoDataUrl.startsWith('data:image/') &&
+        !item.drivePhotoFileId
+      ) {
+        try {
+          const fileId = await uploadImageDataUrlToDrive(
+            accessToken,
+            photosFolderId,
+            `${item.code}-${item.id}`,
+            item.photoDataUrl,
+            null
+          );
+          uploadedMediaCount += 1;
+          nextItems.push({ ...item, drivePhotoFileId: fileId });
+        } catch {
+          nextItems.push(item);
+        }
+      } else {
+        nextItems.push(item);
+      }
+    }
+    updatedItems = nextItems;
+  } catch {
+    // Non-fatal if Drive API is unavailable/restricted; still write all Sheets tabs
   }
 
   const syncTimestamp = new Date().toISOString();
@@ -331,7 +375,7 @@ export async function writeDatabaseToSheet(
       });
     };
 
-    addTextRange(TAB_NAMES.USERS, userRows.length, 3, 4); // Nomor WhatsApp
+    addTextRange(TAB_NAMES.USERS, userRows.length, 0, 9); // Seluruh kolom Pengguna sebagai teks biasa
     addTextRange(TAB_NAMES.ROOMS, roomRows.length, 1, 2); // Kode Ruangan
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 1, 2); // Kode Aset
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 9, 10); // Tanggal Perolehan
@@ -393,6 +437,7 @@ export async function writeDatabaseToSheet(
     driveLogoFileId,
     updatedItems,
     uploadedMediaCount,
+    userCount: Math.max(0, userRows.length - 1),
   };
 }
 
@@ -410,22 +455,33 @@ export async function readDatabaseFromSheet(
   users: StoredUserRecord[];
 }> {
   const meta = await getSpreadsheetMeta(accessToken, spreadsheetId);
-  const existingTabs = new Set(meta.sheetTitles);
+  const byLower = new Map(
+    meta.sheetTitles.map((t) => [t.trim().toLowerCase(), t])
+  );
+  const findTab = (...candidates: string[]): string | undefined => {
+    for (const c of candidates) {
+      const hit = byLower.get(c.toLowerCase());
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+
+  const roomsTab = findTab(TAB_NAMES.ROOMS);
+  const itemsTab = findTab(TAB_NAMES.ITEMS, 'Barang');
+  const logsTab = findTab(TAB_NAMES.LOGS);
+  const settingsTab = findTab(TAB_NAMES.SETTINGS);
+  const usersTab = findTab(TAB_NAMES.USERS, 'Users');
 
   const rangesToRead: string[] = [];
-  if (existingTabs.has(TAB_NAMES.ROOMS)) rangesToRead.push(`'${TAB_NAMES.ROOMS}'!A1:J5000`);
-  if (existingTabs.has(TAB_NAMES.ITEMS)) {
-    rangesToRead.push(`'${TAB_NAMES.ITEMS}'!A1:V5000`);
-  } else if (existingTabs.has('Barang')) {
-    rangesToRead.push(`'Barang'!A1:V5000`);
-  }
-  if (existingTabs.has(TAB_NAMES.LOGS)) rangesToRead.push(`'${TAB_NAMES.LOGS}'!A1:I5000`);
-  if (existingTabs.has(TAB_NAMES.SETTINGS)) rangesToRead.push(`'${TAB_NAMES.SETTINGS}'!A1:B100`);
-  if (existingTabs.has(TAB_NAMES.USERS)) rangesToRead.push(`'${TAB_NAMES.USERS}'!A1:I1000`);
+  if (roomsTab) rangesToRead.push(`'${roomsTab}'!A1:J5000`);
+  if (itemsTab) rangesToRead.push(`'${itemsTab}'!A1:V5000`);
+  if (logsTab) rangesToRead.push(`'${logsTab}'!A1:I5000`);
+  if (settingsTab) rangesToRead.push(`'${settingsTab}'!A1:B100`);
+  if (usersTab) rangesToRead.push(`'${usersTab}'!A1:I1000`);
 
   if (rangesToRead.length === 0) {
     throw new Error(
-      `Spreadsheet "${meta.title}" belum memiliki tab database MAS.T3R (${TAB_NAMES.ROOMS}, ${TAB_NAMES.ITEMS}, ${TAB_NAMES.LOGS}). Gunakan tombol "Kirim ke Spreadsheet" untuk menginisialisasi tab.`
+      `Spreadsheet "${meta.title}" belum memiliki tab database MAS.T3R (${TAB_NAMES.ROOMS}, ${TAB_NAMES.ITEMS}, ${TAB_NAMES.LOGS}, ${TAB_NAMES.USERS}). Gunakan tombol "Kirim ke Spreadsheet" untuk menginisialisasi tab.`
     );
   }
 
@@ -449,15 +505,19 @@ export async function readDatabaseFromSheet(
   for (const vr of res.valueRanges ?? []) {
     const rows = vr.values ?? [];
     if (rows.length <= 1) continue;
-    if (vr.range.includes(TAB_NAMES.ROOMS)) {
+    const rangeTabLower = (vr.range.split('!')[0] || '')
+      .replace(/^'|'$/g, '')
+      .trim()
+      .toLowerCase();
+    if (roomsTab && rangeTabLower === roomsTab.trim().toLowerCase()) {
       roomRows = rows;
-    } else if (vr.range.includes(TAB_NAMES.ITEMS) || vr.range.includes('Barang')) {
+    } else if (itemsTab && rangeTabLower === itemsTab.trim().toLowerCase()) {
       itemRows = rows;
-    } else if (vr.range.includes(TAB_NAMES.LOGS)) {
+    } else if (logsTab && rangeTabLower === logsTab.trim().toLowerCase()) {
       logRows = rows;
-    } else if (vr.range.includes(TAB_NAMES.SETTINGS)) {
+    } else if (settingsTab && rangeTabLower === settingsTab.trim().toLowerCase()) {
       settingsRows = rows;
-    } else if (vr.range.includes(TAB_NAMES.USERS)) {
+    } else if (usersTab && rangeTabLower === usersTab.trim().toLowerCase()) {
       userRows = rows;
     }
   }

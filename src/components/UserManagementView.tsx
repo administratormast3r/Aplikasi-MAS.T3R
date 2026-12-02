@@ -42,7 +42,7 @@ interface UserManagementViewProps {
     password: string;
     role: AssignedRole;
     phoneNumber?: string;
-  }) => Promise<void>;
+  }) => Promise<{ syncedToSheet: boolean; syncError?: string } | void>;
   onUpdateUser: (
     uid: string,
     updates: {
@@ -52,10 +52,13 @@ interface UserManagementViewProps {
       role: UserRole;
       status: UserStatus;
     }
-  ) => Promise<void>;
-  onResetUserPassword: (uid: string, newPassword: string) => Promise<void>;
+  ) => Promise<{ syncedToSheet: boolean; syncError?: string } | void>;
+  onResetUserPassword: (
+    uid: string,
+    newPassword: string
+  ) => Promise<{ syncedToSheet: boolean; syncError?: string } | void>;
   onDeleteUser: (uid: string) => Promise<void>;
-  onSyncUsersToSheet?: () => Promise<void>;
+  onSyncUsersToSheet?: () => Promise<{ userCount: number } | void>;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
 
@@ -143,16 +146,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
     setBusy(true);
     try {
-      await onCreateUser({
+      const syncRes = await onCreateUser({
         email,
         displayName: inviteName.trim() || email.split('@')[0],
         password: invitePassword,
         role: inviteRole,
         phoneNumber: normalizePhonePreserveLeadingZero(invitePhone),
       });
-      const msg = `Akun ${email} (${ROLE_META[inviteRole].label}) berhasil ditambahkan dan siap digunakan.`;
-      setFeedback(msg);
-      onNotify(msg, 'success');
       setInviteName('');
       setInviteEmail('');
       setInvitePhone('');
@@ -160,6 +160,18 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       setInviteConfirmPassword('');
       setShowInvitePass(false);
       setShowInviteConfirmPass(false);
+
+      if (syncRes && syncRes.syncError) {
+        const warnMsg = `Akun ${email} tersimpan di aplikasi, tetapi GAGAL masuk ke tab Pengguna Google Sheets: ${syncRes.syncError}`;
+        setErrorMsg(warnMsg);
+        onNotify(warnMsg, 'error');
+      } else {
+        const msg = `Akun ${email} (${ROLE_META[inviteRole].label}) berhasil ditambahkan${
+          syncRes?.syncedToSheet ? ' dan tersimpan ke tab Pengguna Google Sheets' : ''
+        }.`;
+        setFeedback(msg);
+        onNotify(msg, 'success');
+      }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal menambahkan pengguna.';
@@ -212,17 +224,25 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
     setEditBusy(true);
     try {
-      await onUpdateUser(editTargetUser.uid, {
+      const syncRes = await onUpdateUser(editTargetUser.uid, {
         displayName: trimmedName,
         email: cleanedEmail,
         phoneNumber: normalizePhonePreserveLeadingZero(editPhone),
         role: editRole,
         status: editStatus,
       });
-      const msg = `Data akun ${trimmedName} (${cleanedEmail}) berhasil diperbarui.`;
-      setFeedback(msg);
-      onNotify(msg, 'success');
       setEditTargetUser(null);
+      if (syncRes && syncRes.syncError) {
+        const warnMsg = `Data akun ${trimmedName} diperbarui di aplikasi, tetapi GAGAL terkirim ke tab Pengguna Google Sheets: ${syncRes.syncError}`;
+        setErrorMsg(warnMsg);
+        onNotify(warnMsg, 'error');
+      } else {
+        const msg = `Data akun ${trimmedName} (${cleanedEmail}) berhasil diperbarui${
+          syncRes?.syncedToSheet ? ' dan disinkronkan ke Google Sheets' : ''
+        }.`;
+        setFeedback(msg);
+        onNotify(msg, 'success');
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memperbarui data akun.';
       setErrorMsg(msg);
@@ -240,18 +260,27 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     setErrorMsg(null);
     setFeedback(null);
     try {
-      await onUpdateUser(user.uid, { role: nextRole, status: nextStatus });
-      const msg = `Peran ${user.displayName} diperbarui menjadi ${
-        ROLE_META[nextRole].label
-      } (${
-        nextStatus === 'active'
-          ? 'Aktif'
-          : nextStatus === 'pending'
-          ? 'Menunggu'
-          : 'Nonaktif'
-      }).`;
-      setFeedback(msg);
-      onNotify(msg, 'success');
+      const syncRes = await onUpdateUser(user.uid, {
+        role: nextRole,
+        status: nextStatus,
+      });
+      if (syncRes && syncRes.syncError) {
+        const warnMsg = `Peran ${user.displayName} diperbarui di aplikasi, tetapi GAGAL terkirim ke tab Pengguna Google Sheets: ${syncRes.syncError}`;
+        setErrorMsg(warnMsg);
+        onNotify(warnMsg, 'error');
+      } else {
+        const msg = `Peran ${user.displayName} diperbarui menjadi ${
+          ROLE_META[nextRole].label
+        } (${
+          nextStatus === 'active'
+            ? 'Aktif'
+            : nextStatus === 'pending'
+            ? 'Menunggu'
+            : 'Nonaktif'
+        })${syncRes?.syncedToSheet ? ' dan tersinkron ke Sheets' : ''}.`;
+        setFeedback(msg);
+        onNotify(msg, 'success');
+      }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal memperbarui role pengguna.';
@@ -281,13 +310,25 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
     setResetBusy(true);
     try {
-      await onResetUserPassword(resetTargetUser.uid, newDirectPassword);
-      const msg = `Password untuk ${resetTargetUser.displayName} (${resetTargetUser.email}) berhasil direset dan disimpan.`;
-      setFeedback(msg);
-      onNotify(msg, 'success');
+      const targetUser = resetTargetUser;
+      const syncRes = await onResetUserPassword(
+        targetUser.uid,
+        newDirectPassword
+      );
       setResetTargetUser(null);
       setNewDirectPassword('');
       setConfirmDirectPassword('');
+      if (syncRes && syncRes.syncError) {
+        const warnMsg = `Password ${targetUser.displayName} berhasil direset di aplikasi, tetapi GAGAL terkirim ke tab Pengguna Google Sheets: ${syncRes.syncError}`;
+        setErrorMsg(warnMsg);
+        onNotify(warnMsg, 'error');
+      } else {
+        const msg = `Password untuk ${targetUser.displayName} (${targetUser.email}) berhasil direset${
+          syncRes?.syncedToSheet ? ' dan disimpan ke Google Sheets' : ''
+        }.`;
+        setFeedback(msg);
+        onNotify(msg, 'success');
+      }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal mereset password pengguna.';
@@ -328,8 +369,9 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     setFeedback(null);
     setSyncingSheet(true);
     try {
-      await onSyncUsersToSheet();
-      const msg = 'Daftar pengguna berhasil dikirim ke tab Pengguna di Google Spreadsheet.';
+      const res = await onSyncUsersToSheet();
+      const count = res?.userCount ?? users.length;
+      const msg = `Daftar ${count} akun pengguna berhasil dikirim ke tab Pengguna di Google Spreadsheet.`;
       setFeedback(msg);
       onNotify(msg, 'success');
     } catch (err) {

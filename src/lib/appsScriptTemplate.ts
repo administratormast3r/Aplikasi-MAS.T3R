@@ -13,7 +13,7 @@ import {
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v2.4
+// MAS.T3R - Google Apps Script Web App v2.6
 // (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA)
 // =========================================================================
 // Tata Cara Memasang:
@@ -34,7 +34,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '2.4';
+const SCRIPT_VERSION = '2.6';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
@@ -51,6 +51,14 @@ function jsonResponse_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function extractSheetId_(raw) {
+  var s = raw ? String(raw).trim() : '';
+  if (!s) return '';
+  var match = s.match(/\\/spreadsheets\\/d\\/([a-zA-Z0-9-_]+)/);
+  if (match && match[1]) return match[1];
+  return s;
+}
+
 function openTargetSpreadsheet_(requestedId) {
   var active = null;
   try {
@@ -59,12 +67,11 @@ function openTargetSpreadsheet_(requestedId) {
     active = null;
   }
 
-  var cleanId = requestedId ? String(requestedId).trim() : '';
+  var cleanId = extractSheetId_(requestedId);
   if (cleanId && (!active || active.getId() !== cleanId)) {
     try {
       return SpreadsheetApp.openById(cleanId);
     } catch (err2) {
-      if (active) return active;
       throw new Error(
         'Tidak dapat membuka Spreadsheet ID "' + cleanId + '". Pastikan script dibuat dari Ekstensi -> Apps Script di Spreadsheet tersebut atau akun memiliki akses edit.'
       );
@@ -79,16 +86,73 @@ function openTargetSpreadsheet_(requestedId) {
   return active;
 }
 
-function ensureSheet_(ss, name) {
-  var sh = ss.getSheetByName(name);
-  if (!sh) {
-    sh = ss.insertSheet(name);
+function findSheetByNames_(ss, candidates) {
+  var sheets = ss.getSheets();
+  for (var c = 0; c < candidates.length; c++) {
+    var exact = ss.getSheetByName(candidates[c]);
+    if (exact) return exact;
   }
-  return sh;
+  for (var c2 = 0; c2 < candidates.length; c2++) {
+    var targetLower = String(candidates[c2] || '').replace(/\\u00A0/g, ' ').trim().toLowerCase();
+    for (var i = 0; i < sheets.length; i++) {
+      var sheetLower = String(sheets[i].getName() || '').replace(/\\u00A0/g, ' ').trim().toLowerCase();
+      if (sheetLower === targetLower) {
+        return sheets[i];
+      }
+    }
+  }
+  return null;
+}
+
+function ensureSheet_(ss, name) {
+  var exact = ss.getSheetByName(name);
+  if (exact) {
+    try {
+      if (typeof exact.isSheetHidden === 'function' && exact.isSheetHidden()) {
+        exact.showSheet();
+      }
+    } catch (showExactErr) {
+      // Abaikan jika gagal menampilkan tab
+    }
+    return exact;
+  }
+
+  var candidates = name === TAB_USERS
+    ? [TAB_USERS, 'Users', 'User', 'Daftar Pengguna', 'Daftar_Pengguna']
+    : (name === TAB_ITEMS ? [TAB_ITEMS, 'Barang'] : [name]);
+  var sh = findSheetByNames_(ss, candidates);
+  if (sh) {
+    try {
+      if (sh.getName() !== name) {
+        sh.setName(name);
+        SpreadsheetApp.flush();
+      }
+    } catch (renameTabErr) {
+      // Jika rename gagal (mis. tab lama terkunci), akan ditangani di bawah
+    }
+    var verified = ss.getSheetByName(name);
+    if (verified) {
+      try {
+        if (typeof verified.isSheetHidden === 'function' && verified.isSheetHidden()) {
+          verified.showSheet();
+        }
+      } catch (showVerifiedErr) {
+        // Abaikan jika gagal menampilkan tab
+      }
+      return verified;
+    }
+  }
+
+  var created = ss.insertSheet(name);
+  SpreadsheetApp.flush();
+  return created;
 }
 
 function readRows_(ss, name) {
-  var sh = ss.getSheetByName(name);
+  var candidates = name === TAB_USERS
+    ? [TAB_USERS, 'Users', 'User', 'Daftar Pengguna', 'Daftar_Pengguna']
+    : (name === TAB_ITEMS ? [TAB_ITEMS, 'Barang'] : [name]);
+  var sh = findSheetByNames_(ss, candidates);
   if (!sh) return [];
   var lastRow = sh.getLastRow();
   var lastCol = sh.getLastColumn();
@@ -135,6 +199,28 @@ function normalizeWaPhone_(val) {
 
 function writeRows_(ss, name, rows) {
   var sh = ensureSheet_(ss, name);
+  try {
+    var existingFilter = sh.getFilter();
+    if (existingFilter) {
+      existingFilter.remove();
+    }
+  } catch (filterErr) {
+    // Abaikan jika gagal menghapus filter
+  }
+  try {
+    if (sh.getLastRow() > 0 && sh.getLastColumn() > 0) {
+      sh.getDataRange().breakApart();
+    }
+  } catch (mergeErr) {
+    // Abaikan jika gagal memisahkan merge
+  }
+  try {
+    if (name === TAB_USERS) {
+      sh.getRange(1, 1, Math.max(sh.getMaxRows(), 1), Math.max(sh.getMaxColumns(), 1)).clearDataValidations();
+    }
+  } catch (valErr) {
+    // Abaikan jika gagal membersihkan validasi data lama
+  }
   sh.clearContents();
   if (!rows || !Array.isArray(rows) || rows.length === 0) {
     return 0;
@@ -166,8 +252,8 @@ function writeRows_(ss, name, rows) {
   // SEBELUM setValues agar angka 0 di depan dan format tanggal ISO tidak berubah.
   try {
     var fmtRows = Math.max(normalized.length + 100, 500);
-    if (name === TAB_USERS && maxCols >= 4) {
-      sh.getRange(2, 4, fmtRows, 1).setNumberFormat('@');
+    if (name === TAB_USERS) {
+      sh.getRange(1, 1, fmtRows, maxCols).setNumberFormat('@');
     } else if (name === TAB_ROOMS && maxCols >= 2) {
       sh.getRange(2, 2, fmtRows, 1).setNumberFormat('@');
     } else if (name === TAB_ITEMS && maxCols >= 14) {
@@ -189,6 +275,16 @@ function writeRows_(ss, name, rows) {
   }
 
   sh.getRange(1, 1, normalized.length, maxCols).setValues(normalized);
+
+  if (name === TAB_USERS) {
+    SpreadsheetApp.flush();
+    if (normalized.length > 1 && sh.getLastRow() < normalized.length) {
+      sh.clear();
+      sh.getRange(1, 1, normalized.length, maxCols).setNumberFormat('@');
+      sh.getRange(1, 1, normalized.length, maxCols).setValues(normalized);
+      SpreadsheetApp.flush();
+    }
+  }
 
   try {
     var headerRange = sh.getRange(1, 1, 1, maxCols);
@@ -707,12 +803,16 @@ function doPost(e) {
         // Abaikan jika gagal mengubah nama spreadsheet
       }
 
+      // Tulis tab Pengguna terlebih dahulu agar selalu tersimpan cepat sebelum data aset/gambar besar
+      var usersWrittenCount = Array.isArray(body.userRows)
+        ? writeRows_(ss, TAB_USERS, body.userRows)
+        : 0;
       var counts = {
+        users: usersWrittenCount,
         rooms: Array.isArray(body.roomRows) ? writeRows_(ss, TAB_ROOMS, body.roomRows) : 0,
         items: Array.isArray(body.itemRows) ? writeRows_(ss, TAB_ITEMS, body.itemRows) : 0,
         logs: Array.isArray(body.logRows) ? writeRows_(ss, TAB_LOGS, body.logRows) : 0,
         settings: Array.isArray(body.settingsRows) ? writeRows_(ss, TAB_SETTINGS, body.settingsRows) : 0,
-        users: Array.isArray(body.userRows) ? writeRows_(ss, TAB_USERS, body.userRows) : 0,
         itemNameSummary: Array.isArray(body.itemNameSummaryRows)
           ? writeRows_(ss, TAB_ITEM_SUMMARY, body.itemNameSummaryRows)
           : 0,
@@ -723,12 +823,37 @@ function doPost(e) {
 
       SpreadsheetApp.flush();
 
+      var usersSheetCheck = ss.getSheetByName(TAB_USERS) || findSheetByNames_(ss, [TAB_USERS, 'Users']);
+      if (
+        Array.isArray(body.userRows) &&
+        body.userRows.length > 1 &&
+        (!usersSheetCheck || usersSheetCheck.getLastRow() < body.userRows.length)
+      ) {
+        counts.users = writeRows_(ss, TAB_USERS, body.userRows);
+        SpreadsheetApp.flush();
+        usersSheetCheck = ss.getSheetByName(TAB_USERS) || findSheetByNames_(ss, [TAB_USERS, 'Users']);
+      }
+
+      var allTabs = [];
+      try {
+        var sheetList = ss.getSheets();
+        for (var si = 0; si < sheetList.length; si++) {
+          allTabs.push(sheetList[si].getName() + '(' + sheetList[si].getLastRow() + ')');
+        }
+      } catch (tabsErr) {
+        // Ignore
+      }
+
       return jsonResponse_({
         ok: true,
         version: SCRIPT_VERSION,
         title: ss.getName(),
         spreadsheetId: ss.getId(),
+        spreadsheetUrl: ss.getUrl(),
         counts: counts,
+        usersTabName: usersSheetCheck ? usersSheetCheck.getName() : '',
+        usersSheetRowCount: usersSheetCheck ? usersSheetCheck.getLastRow() : 0,
+        sheetNames: allTabs,
         syncedAt: new Date().toISOString()
       });
     }
@@ -876,6 +1001,16 @@ export async function pushDatabaseViaAppsScript(
   spreadsheetTitle: string;
   spreadsheetId?: string;
   syncedAt: string;
+  counts?: {
+    rooms?: number;
+    items?: number;
+    logs?: number;
+    settings?: number;
+    users?: number;
+    itemNameSummary?: number;
+    serviceSchedule?: number;
+  };
+  targetMismatch?: boolean;
 }> {
   if (!isValidAppsScriptUrl(appsScriptUrl)) {
     throw new Error(
@@ -925,14 +1060,72 @@ export async function pushDatabaseViaAppsScript(
   const data = await parseAppsScriptJsonResponse<{
     ok?: boolean;
     error?: string;
+    version?: string;
     title?: string;
     spreadsheetId?: string;
     syncedAt?: string;
+    counts?: {
+      rooms?: number;
+      items?: number;
+      logs?: number;
+      settings?: number;
+      users?: number;
+      itemNameSummary?: number;
+      serviceSchedule?: number;
+    };
+    usersTabName?: string;
+    usersSheetRowCount?: number;
+    sheetNames?: string[];
+    spreadsheetUrl?: string;
+    rooms?: unknown;
+    items?: unknown;
+    pulledAt?: string;
   }>(res);
 
   if (data.ok === false) {
     throw new Error(data.error || 'Apps Script gagal menyimpan data.');
   }
+
+  const looksLikePullFallback =
+    Array.isArray(data.rooms) ||
+    Array.isArray(data.items) ||
+    typeof data.pulledAt === 'string';
+  if (looksLikePullFallback || !data.counts) {
+    const detectedVer = data.version ? `v${data.version}` : 'versi lama';
+    throw new Error(
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.6 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database & tab Pengguna tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v2.6 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+    );
+  }
+
+  if (payload.users.length > 0) {
+    const confirmedEmptyUsersSheet =
+      typeof data.usersSheetRowCount === 'number' && data.usersSheetRowCount <= 1;
+    if (
+      typeof data.counts.users !== 'number' ||
+      data.counts.users <= 0 ||
+      confirmedEmptyUsersSheet
+    ) {
+      const detectedVer = data.version ? `v${data.version}` : 'versi lama';
+      const targetInfo = data.title
+        ? ` Spreadsheet aktif script: "${data.title}" (${data.spreadsheetId || '-'})`
+        : '';
+      const tabInfo = data.usersTabName
+        ? ` | Tab: "${data.usersTabName}" (${data.usersSheetRowCount ?? 0} baris)`
+        : '';
+      const allTabsInfo =
+        Array.isArray(data.sheetNames) && data.sheetNames.length > 0
+          ? ` | Daftar tab: ${data.sheetNames.join(', ')}`
+          : '';
+      throw new Error(
+        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v2.6 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
+      );
+    }
+  }
+
+  const requestedId = (payload.settings.spreadsheetId || '').trim();
+  const targetMismatch = Boolean(
+    requestedId && data.spreadsheetId && data.spreadsheetId !== requestedId
+  );
 
   return {
     spreadsheetTitle: normalizeLegacyBrandTitle(
@@ -941,6 +1134,8 @@ export async function pushDatabaseViaAppsScript(
     ),
     spreadsheetId: data.spreadsheetId,
     syncedAt: data.syncedAt || new Date().toISOString(),
+    counts: data.counts,
+    targetMismatch,
   };
 }
 
@@ -1152,7 +1347,7 @@ export async function writeQuickRecapViaAppsScript(
   if (!confirmedWrite) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.4 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v2.4 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.6 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v2.6 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 

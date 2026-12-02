@@ -214,8 +214,10 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       );
       return;
     }
+    const effectiveId =
+      extractSpreadsheetId(editLinkInput) || settings.spreadsheetId || null;
     await onApplyDriveSyncResult({
-      spreadsheetId: settings.spreadsheetId,
+      spreadsheetId: effectiveId,
       spreadsheetTitle: settings.spreadsheetTitle,
       appsScriptUrl: cleaned,
       driveFolderId: settings.driveFolderId,
@@ -310,11 +312,21 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           items,
           settings.spreadsheetId
         );
-        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v2.4)';
-        const isOutdated = !res.scriptVersion || res.scriptVersion < '2.4';
+        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v2.6)';
+        const isVersionOlderThan26 = (raw?: string): boolean => {
+          if (!raw) return true;
+          const parts = raw.replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
+          const maj = parts[0] ?? 0;
+          const min = parts[1] ?? 0;
+          return maj < 2 || (maj === 2 && min < 6);
+        };
+        const isOutdated = isVersionOlderThan26(res.scriptVersion);
         const msg = isOutdated
-          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v2.4 & pilih "Versi baru" saat Terapkan agar Simpan Rekap ke Tab Sheet berfungsi.`
+          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v2.6 & pilih "Versi baru" saat Terapkan agar sinkronisasi tab Pengguna & Simpan Rekap bekerja penuh.`
           : `Koneksi Apps Script (${ver}) ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
+        if (isOutdated) {
+          setShowScriptGuide(true);
+        }
         setConnectionCheckResult({ ok: !isOutdated, message: msg, checkedAt });
         onNotify?.(msg, isOutdated ? 'error' : 'success');
       } else if (settings.spreadsheetId) {
@@ -341,7 +353,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     const scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
     const hasScript = isValidAppsScriptUrl(scriptUrl);
     const effectiveSpreadsheetId =
-      settings.spreadsheetId || extractSpreadsheetId(editLinkInput) || null;
+      extractSpreadsheetId(editLinkInput) || settings.spreadsheetId || null;
 
     if (!effectiveSpreadsheetId && !hasScript) {
       setErrorMsg(
@@ -365,6 +377,11 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           maintenanceLogs,
           users,
         });
+        if (res.targetMismatch) {
+          throw new Error(
+            `Apps Script menulis ke Spreadsheet "${res.spreadsheetTitle}" (${res.spreadsheetId}), bukan ID target (${effectiveSpreadsheetId}). Pastikan script berada di Spreadsheet yang sama atau beri izin edit pada ID tujuan.`
+          );
+        }
         await onApplyDriveSyncResult({
           spreadsheetId: effectiveSpreadsheetId || res.spreadsheetId || null,
           spreadsheetTitle: res.spreadsheetTitle || settings.spreadsheetTitle || 'MAS.T3R',
@@ -372,7 +389,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           driveFolderId: settings.driveFolderId,
           syncedAt: res.syncedAt,
         });
-        const msg = `Seluruh database berhasil dikirim ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+        const msg = `Seluruh database (${res.counts?.users ?? users.length} pengguna, ${res.counts?.rooms ?? locations.length} ruangan, ${res.counts?.items ?? items.length} aset) berhasil dikirim ke Google Spreadsheet (${res.spreadsheetTitle})!`;
         setSuccessMsg(msg);
         onNotify?.(msg, 'success');
         return;
@@ -402,7 +419,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         updatedItems: res.updatedItems,
         syncedAt: new Date().toISOString(),
       });
-      const msg = `Seluruh data & pengguna berhasil dikirim langsung ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+      const msg = `Seluruh database (${res.userCount} pengguna, ${locations.length} ruangan, ${items.length} aset) berhasil dikirim langsung ke Google Spreadsheet (${res.spreadsheetTitle})!`;
       setSuccessMsg(msg);
       onNotify?.(msg, 'success');
     } catch (err) {
@@ -410,6 +427,13 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         err instanceof Error
           ? err.message
           : 'Gagal mengirim data ke Google Spreadsheet.';
+      if (
+        msg.toLowerCase().includes('apps script') ||
+        msg.toLowerCase().includes('versi baru') ||
+        msg.toLowerCase().includes('pengguna')
+      ) {
+        setShowScriptGuide(true);
+      }
       setErrorMsg(msg);
       onNotify?.(msg, 'error');
     } finally {
@@ -965,14 +989,20 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         {(settings.spreadsheetId || hasValidScript) && (
           <div className="space-y-3 pt-3 border-t border-teal-200/70">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-tabular text-xs text-slate-700">
-                Terhubung:{' '}
-                <strong>
-                  {settings.spreadsheetTitle ||
-                    settings.spreadsheetId ||
-                    'Apps Script Web App'}
-                </strong>
-              </p>
+              <div className="space-y-0.5">
+                <p className="font-mono-tabular text-xs text-slate-700">
+                  Terhubung:{' '}
+                  <strong>
+                    {settings.spreadsheetTitle ||
+                      settings.spreadsheetId ||
+                      'Apps Script Web App'}
+                  </strong>
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Siap dikirim: <strong>{users.length} akun pengguna</strong> (tab <code>Pengguna</code>),{' '}
+                  <strong>{locations.length} ruangan</strong>, <strong>{items.length} aset</strong>.
+                </p>
+              </div>
               {settings.lastSyncedAt && (
                 <span className="text-xs text-slate-500">
                   Sinkron terakhir: {new Date(settings.lastSyncedAt).toLocaleString('id-ID')}

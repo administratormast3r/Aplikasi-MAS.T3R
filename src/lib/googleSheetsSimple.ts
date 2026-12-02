@@ -237,15 +237,15 @@ export function buildSpreadsheetRows(payload: {
       'Diperbarui',
     ],
     ...(payload.users ?? []).map((u) => [
-      u.uid,
-      u.email,
-      u.displayName,
+      String(u.uid ?? '').trim(),
+      String(u.email ?? '').trim(),
+      String(u.displayName ?? '').trim(),
       normalizePhonePreserveLeadingZero(u.phoneNumber || u.whatsappNumber || ''),
-      u.role,
-      u.status,
-      u.passwordHash ?? '',
-      u.createdAt,
-      u.updatedAt,
+      String(u.role ?? 'pending').trim(),
+      String(u.status ?? 'pending').trim(),
+      String(u.passwordHash ?? ''),
+      String(u.createdAt ?? ''),
+      String(u.updatedAt ?? ''),
     ]),
   ];
 

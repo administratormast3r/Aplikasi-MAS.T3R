@@ -42,6 +42,7 @@ import {
   todayISO,
 } from '../lib/utils';
 import { getItemNameSummaryRecords } from '../lib/reports';
+import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
 import { matchesInventorySearch, SearchFilterField } from './GlobalSearchBar';
 import { RowActionItem, RowActionMenu } from './RowActionMenu';
 import { QuickMaintenanceModal } from './QuickMaintenanceModal';
@@ -621,8 +622,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       id: 'ALL',
       label: 'Semua Status',
       count: maintenanceCounts.ALL,
-      activeClass: 'bg-indigo-600 text-white border-indigo-600',
-      inactiveClass: 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-800',
+      activeClass: 'bg-[#00529B] text-white border-[#00529B]',
+      inactiveClass: 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50 hover:text-[#00529B]',
       badgeClass: 'bg-white/20 text-white',
     },
     {
@@ -654,10 +655,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header & Filter Controls */}
-      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-white p-4 sm:p-5 space-y-4">
+      <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/85 via-white to-white p-4 sm:p-5 space-y-4">
         <div className="flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-3.5">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00529B] text-white">
               <Package className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -666,7 +667,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </h1>
               <p className="text-xs text-slate-600">
                 Menampilkan{' '}
-                <strong className="font-mono-tabular text-indigo-700">
+                <strong className="font-mono-tabular text-[#00529B]">
                   {filteredItems.length === 0 ? 0 : `${startIdx + 1}–${endIdx}`}
                 </strong>{' '}
                 dari <strong className="font-mono-tabular">{filteredItems.length}</strong> hasil
@@ -692,11 +693,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               aria-pressed={viewMode === 'name-summary'}
               className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                 viewMode === 'name-summary'
-                  ? 'border-teal-600 bg-teal-600 text-white hover:bg-teal-700'
-                  : 'border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100'
+                  ? 'border-[#00529B] bg-[#00529B] text-white hover:bg-[#003B73]'
+                  : 'border-blue-200 bg-blue-50/70 text-[#00529B] hover:bg-blue-100'
               }`}
             >
-              <Layers className={`h-4 w-4 shrink-0 ${viewMode === 'name-summary' ? 'text-white' : 'text-teal-600'}`} />
+              <Layers className={`h-4 w-4 shrink-0 ${viewMode === 'name-summary' ? 'text-white' : 'text-[#00529B]'}`} />
               <span className="truncate">
                 {viewMode === 'name-summary' ? 'Daftar Entri Aset' : 'Rekap Nama Aset'}
               </span>
@@ -712,13 +713,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                   bulkMode
                     ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                    : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
+                    : 'border-blue-200 bg-white text-[#00529B] hover:bg-blue-50'
                 }`}
               >
                 {bulkMode ? (
                   <X className="h-4 w-4 text-amber-700 shrink-0" />
                 ) : (
-                  <ListChecks className="h-4 w-4 text-indigo-600 shrink-0" />
+                  <ListChecks className="h-4 w-4 text-[#00529B] shrink-0" />
                 )}
                 <span className="truncate">{bulkMode ? 'Selesai Pilih' : 'Edit Massal'}</span>
               </button>
@@ -726,9 +727,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={onOpenBatchQR}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-indigo-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-indigo-800 hover:bg-indigo-50 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-blue-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[#00529B] hover:bg-blue-50 whitespace-nowrap"
             >
-              <Printer className="h-4 w-4 text-indigo-600 shrink-0" />
+              <Printer className="h-4 w-4 text-[#00529B] shrink-0" />
               <span className="truncate">Cetak Barcode</span>
             </button>
             {onOpenFastRoomInput && (
@@ -757,7 +758,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={onAddItem}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-indigo-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 whitespace-nowrap ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-[#00529B] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#003B73] whitespace-nowrap ${
                 !onOpenFastRoomInput && !onRecordMaintenance ? 'col-span-2 sm:col-span-1' : ''
               }`}
             >
@@ -774,7 +775,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={roomFilterId}
               onChange={(e) => onRoomFilterChange(e.target.value)}
               aria-label="Filter berdasarkan ruangan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
               <option value="ALL">Semua Ruangan ({locations.length})</option>
               {locations.map((loc) => (
@@ -790,7 +791,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               aria-label="Filter berdasarkan kategori aset"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
               <option value="ALL">Semua Kategori ({availableCategories.length})</option>
               {availableCategories.map((cat) => (
@@ -814,7 +815,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 );
               }}
               aria-label="Urutkan aset"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
               <option value="newest">Urutkan: Terbaru Didaftarkan</option>
               <option value="updated">Urutkan: Terbaru Diubah</option>
@@ -836,7 +837,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={acquiredDateFilter}
               onChange={(e) => setAcquiredDateFilter(e.target.value)}
               aria-label="Filter berdasarkan tanggal perolehan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
               <option value="ALL">Semua Tahun Perolehan</option>
               <option value="2026">Tahun Perolehan 2026</option>
@@ -850,7 +851,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               value={priceFilter}
               onChange={(e) => setPriceFilter(e.target.value)}
               aria-label="Filter berdasarkan nilai perolehan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none transition-all duration-200 hover:border-slate-300"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
               <option value="ALL">Semua Nilai Perolehan / Harga</option>
               <option value="UNDER_1M">&lt; Rp 1 Juta (&lt; Rp 1.000.000)</option>
@@ -875,8 +876,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   onClick={() => setConditionFilter(btn.id)}
                   className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-800'
+                      ? 'bg-[#00529B] text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#00529B]'
                   }`}
                 >
                   {btn.label}
@@ -886,9 +887,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Maintenance Status Filter Tabs (Overdue / Due Soon / Aman) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-indigo-100/80">
-            <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-bold text-indigo-900 mr-1">
-              <Wrench className="h-3.5 w-3.5 text-indigo-600" />
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-blue-100/80">
+            <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-bold text-[#003B73] mr-1">
+              <Wrench className="h-3.5 w-3.5 text-[#00529B]" />
               <span>Status Perawatan:</span>
             </span>
             {maintenanceFilterButtons.map((btn) => {
@@ -922,18 +923,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Bulk Selection Strip */}
       {bulkMode && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-300 bg-indigo-50/90 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-300 bg-blue-50/90 px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={toggleSelectAllVisible}
               disabled={paginatedItems.length === 0}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100/60 disabled:opacity-50"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 text-xs font-semibold text-[#00529B] hover:bg-blue-100/60 disabled:opacity-50"
             >
               <span
                 className={`flex h-4 w-4 items-center justify-center rounded border ${
                   allVisibleSelected
-                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    ? 'border-[#00529B] bg-[#00529B] text-white'
                     : 'border-slate-300 bg-white'
                 }`}
               >
@@ -946,7 +947,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </span>
             </button>
 
-            <span className="inline-flex items-center rounded-lg bg-indigo-600 px-2.5 py-1 font-mono-tabular text-xs font-bold text-white">
+            <span className="inline-flex items-center rounded-lg bg-[#00529B] px-2.5 py-1 font-mono-tabular text-xs font-bold text-white">
               {selectedIds.size} dipilih
             </span>
 
@@ -954,14 +955,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedIds(new Set())}
-                className="text-xs font-semibold text-indigo-700 hover:underline"
+                className="text-xs font-semibold text-[#00529B] hover:underline"
               >
                 Bersihkan Pilihan
               </button>
             )}
           </div>
 
-          <p className="text-xs text-indigo-900">
+          <p className="text-xs text-[#003B73]">
             Centang aset di bawah untuk mengubah <strong>lokasi</strong>, <strong>merek</strong>, <strong>kondisi</strong>, atau <strong>hapus massal</strong> sekaligus.
           </p>
         </div>
@@ -975,7 +976,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             onClick={() => setViewMode('entries')}
             className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-bold transition-colors whitespace-nowrap ${
               viewMode === 'entries'
-                ? 'bg-indigo-600 text-white shadow-xs'
+                ? 'bg-[#00529B] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -990,7 +991,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             }}
             className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-bold transition-colors whitespace-nowrap ${
               viewMode === 'name-summary'
-                ? 'bg-teal-600 text-white shadow-xs'
+                ? 'bg-[#00529B] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -1010,7 +1011,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 onClick={() => setNameSummaryScope('filtered')}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                   nameSummaryScope === 'filtered'
-                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-[#00529B] dark:text-blue-300 shadow-xs'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
@@ -1021,7 +1022,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 onClick={() => setNameSummaryScope('all')}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                   nameSummaryScope === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-[#00529B] dark:text-blue-300 shadow-xs'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
@@ -1046,25 +1047,25 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/70 dark:bg-teal-950/35 px-4 py-3 text-xs">
-              <p className="font-semibold text-teal-950 dark:text-teal-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/35 px-4 py-3 text-xs">
+              <p className="font-semibold text-[#003B73] dark:text-blue-100">
                 Rekap Jumlah Aset Berdasarkan Nama yang Sama:{' '}
                 <strong className="font-mono-tabular">{itemNameSummary.length} nama unik</strong> ·{' '}
                 <strong className="font-mono-tabular">{itemNameTotals.entries} entri</strong> ·{' '}
                 <strong className="font-mono-tabular">{itemNameTotals.units} unit</strong>
               </p>
-              <p className="font-mono-tabular font-bold text-teal-800 dark:text-teal-300">
+              <p className="font-mono-tabular font-bold text-[#00529B] dark:text-blue-300">
                 Total Nilai: {formatRupiah(itemNameTotals.value)}
               </p>
             </div>
 
             {/* Mobile Cards */}
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-teal-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 lg:hidden">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-blue-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 lg:hidden">
               {itemNameSummary.map((rec, idx) => (
                 <div key={rec.name} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="font-mono-tabular text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                      <span className="font-mono-tabular text-[11px] font-bold text-[#00529B] dark:text-blue-300">
                         #{idx + 1} · {rec.category}
                       </span>
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white break-words">
@@ -1074,7 +1075,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         {rec.itemCount} entri · {rec.roomCount} ruangan
                       </p>
                     </div>
-                    <span className="rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 font-mono-tabular text-xs font-extrabold text-teal-800 dark:text-teal-200 shrink-0">
+                    <span className="rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2.5 py-1 font-mono-tabular text-xs font-extrabold text-[#00529B] dark:text-blue-200 shrink-0">
                       {rec.totalUnits} unit
                     </span>
                   </div>
@@ -1091,7 +1092,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         onSearchQueryChange(rec.name);
                         setViewMode('entries');
                       }}
-                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 px-3 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100"
+                      className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 px-3 text-xs font-bold text-[#00529B] dark:text-blue-300 hover:bg-blue-100"
                     >
                       <Search className="h-3.5 w-3.5" />
                       <span>Lihat {rec.itemCount} Entri Aset Ini</span>
@@ -1102,10 +1103,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden lg:block overflow-hidden rounded-2xl border border-teal-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="hidden lg:block overflow-hidden rounded-2xl border border-blue-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs xl:text-sm">
-                  <thead className="border-b border-teal-200/80 dark:border-slate-700 bg-teal-50/80 dark:bg-slate-800/90 text-xs font-semibold text-teal-950 dark:text-slate-100">
+                  <thead className="border-b border-blue-200/80 dark:border-slate-700 bg-blue-50/80 dark:bg-slate-800/90 text-xs font-semibold text-[#003B73] dark:text-slate-100">
                     <tr>
                       <th className="px-3.5 py-3 w-12 text-center">No</th>
                       <th className="px-3.5 py-3">Nama Aset (Sama)</th>
@@ -1122,7 +1123,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     {itemNameSummary.map((rec, idx) => (
                       <tr
                         key={rec.name}
-                        className="even:bg-slate-50/60 hover:bg-teal-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80 transition-colors"
+                        className="even:bg-slate-50/60 hover:bg-blue-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80 transition-colors"
                       >
                         <td className="px-3.5 py-3 text-center font-mono-tabular text-slate-500 dark:text-slate-400">
                           {idx + 1}
@@ -1139,7 +1140,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         <td className="px-3.5 py-3 text-right font-mono-tabular text-slate-700 dark:text-slate-300">
                           {rec.roomCount} ruang
                         </td>
-                        <td className="px-3.5 py-3 text-right font-mono-tabular font-extrabold text-teal-700 dark:text-teal-300 whitespace-nowrap">
+                        <td className="px-3.5 py-3 text-right font-mono-tabular font-extrabold text-[#00529B] dark:text-blue-300 whitespace-nowrap">
                           {rec.totalUnits} unit
                         </td>
                         <td className="px-3.5 py-3 text-xs text-slate-600 dark:text-slate-300">
@@ -1155,7 +1156,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               onSearchQueryChange(rec.name);
                               setViewMode('entries');
                             }}
-                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 whitespace-nowrap"
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/50 px-2.5 text-xs font-semibold text-[#00529B] dark:text-blue-300 hover:bg-blue-100 whitespace-nowrap"
                           >
                             <Eye className="h-3.5 w-3.5" />
                             <span>Lihat Entri</span>
@@ -1164,7 +1165,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="border-t-2 border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/60 text-xs xl:text-sm font-bold text-teal-950 dark:text-teal-200">
+                  <tfoot className="border-t-2 border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/60 text-xs xl:text-sm font-bold text-[#003B73] dark:text-blue-200">
                     <tr>
                       <td className="px-3.5 py-3"></td>
                       <td className="px-3.5 py-3 whitespace-nowrap">
@@ -1228,7 +1229,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       ) : (
         <>
           {/* Mobile & Tablet Vertical List View (no text cut-off) */}
-          <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-white dark:bg-slate-900 lg:hidden">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-white dark:bg-slate-900 lg:hidden">
             {paginatedItems.map((item) => {
               const room = locationMap.get(item.locationId);
               const { bucket, status: mStatus } = getMaintenanceFilterBucket(
@@ -1237,12 +1238,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               );
               const isSelected = selectedIds.has(item.id);
               const isRecent = recentItemSet.has(item.id);
+              const photoSrc = resolveAssetPhotoSrc(item);
               return (
                 <div
                   key={item.id}
                   className={`p-3.5 sm:p-4 space-y-2.5 transition-colors ${
                     bulkMode && isSelected
-                      ? 'bg-indigo-50/70 dark:bg-indigo-950/60'
+                      ? 'bg-blue-50/70 dark:bg-blue-950/60'
                       : isRecent
                       ? 'bg-emerald-50/40 dark:bg-emerald-950/35'
                       : 'bg-white dark:bg-slate-900 odd:bg-slate-50/40 dark:odd:bg-slate-900 even:bg-white dark:even:bg-slate-800/35'
@@ -1256,7 +1258,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           checked={isSelected}
                           onChange={() => toggleItemSelection(item.id)}
                           aria-label={`Pilih ${item.name}`}
-                          className="h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          className="h-5 w-5 rounded border-slate-300 text-[#00529B] focus:ring-blue-600 cursor-pointer"
                         />
                       </div>
                     )}
@@ -1268,14 +1270,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       }
                       className="flex flex-1 min-w-0 items-start gap-3 text-left"
                     >
-                      {item.photoDataUrl ? (
+                      {photoSrc ? (
                         <img
-                          src={item.photoDataUrl}
+                          src={photoSrc}
                           alt={item.name}
+                          referrerPolicy="no-referrer"
                           className="h-11 w-11 rounded-xl object-cover border border-slate-200 shrink-0"
                         />
                       ) : (
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#00529B] shrink-0">
                           <Package className="h-5 w-5" />
                         </div>
                       )}
@@ -1287,7 +1290,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               Baru
                             </span>
                           )}
-                          <span className="font-mono-tabular font-semibold text-indigo-700">
+                          <span className="font-mono-tabular font-semibold text-[#00529B]">
                             {item.code}
                           </span>
                           <span className="text-slate-300">·</span>
@@ -1421,10 +1424,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           {/* Desktop Structured Table (full content, no clipped columns) */}
-          <div className="hidden lg:block overflow-hidden rounded-2xl border border-indigo-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="hidden lg:block overflow-hidden rounded-2xl border border-blue-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="overflow-x-auto">
               <table className="w-full table-auto text-left text-xs xl:text-sm">
-                <thead className="border-b border-indigo-200/80 dark:border-slate-700 bg-indigo-50/80 dark:bg-slate-800/90 text-xs font-semibold text-indigo-950 dark:text-slate-100">
+                <thead className="border-b border-blue-200/80 dark:border-slate-700 bg-blue-50/80 dark:bg-slate-800/90 text-xs font-semibold text-[#003B73] dark:text-slate-100">
                   <tr>
                     {bulkMode && (
                       <th className="w-10 px-2.5 py-3 text-center">
@@ -1434,7 +1437,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           checked={allVisibleSelected}
                           onChange={toggleSelectAllVisible}
                           aria-label="Pilih semua aset yang tampil"
-                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-[#00529B] focus:ring-blue-600 cursor-pointer"
                         />
                       </th>
                     )}
@@ -1458,17 +1461,17 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleHeaderSort(col.key)}
-                            className={`inline-flex items-center gap-1 font-semibold hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors ${
+                            className={`inline-flex items-center gap-1 font-semibold hover:text-[#00529B] dark:hover:text-blue-300 transition-colors ${
                               col.align === 'right' ? 'flex-row-reverse' : ''
-                            } ${active ? 'text-indigo-700 dark:text-indigo-300' : 'text-indigo-950 dark:text-slate-100'}`}
+                            } ${active ? 'text-[#00529B] dark:text-blue-300' : 'text-[#003B73] dark:text-slate-100'}`}
                             title={`Urutkan berdasarkan ${col.label}`}
                           >
                             <span>{col.label}</span>
                             {active ? (
                               sortDir === 'asc' ? (
-                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-[#00529B] dark:text-blue-400" />
                               ) : (
-                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-[#00529B] dark:text-blue-400" />
                               )
                             ) : (
                               <ArrowUpDown className="h-3 w-3 shrink-0 opacity-45" />
@@ -1477,7 +1480,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </th>
                       );
                     })}
-                    <th className="px-2.5 xl:px-3.5 py-3 text-right text-indigo-950 dark:text-slate-100">Aksi</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-right text-[#003B73] dark:text-slate-100">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -1489,15 +1492,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     );
                     const isSelected = selectedIds.has(item.id);
                     const isRecent = recentItemSet.has(item.id);
+                    const photoSrc = resolveAssetPhotoSrc(item);
                     return (
                       <tr
                         key={item.id}
                         className={`transition-colors ${
                           bulkMode && isSelected
-                            ? 'bg-indigo-50/80 dark:bg-indigo-950/60'
+                            ? 'bg-blue-50/80 dark:bg-blue-950/60'
                             : isRecent
                             ? 'bg-emerald-50/50 hover:bg-emerald-50/80 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55'
-                            : 'even:bg-slate-50/60 hover:bg-indigo-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80'
+                            : 'even:bg-slate-50/60 hover:bg-blue-50/40 dark:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/80'
                         }`}
                       >
                         {bulkMode && (
@@ -1507,7 +1511,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               checked={isSelected}
                               onChange={() => toggleItemSelection(item.id)}
                               aria-label={`Pilih ${item.name}`}
-                              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                              className="h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-blue-600 cursor-pointer"
                             />
                           </td>
                         )}
@@ -1519,20 +1523,21 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             }
                             className="flex items-start gap-2.5 text-left min-w-[140px]"
                           >
-                            {item.photoDataUrl ? (
+                            {photoSrc ? (
                               <img
-                                src={item.photoDataUrl}
+                                src={photoSrc}
                                 alt={item.name}
+                                referrerPolicy="no-referrer"
                                 className="h-9 w-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 mt-0.5"
                               />
                             ) : (
-                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 shrink-0 mt-0.5">
+                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/70 text-[#00529B] dark:text-blue-300 shrink-0 mt-0.5">
                                 <Package className="h-4 w-4" />
                               </div>
                             )}
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-300 leading-snug break-words">
+                                <p className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#00529B] dark:hover:text-blue-300 leading-snug break-words">
                                   {item.name}
                                 </p>
                                 {isRecent && (
@@ -1547,7 +1552,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             </div>
                           </button>
                         </td>
-                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-[#00529B] dark:text-blue-300 whitespace-nowrap">
                           {item.code}
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 dark:text-slate-300 min-w-[115px]">
@@ -1697,7 +1702,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   value={pageSize}
                   onChange={(e) => setPageSize(Number(e.target.value))}
                   aria-label="Batas jumlah tampilan aset"
-                  className="min-h-[42px] sm:min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[42px] sm:min-h-[34px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-[#00529B] focus:outline-none"
                 >
                   <option value={10}>10 data</option>
                   <option value={20}>20 data</option>
@@ -1743,11 +1748,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <div
           role="region"
           aria-label="Aksi Edit dan Hapus Massal"
-          className="sticky bottom-[68px] lg:bottom-4 z-30 max-h-[75dvh] overflow-y-auto rounded-2xl border-2 border-indigo-400 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
+          className="sticky bottom-[68px] lg:bottom-4 z-30 max-h-[75dvh] overflow-y-auto rounded-2xl border-2 border-[#00529B] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 shadow-2xl space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 items-center rounded-lg bg-indigo-600 px-2.5 font-mono-tabular text-xs font-bold text-white">
+              <span className="inline-flex h-7 items-center rounded-lg bg-[#00529B] px-2.5 font-mono-tabular text-xs font-bold text-white">
                 {selectedIds.size} aset dipilih
               </span>
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -1777,7 +1782,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={bulkLocationId}
                 onChange={(e) => setBulkLocationId(e.target.value)}
                 disabled={applyingBulk}
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:outline-none"
               >
                 <option value={UNCHANGED_VALUE}>— Tidak ubah lokasi —</option>
                 <option value="">Tanpa Ruangan (Kosongkan Lokasi)</option>
@@ -1794,7 +1799,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 htmlFor="bulk-condition-select"
                 className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
               >
-                <Wrench className="h-3.5 w-3.5 text-indigo-600" />
+                <Wrench className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Status Kondisi Baru</span>
               </label>
               <select
@@ -1802,7 +1807,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 value={bulkCondition}
                 onChange={(e) => setBulkCondition(e.target.value)}
                 disabled={applyingBulk}
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:outline-none"
               >
                 <option value={UNCHANGED_VALUE}>— Tidak ubah kondisi —</option>
                 {CONDITION_OPTIONS.map((cond) => (
@@ -1820,9 +1825,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   checked={applyBulkBrand}
                   onChange={(e) => setApplyBulkBrand(e.target.checked)}
                   disabled={applyingBulk}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#00529B] focus:ring-blue-600"
                 />
-                <Tag className="h-3.5 w-3.5 text-teal-600" />
+                <Tag className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Ubah Merek / Tipe</span>
               </label>
               <input
@@ -1834,9 +1839,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 }}
                 disabled={applyingBulk}
                 placeholder={applyBulkBrand ? 'Contoh: Daikin / Epson' : 'Centang untuk ubah merek'}
-                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-indigo-500 focus:outline-none ${
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-[#00529B] focus:outline-none ${
                   applyBulkBrand
-                    ? 'border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                    ? 'border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
                 }`}
               />
@@ -1851,7 +1856,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     checked={applyBulkPrice}
                     onChange={(e) => setApplyBulkPrice(e.target.checked)}
                     disabled={applyingBulk}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#00529B] focus:ring-blue-600"
                   />
                   <Wallet className="h-3.5 w-3.5 text-emerald-600" />
                   <span>Ubah Harga Satuan (Rp)</span>
@@ -1884,7 +1889,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 }}
                 disabled={applyingBulk || bulkIsLegacy}
                 placeholder={applyBulkPrice ? 'Contoh: 1.500.000' : 'Centang untuk ubah harga'}
-                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-mono-tabular font-semibold focus:border-indigo-500 focus:outline-none ${
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-mono-tabular font-semibold focus:border-[#00529B] focus:outline-none ${
                   applyBulkPrice
                     ? 'border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
@@ -1900,9 +1905,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   checked={applyBulkService}
                   onChange={(e) => setApplyBulkService(e.target.checked)}
                   disabled={applyingBulk}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#00529B] focus:ring-blue-600"
                 />
-                <Calendar className="h-3.5 w-3.5 text-cyan-600" />
+                <Calendar className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Ubah Jadwal Servis</span>
               </label>
               <select
@@ -1917,9 +1922,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 }}
                 disabled={applyingBulk}
                 aria-label="Interval jadwal servis massal"
-                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-indigo-500 focus:outline-none ${
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-semibold focus:border-[#00529B] focus:outline-none ${
                   applyBulkService
-                    ? 'border-cyan-300 dark:border-cyan-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                    ? 'border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -1971,7 +1976,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   type="button"
                   disabled={!hasBulkChanges || applyingBulk}
                   onClick={handleApplyBulkUpdate}
-                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors whitespace-nowrap"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-3 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-50 transition-colors whitespace-nowrap"
                 >
                   <Check className="h-4 w-4 shrink-0" />
                   <span>

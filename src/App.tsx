@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   Building2,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -112,6 +113,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 import { UserProfileModal } from './components/UserProfileModal';
 import { readDatabaseFromSheet, writeDatabaseToSheet } from './lib/googleSheets';
 import {
+  getPhotoSyncStats,
   readPublicSpreadsheetById,
   readPublicUsersFromSpreadsheet,
 } from './lib/googleSheetsSimple';
@@ -119,7 +121,9 @@ import {
   isValidAppsScriptUrl,
   pullDatabaseViaAppsScript,
   pushDatabaseViaAppsScript,
+  uploadAssetPhotoViaAppsScript,
 } from './lib/appsScriptTemplate';
+import { uploadAssetPhotoViaOAuth } from './lib/googleDrive';
 import {
   clearWorkspaceAccessToken,
   getAccessToken,
@@ -519,7 +523,7 @@ export default function App() {
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#0f172a' : '#0d9488');
+      metaTheme.setAttribute('content', isDark ? '#0f172a' : '#00529B');
     }
   }, [theme]);
 
@@ -874,6 +878,130 @@ export default function App() {
     };
   }, [settings, locations, items, maintenanceLogs, users, hasPendingSync]);
 
+  const [syncingPhotos, setSyncingPhotos] = useState(false);
+
+  const photoSyncStats = useMemo(() => getPhotoSyncStats(items), [items]);
+
+  const syncSingleAssetPhotoToDrive = useCallback(
+    async (
+      targetItem: InventoryItem,
+      options?: { silent?: boolean }
+    ): Promise<InventoryItem | null> => {
+      if (
+        !targetItem.photoDataUrl ||
+        !targetItem.photoDataUrl.startsWith('data:image/') ||
+        targetItem.drivePhotoFileId
+      ) {
+        return null;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return null;
+      }
+
+      const snapSettings = latestSyncRef.current.settings;
+      const scriptUrl = (snapSettings.appsScriptUrl ?? '').trim();
+      const hasScript = isValidAppsScriptUrl(scriptUrl);
+      const token = getAccessToken();
+      const hasOAuthDrive = Boolean(
+        token && (snapSettings.spreadsheetId || snapSettings.driveFolderId)
+      );
+
+      if (!hasScript && !hasOAuthDrive) {
+        return null;
+      }
+
+      let resolvedDriveId: string | null = null;
+      let resolvedFolderId: string | null = snapSettings.driveFolderId ?? null;
+
+      if (hasScript) {
+        try {
+          const uploaded = await uploadAssetPhotoViaAppsScript(scriptUrl, {
+            spreadsheetId: snapSettings.spreadsheetId,
+            itemId: targetItem.id,
+            itemCode: targetItem.code,
+            photoDataUrl: targetItem.photoDataUrl,
+            existingDriveFileId: targetItem.drivePhotoFileId,
+          });
+          resolvedDriveId = uploaded.driveFileId;
+        } catch {
+          if (hasOAuthDrive && token) {
+            try {
+              const oauthUploaded = await uploadAssetPhotoViaOAuth(
+                token,
+                snapSettings.driveFolderId,
+                {
+                  id: targetItem.id,
+                  code: targetItem.code,
+                  photoDataUrl: targetItem.photoDataUrl,
+                  drivePhotoFileId: targetItem.drivePhotoFileId,
+                }
+              );
+              resolvedDriveId = oauthUploaded.fileId;
+              resolvedFolderId = oauthUploaded.driveFolderId;
+            } catch {
+              return null;
+            }
+          } else {
+            return null;
+          }
+        }
+      } else if (hasOAuthDrive && token) {
+        try {
+          const oauthUploaded = await uploadAssetPhotoViaOAuth(
+            token,
+            snapSettings.driveFolderId,
+            {
+              id: targetItem.id,
+              code: targetItem.code,
+              photoDataUrl: targetItem.photoDataUrl,
+              drivePhotoFileId: targetItem.drivePhotoFileId,
+            }
+          );
+          resolvedDriveId = oauthUploaded.fileId;
+          resolvedFolderId = oauthUploaded.driveFolderId;
+        } catch {
+          return null;
+        }
+      }
+
+      if (!resolvedDriveId) return null;
+
+      const updatedItem: InventoryItem = {
+        ...targetItem,
+        drivePhotoFileId: resolvedDriveId,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveItemDB(updatedItem);
+      const nextItems = dedupeById(
+        latestSyncRef.current.items.map((it) =>
+          it.id === updatedItem.id ? updatedItem : it
+        )
+      );
+      latestSyncRef.current.items = nextItems;
+      setItems(nextItems);
+      setDetailItem((prev) => (prev?.id === updatedItem.id ? updatedItem : prev));
+
+      if (resolvedFolderId && resolvedFolderId !== snapSettings.driveFolderId) {
+        const nextSettings: AppSettings = {
+          ...snapSettings,
+          driveFolderId: resolvedFolderId,
+          updatedAt: new Date().toISOString(),
+        };
+        await saveSettingsDB(nextSettings);
+        latestSyncRef.current.settings = nextSettings;
+        setSettings(nextSettings);
+      }
+
+      if (!options?.silent) {
+        showToast(
+          `Foto aset "${targetItem.name}" otomatis disimpan ke Google Drive!`
+        );
+      }
+      return updatedItem;
+    },
+    [showToast]
+  );
+
   const pushSnapshotToSpreadsheet = useCallback(
     async (
       snapshot: {
@@ -901,6 +1029,27 @@ export default function App() {
             `URL Apps Script terhubung ke Spreadsheet "${res.spreadsheetTitle}" (${res.spreadsheetId}), berbeda dengan Link Spreadsheet yang tersimpan (${targetSheetId}). Periksa pengaturan di menu Kelola Database.`
           );
         }
+        const uploadedMap = new Map(
+          (res.uploadedPhotos ?? []).map((p) => [p.itemId, p.driveFileId])
+        );
+        let syncedItems = snapshot.items;
+        if (uploadedMap.size > 0) {
+          syncedItems = dedupeById(
+            snapshot.items.map((it) => {
+              const fid = uploadedMap.get(it.id);
+              return fid ? { ...it, drivePhotoFileId: fid } : it;
+            })
+          );
+          await saveItemsBatchDB(syncedItems);
+          latestSyncRef.current.items = syncedItems;
+          setItems(syncedItems);
+          setDetailItem((prev) => {
+            if (!prev) return prev;
+            const matched = syncedItems.find((x) => x.id === prev.id);
+            return matched ?? prev;
+          });
+        }
+
         const updatedSettings: AppSettings = {
           ...snapshot.settings,
           spreadsheetId: res.spreadsheetId || targetSheetId,
@@ -919,8 +1068,12 @@ export default function App() {
         setHasPendingSync(false);
         if (!options?.silent) {
           const userCount = res.counts?.users ?? snapshot.users.length;
+          const photoNote =
+            uploadedMap.size > 0
+              ? ` dan ${uploadedMap.size} foto disimpan ke Google Drive`
+              : '';
           showToast(
-            `Seluruh data (${userCount} pengguna, ${snapshot.locations.length} ruangan, ${snapshot.items.length} aset) berhasil dikirim ke Google Spreadsheet!`
+            `Seluruh data (${userCount} pengguna, ${snapshot.locations.length} ruangan, ${syncedItems.length} aset${photoNote}) berhasil dikirim ke Google Spreadsheet!`
           );
         }
         return true;
@@ -946,8 +1099,12 @@ export default function App() {
         setItems(dedupedItems);
         setHasPendingSync(false);
         if (!options?.silent) {
+          const photoNote =
+            res.uploadedMediaCount > 0
+              ? ` (+${res.uploadedMediaCount} media ke Google Drive)`
+              : '';
           showToast(
-            `Seluruh data (${res.userCount} pengguna, ${snapshot.locations.length} ruangan, ${dedupedItems.length} aset) berhasil dikirim ke Google Spreadsheet!`
+            `Seluruh data (${res.userCount} pengguna, ${snapshot.locations.length} ruangan, ${dedupedItems.length} aset) berhasil dikirim ke Google Spreadsheet${photoNote}!`
           );
         }
         return true;
@@ -957,6 +1114,127 @@ export default function App() {
     },
     [showToast]
   );
+
+  const handleSyncPendingPhotosToDrive = useCallback(async () => {
+    const snap = latestSyncRef.current;
+    const stats = getPhotoSyncStats(snap.items);
+    if (stats.readyToSendCount === 0) {
+      showToast('Semua foto aset sudah tersimpan di Google Drive.', 'info');
+      return;
+    }
+
+    const scriptUrl = (snap.settings.appsScriptUrl ?? '').trim();
+    const hasScript = isValidAppsScriptUrl(scriptUrl);
+    let token = getAccessToken();
+
+    if (!hasScript && !snap.settings.spreadsheetId) {
+      showToast(
+        'Hubungkan Link Google Spreadsheet atau URL Apps Script terlebih dahulu di menu Kelola Database.',
+        'error'
+      );
+      return;
+    }
+
+    if (!hasScript && !token && snap.settings.spreadsheetId) {
+      token = await requestGoogleWorkspaceToken();
+    }
+
+    setSyncingPhotos(true);
+    try {
+      let uploadedCount = 0;
+      let needFullPushFallback = false;
+
+      if (hasScript) {
+        for (const item of stats.readyItems) {
+          try {
+            const res = await uploadAssetPhotoViaAppsScript(scriptUrl, {
+              spreadsheetId: snap.settings.spreadsheetId,
+              itemId: item.id,
+              itemCode: item.code,
+              photoDataUrl: item.photoDataUrl!,
+              existingDriveFileId: item.drivePhotoFileId,
+            });
+            const updated: InventoryItem = {
+              ...item,
+              drivePhotoFileId: res.driveFileId,
+              updatedAt: new Date().toISOString(),
+            };
+            await saveItemDB(updated);
+            latestSyncRef.current.items = dedupeById(
+              latestSyncRef.current.items.map((it) =>
+                it.id === updated.id ? updated : it
+              )
+            );
+            setItems(latestSyncRef.current.items);
+            uploadedCount += 1;
+          } catch {
+            needFullPushFallback = true;
+            break;
+          }
+        }
+
+        if (needFullPushFallback) {
+          await pushSnapshotToSpreadsheet({
+            settings: snap.settings,
+            locations: snap.locations,
+            items: latestSyncRef.current.items,
+            maintenanceLogs: snap.maintenanceLogs,
+            users: snap.users,
+          });
+          return;
+        }
+      } else if (token) {
+        let folderId = snap.settings.driveFolderId ?? null;
+        for (const item of stats.readyItems) {
+          const uploaded = await uploadAssetPhotoViaOAuth(token, folderId, {
+            id: item.id,
+            code: item.code,
+            photoDataUrl: item.photoDataUrl!,
+            drivePhotoFileId: item.drivePhotoFileId,
+          });
+          folderId = uploaded.driveFolderId;
+          const updated: InventoryItem = {
+            ...item,
+            drivePhotoFileId: uploaded.fileId,
+            updatedAt: new Date().toISOString(),
+          };
+          await saveItemDB(updated);
+          latestSyncRef.current.items = dedupeById(
+            latestSyncRef.current.items.map((it) =>
+              it.id === updated.id ? updated : it
+            )
+          );
+          setItems(latestSyncRef.current.items);
+          uploadedCount += 1;
+        }
+        if (folderId && folderId !== snap.settings.driveFolderId) {
+          const nextSettings: AppSettings = {
+            ...snap.settings,
+            driveFolderId: folderId,
+            updatedAt: new Date().toISOString(),
+          };
+          await saveSettingsDB(nextSettings);
+          latestSyncRef.current.settings = nextSettings;
+          setSettings(nextSettings);
+        }
+      }
+
+      if (uploadedCount > 0) {
+        showToast(
+          `${uploadedCount} foto aset berhasil diunggah ke Google Drive (folder Foto_Aset)!`
+        );
+      } else {
+        showToast('Tidak ada foto baru yang diunggah ke Google Drive.', 'info');
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengirim foto ke Google Drive.',
+        'error'
+      );
+    } finally {
+      setSyncingPhotos(false);
+    }
+  }, [pushSnapshotToSpreadsheet, showToast]);
 
   // Automatic background save on configurable interval when spreadsheetId or Apps Script URL is linked
   useEffect(() => {
@@ -1204,7 +1482,8 @@ export default function App() {
       const pulled = await pullDatabaseViaAppsScript(
         payload.appsScriptUrl,
         items,
-        resolvedId
+        resolvedId,
+        { includePhotos: true }
       );
       resolvedId = pulled.spreadsheetId || resolvedId;
       resolvedTitle = pulled.spreadsheetTitle || resolvedTitle;
@@ -1732,11 +2011,13 @@ export default function App() {
     if (!userProfile) return;
     const isNew = !items.some((i) => i.id === item.id);
     await saveItemDB(item);
-    setItems((prev) => {
-      const exists = prev.some((i) => i.id === item.id);
-      const next = exists ? prev.map((i) => (i.id === item.id ? item : i)) : [item, ...prev];
-      return dedupeById(next);
-    });
+    const nextList = dedupeById(
+      items.some((i) => i.id === item.id)
+        ? items.map((i) => (i.id === item.id ? item : i))
+        : [item, ...items]
+    );
+    latestSyncRef.current.items = nextList;
+    setItems(nextList);
     if (isNew) {
       setRecentItemIds((prev) => [item.id, ...prev.filter((id) => id !== item.id)].slice(0, 50));
     }
@@ -1746,6 +2027,9 @@ export default function App() {
     await persistItemCodeCounterIfHigher(nextCounter);
     markDirtyOrPush();
     showToast(`Aset "${item.name}" berhasil disimpan.`);
+    if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
+      void syncSingleAssetPhotoToDrive(item);
+    }
   };
 
   const handleFastRoomSaveItem = async (
@@ -1754,10 +2038,15 @@ export default function App() {
   ) => {
     if (!userProfile || !perms.canWriteAssets) return;
     await saveItemDB(item);
-    setItems((prev) => dedupeById([item, ...prev]));
+    const nextList = dedupeById([item, ...latestSyncRef.current.items]);
+    latestSyncRef.current.items = nextList;
+    setItems(nextList);
     setRecentItemIds((prev) => [item.id, ...prev.filter((id) => id !== item.id)].slice(0, 50));
     await persistItemCodeCounterIfHigher(nextCounter);
     markDirtyOrPush();
+    if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
+      void syncSingleAssetPhotoToDrive(item);
+    }
   };
 
   const handleBulkUpdateItems = async (
@@ -1907,14 +2196,21 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     await saveItemDB(updatedItem);
-    setItems((prev) =>
-      dedupeById(prev.map((i) => (i.id === updatedItem.id ? updatedItem : i)))
+    const nextList = dedupeById(
+      latestSyncRef.current.items.map((i) =>
+        i.id === updatedItem.id ? updatedItem : i
+      )
     );
+    latestSyncRef.current.items = nextList;
+    setItems(nextList);
     if (detailItem?.id === updatedItem.id) {
       setDetailItem(updatedItem);
     }
     markDirtyOrPush();
     showToast(photoDataUrl ? 'Foto aset berhasil disimpan.' : 'Foto aset dihapus.');
+    if (photoDataUrl && photoDataUrl.startsWith('data:image/')) {
+      void syncSingleAssetPhotoToDrive(updatedItem);
+    }
   };
 
   const handleAddRoomCategory = async (newCategory: string) => {
@@ -2557,6 +2853,8 @@ export default function App() {
     users?: StoredUserRecord[];
     spreadsheetTitle: string;
     syncedAt: string;
+    downloadedPhotoCount?: number;
+    photoPullUnsupported?: boolean;
   }) => {
     if (!userProfile) return;
     const nextLocations = dedupeById(data.locations);
@@ -2625,8 +2923,17 @@ export default function App() {
         'Data aset/ruangan ditarik dari Spreadsheet. Akun Anda dipertahankan secara lokal karena belum ada di tab Pengguna — klik "Kirim ke Sheets" untuk menyimpannya.',
         'info'
       );
+    } else if (data.photoPullUnsupported) {
+      showToast(
+        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v2.9 (Kelola deployment -> Versi baru).',
+        'info'
+      );
     } else {
-      showToast('Data terbaru berhasil ditarik dari Google Spreadsheet.');
+      const photoNote =
+        data.downloadedPhotoCount && data.downloadedPhotoCount > 0
+          ? ` (+${data.downloadedPhotoCount} foto aset dari Google Drive)`
+          : '';
+      showToast(`Data terbaru${photoNote} berhasil ditarik dari Google Spreadsheet.`);
     }
   };
 
@@ -2697,7 +3004,8 @@ export default function App() {
         const pulled = await pullDatabaseViaAppsScript(
           settings.appsScriptUrl,
           items,
-          settings.spreadsheetId
+          settings.spreadsheetId,
+          { includePhotos: true }
         );
         await handleReplaceAllFromSheet({
           spreadsheetId:
@@ -2710,6 +3018,8 @@ export default function App() {
           spreadsheetTitle:
             pulled.spreadsheetTitle || settings.spreadsheetTitle || 'Google Spreadsheet Sekolah',
           syncedAt: now,
+          downloadedPhotoCount: pulled.downloadedPhotoCount,
+          photoPullUnsupported: pulled.photoPullUnsupported,
         });
       } else if (settings.spreadsheetId) {
         const token = getAccessToken();
@@ -2729,6 +3039,7 @@ export default function App() {
             users: pulled.users,
             spreadsheetTitle: pulled.spreadsheetTitle,
             syncedAt: now,
+            downloadedPhotoCount: pulled.downloadedPhotoCount,
           });
         } else {
           const pulled = await readPublicSpreadsheetById(settings.spreadsheetId, items);
@@ -2767,81 +3078,81 @@ export default function App() {
     }
   > = {
     home: {
-      activeNav: 'bg-teal-50 text-teal-800 border border-teal-200',
-      activeIcon: 'text-teal-600',
-      idleIcon: 'text-teal-500/80',
-      mobileActive: 'text-teal-700 bg-teal-50/80',
-      pageBg: 'bg-teal-50/30',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/30',
     },
     items: {
-      activeNav: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
-      activeIcon: 'text-indigo-600',
-      idleIcon: 'text-indigo-500/80',
-      mobileActive: 'text-indigo-700 bg-indigo-50/80',
-      pageBg: 'bg-indigo-50/30',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/30',
     },
     locations: {
-      activeNav: 'bg-amber-50 text-amber-800 border border-amber-200',
-      activeIcon: 'text-amber-600',
-      idleIcon: 'text-amber-500/80',
-      mobileActive: 'text-amber-700 bg-amber-50/80',
-      pageBg: 'bg-amber-50/30',
+      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200',
+      activeIcon: 'text-sky-700',
+      idleIcon: 'text-sky-600/80',
+      mobileActive: 'text-sky-800 bg-sky-50/90',
+      pageBg: 'bg-sky-50/30',
     },
     reports: {
-      activeNav: 'bg-violet-50 text-violet-800 border border-violet-200',
-      activeIcon: 'text-violet-600',
-      idleIcon: 'text-violet-500/80',
-      mobileActive: 'text-violet-700 bg-violet-50/80',
-      pageBg: 'bg-violet-50/30',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/30',
     },
     backup: {
-      activeNav: 'bg-sky-50 text-sky-800 border border-sky-200',
-      activeIcon: 'text-sky-600',
-      idleIcon: 'text-sky-500/80',
-      mobileActive: 'text-sky-700 bg-sky-50/80',
+      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200',
+      activeIcon: 'text-sky-700',
+      idleIcon: 'text-sky-600/80',
+      mobileActive: 'text-sky-800 bg-sky-50/90',
       pageBg: 'bg-sky-50/30',
     },
     sheets: {
-      activeNav: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-      activeIcon: 'text-emerald-600',
-      idleIcon: 'text-emerald-500/80',
-      mobileActive: 'text-emerald-700 bg-emerald-50/80',
-      pageBg: 'bg-emerald-50/30',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/30',
     },
     settings: {
-      activeNav: 'bg-rose-50 text-rose-800 border border-rose-200',
-      activeIcon: 'text-rose-600',
-      idleIcon: 'text-rose-500/80',
-      mobileActive: 'text-rose-700 bg-rose-50/80',
-      pageBg: 'bg-rose-50/25',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/25',
     },
     signatures: {
-      activeNav: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
-      activeIcon: 'text-indigo-600',
-      idleIcon: 'text-indigo-500/80',
-      mobileActive: 'text-indigo-700 bg-indigo-50/80',
-      pageBg: 'bg-indigo-50/25',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/25',
     },
     users: {
-      activeNav: 'bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200',
-      activeIcon: 'text-fuchsia-600',
-      idleIcon: 'text-fuchsia-500/80',
-      mobileActive: 'text-fuchsia-700 bg-fuchsia-50/80',
-      pageBg: 'bg-fuchsia-50/25',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/25',
     },
     guide: {
-      activeNav: 'bg-cyan-50 text-cyan-800 border border-cyan-200',
-      activeIcon: 'text-cyan-600',
-      idleIcon: 'text-cyan-500/80',
-      mobileActive: 'text-cyan-700 bg-cyan-50/80',
-      pageBg: 'bg-cyan-50/30',
+      activeNav: 'bg-sky-50 text-sky-900 border border-sky-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-sky-600/80',
+      mobileActive: 'text-[#00529B] bg-sky-50/90',
+      pageBg: 'bg-sky-50/30',
     },
     about: {
-      activeNav: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-      activeIcon: 'text-emerald-600',
-      idleIcon: 'text-emerald-500/80',
-      mobileActive: 'text-emerald-700 bg-emerald-50/80',
-      pageBg: 'bg-emerald-50/30',
+      activeNav: 'bg-blue-50 text-blue-900 border border-blue-200',
+      activeIcon: 'text-[#00529B]',
+      idleIcon: 'text-blue-600/80',
+      mobileActive: 'text-[#00529B] bg-blue-50/90',
+      pageBg: 'bg-blue-50/30',
     },
   };
 
@@ -2904,7 +3215,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-6">
         <div className="text-center space-y-3">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-3 border-teal-600 border-t-transparent" />
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-3 border-[#00529B] border-t-transparent" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
             Memuat aplikasi &amp; database Spreadsheet...
           </p>
@@ -2999,7 +3310,7 @@ export default function App() {
                   <span className="text-base font-extrabold text-slate-900 leading-tight whitespace-normal break-words">
                     {settings.appName}
                   </span>
-                  <span className="text-[10px] font-medium text-teal-700 leading-snug whitespace-normal break-words">
+                  <span className="text-[10px] font-semibold text-[#00529B] leading-snug whitespace-normal break-words">
                     {APP_EXPANSION}
                   </span>
                 </span>
@@ -3027,10 +3338,10 @@ export default function App() {
 
             {/* Sidebar Spreadsheet Sync Info Card (Above Pindai QR) */}
             <div className="px-3 pt-3 pb-2 space-y-2.5">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70 p-3 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+              <div className="rounded-xl border border-blue-200/80 dark:border-slate-700 bg-blue-50/50 dark:bg-slate-800/70 p-3 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
-                    <Clock className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                    <Clock className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
                     <span>Sinkronisasi Sheet</span>
                   </span>
                   <span
@@ -3075,13 +3386,52 @@ export default function App() {
                         : 'Belum pernah'}
                     </strong>
                   </p>
+                  <p className="flex items-center justify-between gap-1 pt-0.5">
+                    <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                      <Camera className="h-3 w-3 text-[#00529B]" />
+                      <span>Foto ke Drive:</span>
+                    </span>
+                    <strong
+                      className={`font-mono-tabular font-bold text-right ${
+                        photoSyncStats.readyToSendCount > 0
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
+                      {photoSyncStats.readyToSendCount > 0
+                        ? `Siap dikirim ${photoSyncStats.readyToSendCount} foto`
+                        : `${photoSyncStats.syncedDriveCount} di Drive`}
+                    </strong>
+                  </p>
                 </div>
+
+                {photoSyncStats.readyToSendCount > 0 && isSheetConnected && (
+                  <button
+                    type="button"
+                    disabled={syncingPhotos || Boolean(syncingSheets)}
+                    onClick={() =>
+                      perms.canManageGoogleSheets
+                        ? void handleHeaderPushSheets()
+                        : void handleSyncPendingPhotosToDrive()
+                    }
+                    className="flex min-h-[30px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#00529B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 transition-colors"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {syncingPhotos || syncingSheets === 'push'
+                        ? 'Mengirim...'
+                        : perms.canManageGoogleSheets
+                        ? `Kirim ke Sheets (+${photoSyncStats.readyToSendCount} Foto)`
+                        : `Kirim ${photoSyncStats.readyToSendCount} Foto ke Drive`}
+                    </span>
+                  </button>
+                )}
 
                 {perms.canManageGoogleSheets && (
                   <button
                     type="button"
                     onClick={() => handleNavigate('sheets')}
-                    className="flex min-h-[32px] w-full items-center justify-center gap-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900 transition-colors"
+                    className="flex min-h-[32px] w-full items-center justify-center gap-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-semibold text-blue-900 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
                   >
                     <Sheet className="h-3.5 w-3.5 shrink-0" />
                     <span>Kelola Link Sheet</span>
@@ -3096,9 +3446,9 @@ export default function App() {
                     setQrScannerOpen(true);
                     setMobileMenuOpen(false);
                   }}
-                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-purple-200 bg-purple-50/80 px-4 text-xs font-semibold text-purple-800 hover:bg-purple-100/80 transition-colors"
+                  className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-100/80 transition-colors"
                 >
-                  <QrCode className="h-4 w-4 text-purple-600" />
+                  <QrCode className="h-4 w-4 text-[#00529B]" />
                   <span>Pindai QR</span>
                 </button>
               )}
@@ -3138,14 +3488,14 @@ export default function App() {
                     aria-expanded={settingsMenuOpen}
                     className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-normal break-words text-left ${
                       isSettingsSubActive
-                        ? 'bg-rose-50/90 text-rose-800 border border-rose-200'
+                        ? 'bg-blue-50 text-blue-900 border border-blue-200'
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
                       <Settings
                         className={`h-4 w-4 shrink-0 ${
-                          isSettingsSubActive ? 'text-rose-600' : 'text-rose-500/80'
+                          isSettingsSubActive ? 'text-[#00529B]' : 'text-blue-600/80'
                         }`}
                       />
                       <span className="min-w-0 leading-snug">Pengaturan</span>
@@ -3253,7 +3603,7 @@ export default function App() {
                 title="Buka Profil Pengguna"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-bold text-sm">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#00529B] dark:text-blue-300 font-bold text-sm">
                     {(userProfile.displayName || userProfile.email || 'U')
                       .slice(0, 1)
                       .toUpperCase()}
@@ -3282,9 +3632,9 @@ export default function App() {
                     setUserMenuOpen(false);
                     setUserProfileOpen(true);
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/40 px-3 text-xs font-semibold text-teal-800 dark:text-teal-200 hover:bg-teal-100/70 transition-colors"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 px-3 text-xs font-semibold text-blue-900 dark:text-blue-200 hover:bg-blue-100/70 transition-colors"
                 >
-                  <UserCheck className="h-4 w-4 text-teal-600 shrink-0" />
+                  <UserCheck className="h-4 w-4 text-[#00529B] shrink-0" />
                   <span>Profil Pengguna</span>
                 </button>
                 <button
@@ -3300,7 +3650,7 @@ export default function App() {
                     {theme === 'dark' ? (
                       <Sun className="h-4 w-4 text-amber-500 shrink-0" />
                     ) : (
-                      <Moon className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <Moon className="h-4 w-4 text-[#00529B] shrink-0" />
                     )}
                     <span>Tema: {theme === 'dark' ? 'Gelap' : 'Terang (Putih)'}</span>
                   </span>
@@ -3317,7 +3667,7 @@ export default function App() {
                   }}
                   className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition-colors"
                 >
-                  <KeyRound className="h-4 w-4 text-indigo-600 shrink-0" />
+                  <KeyRound className="h-4 w-4 text-[#00529B] shrink-0" />
                   <span>Ubah Password</span>
                 </button>
                 <button
@@ -3342,7 +3692,7 @@ export default function App() {
               className="fixed top-[60px] right-3 lg:top-[68px] lg:right-20 z-50 w-64 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 shadow-xl space-y-1 no-print"
             >
               <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800 mb-1">
-                <Settings className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                <Settings className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   Menu Pengaturan
                 </span>
@@ -3422,7 +3772,7 @@ export default function App() {
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPushSheets}
-                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-teal-700 hover:bg-teal-50 disabled:opacity-60"
+                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-[#00529B] hover:bg-blue-50 disabled:opacity-60"
                       aria-label="Kirim ke Spreadsheet"
                       title="Kirim ke Spreadsheet"
                     >
@@ -3434,7 +3784,7 @@ export default function App() {
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPullSheets}
-                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
+                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-blue-700 hover:bg-blue-50 disabled:opacity-60"
                       aria-label="Tarik dari Spreadsheet"
                       title="Tarik dari Spreadsheet"
                     >
@@ -3477,7 +3827,7 @@ export default function App() {
                     title="Pengaturan"
                     className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors shrink-0 ${
                       topSettingsMenuOpen || isSettingsSubActive
-                        ? 'border-rose-300 bg-rose-50 text-rose-700'
+                        ? 'border-blue-300 bg-blue-50 text-[#00529B]'
                         : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
                     }`}
                   >
@@ -3495,7 +3845,7 @@ export default function App() {
                   aria-expanded={userMenuOpen}
                   aria-label="Informasi Pengguna"
                   title={`${userProfile.displayName} (${currentRoleMeta.label})`}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-teal-700 dark:text-teal-300 hover:bg-slate-100 shrink-0"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[#00529B] dark:text-blue-300 hover:bg-slate-100 shrink-0"
                 >
                   <UserIcon className="h-4 w-4" />
                 </button>
@@ -3520,7 +3870,7 @@ export default function App() {
                     <PanelLeftClose className="h-4 w-4 text-slate-600" />
                   ) : (
                     <>
-                      <PanelLeftOpen className="h-4 w-4 text-teal-600" />
+                      <PanelLeftOpen className="h-4 w-4 text-[#00529B]" />
                       <span>Menu</span>
                     </>
                   )}
@@ -3558,7 +3908,7 @@ export default function App() {
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPushSheets}
                       title="Kirim seluruh data aplikasi ke Google Spreadsheet"
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-600 px-2.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 whitespace-nowrap"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-700 bg-[#00529B] px-2.5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
                     >
                       <CloudUpload className="h-3.5 w-3.5" />
                       <span className="hidden xl:inline">
@@ -3570,7 +3920,7 @@ export default function App() {
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPullSheets}
                       title="Tarik data terbaru dari Google Spreadsheet"
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 whitespace-nowrap"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-2.5 text-xs font-semibold text-[#00529B] hover:bg-blue-50 disabled:opacity-60 whitespace-nowrap"
                     >
                       <CloudDownload className="h-3.5 w-3.5" />
                       <span className="hidden xl:inline">
@@ -3617,7 +3967,7 @@ export default function App() {
                   {theme === 'dark' ? (
                     <Sun className="h-4 w-4 text-amber-400" />
                   ) : (
-                    <Moon className="h-4 w-4 text-indigo-600" />
+                    <Moon className="h-4 w-4 text-[#00529B]" />
                   )}
                 </button>
 
@@ -3634,7 +3984,7 @@ export default function App() {
                     title="Menu Pengaturan"
                     className={`inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-colors shrink-0 ${
                       topSettingsMenuOpen || isSettingsSubActive
-                        ? 'border-rose-300 bg-rose-50 text-rose-700'
+                        ? 'border-blue-300 bg-blue-50 text-[#00529B]'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -3652,7 +4002,7 @@ export default function App() {
                   aria-expanded={userMenuOpen}
                   aria-label="Informasi Pengguna"
                   title={`${userProfile.displayName} (${currentRoleMeta.label})`}
-                  className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-teal-700 hover:bg-slate-100 transition-colors shrink-0"
+                  className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#00529B] hover:bg-slate-100 transition-colors shrink-0"
                 >
                   <UserIcon className="h-4 w-4" />
                 </button>
@@ -3664,32 +4014,62 @@ export default function App() {
 
               {(perms.canManageGoogleSheets || perms.canWriteAssets) &&
                 isSheetConnected &&
-                hasPendingSync && (
-                  <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 no-print">
-                    <span>
-                      Ada perubahan data terbaru yang menunggu dikirim ke Google Spreadsheet{' '}
-                      <strong>{settings.spreadsheetTitle || ''}</strong>
-                      {canAutoSync && autoSyncMinutes > 0
-                        ? ` (otomatis disimpan setiap ${autoSyncMinutes} menit).`
-                        : '.'}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {canAutoSync && (
+                (hasPendingSync || photoSyncStats.readyToSendCount > 0) && (
+                  <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-950 no-print">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>
+                        Ada perubahan data terbaru yang menunggu dikirim ke Google Spreadsheet{' '}
+                        <strong>{settings.spreadsheetTitle || ''}</strong>
+                        {canAutoSync && autoSyncMinutes > 0
+                          ? ` (otomatis disimpan setiap ${autoSyncMinutes} menit).`
+                          : '.'}
+                      </span>
+                      {photoSyncStats.readyToSendCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-amber-900">
+                          <Camera className="h-3 w-3 shrink-0" />
+                          <span>Siap dikirim: {photoSyncStats.readyToSendCount} foto ke Google Drive</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {perms.canManageGoogleSheets && canAutoSync ? (
                         <button
                           type="button"
                           disabled={Boolean(syncingSheets)}
                           onClick={handleHeaderPushSheets}
-                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60 whitespace-nowrap"
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
                         >
                           <CloudUpload className="h-3.5 w-3.5" />
-                          <span>{syncingSheets === 'push' ? 'Mengirim...' : 'Kirim Sekarang'}</span>
+                          <span>
+                            {syncingSheets === 'push'
+                              ? 'Mengirim Data & Foto...'
+                              : photoSyncStats.readyToSendCount > 0
+                              ? `Kirim ke Spreadsheet (+${photoSyncStats.readyToSendCount} Foto)`
+                              : 'Kirim Sekarang'}
+                          </span>
                         </button>
+                      ) : (
+                        photoSyncStats.readyToSendCount > 0 && (
+                          <button
+                            type="button"
+                            disabled={syncingPhotos || Boolean(syncingSheets)}
+                            onClick={() => void handleSyncPendingPhotosToDrive()}
+                            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60 whitespace-nowrap"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            <span>
+                              {syncingPhotos
+                                ? 'Mengirim Foto...'
+                                : `Kirim ${photoSyncStats.readyToSendCount} Foto ke Drive`}
+                            </span>
+                          </button>
+                        )
                       )}
                       {perms.canManageGoogleSheets && (
                         <button
                           type="button"
                           onClick={() => handleNavigate('sheets')}
-                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap"
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap"
                         >
                           <Sheet className="h-3.5 w-3.5" />
                           <span>Pengaturan Sheets</span>
@@ -4012,7 +4392,7 @@ export default function App() {
                             setSavingSignatures(false);
                           }
                         }}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#00529B] px-5 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
                       >
                         <Save className="h-4 w-4" />
                         <span>
@@ -4096,7 +4476,7 @@ export default function App() {
             aria-expanded={mobileMenuOpen}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl mx-0.5 px-1 transition-colors ${
               mobileMenuOpen || isSettingsSubActive || activeTab === 'guide' || activeTab === 'about'
-                ? 'text-teal-700 bg-teal-50/80 dark:bg-teal-950/60 dark:text-teal-300'
+                ? 'text-[#00529B] bg-blue-50/90 dark:bg-blue-950/60 dark:text-blue-300'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
@@ -4290,7 +4670,7 @@ export default function App() {
               <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#00529B] shrink-0">
                     <CloudDownload className="h-5 w-5" />
                   </div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -4306,8 +4686,8 @@ export default function App() {
                 </button>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Data ruangan, aset, riwayat perawatan, pengaturan, dan daftar pengguna di perangkat ini akan{' '}
-                <strong>diganti dengan versi terbaru</strong> dari Google Spreadsheet{' '}
+                Data ruangan, aset, riwayat perawatan, pengaturan, daftar pengguna, serta <strong>foto aset dari Google Drive (<code>Foto_Aset</code>)</strong> di perangkat ini akan{' '}
+                <strong>diperbarui dengan versi terbaru</strong> dari Google Spreadsheet{' '}
                 <strong>{settings.spreadsheetTitle || ''}</strong>.
                 {hasPendingSync
                   ? ' Perubahan lokal yang belum dikirim akan tertimpa jika Anda melanjutkan.'
@@ -4324,9 +4704,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={executeHeaderPullSheets}
-                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73]"
                 >
-                  Ya, Tarik Data
+                  Ya, Tarik Data &amp; Foto
                 </button>
               </div>
             </div>

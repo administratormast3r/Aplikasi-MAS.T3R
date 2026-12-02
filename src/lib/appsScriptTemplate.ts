@@ -13,8 +13,8 @@ import {
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v2.7
-// (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA, Drive Photo Sync)
+// MAS.T3R - Google Apps Script Web App v2.9
+// (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA, Sync Foto Drive Upload & Pull)
 // =========================================================================
 // Tata Cara Memasang:
 // 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
@@ -34,7 +34,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '2.7';
+const SCRIPT_VERSION = '2.9';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
@@ -375,16 +375,50 @@ function uploadBase64ImageToDrive_(parentFolder, fileName, base64DataUrl, existi
   }
 }
 
-function processAssetPhotosForDrive_(ss, itemRows) {
-  if (!itemRows || !Array.isArray(itemRows) || itemRows.length <= 1) {
-    return itemRows;
-  }
+function resolveDatabaseFolderForSpreadsheet_(ss) {
   try {
     var ssFile = DriveApp.getFileById(ss.getId());
     var parents = ssFile.getParents();
-    var dbFolder = parents.hasNext()
-      ? parents.next()
-      : getOrCreateSubFolder_(DriveApp.getRootFolder(), DATABASE_DRIVE_FOLDER);
+    if (parents.hasNext()) {
+      return parents.next();
+    }
+  } catch (err) {
+    // Abaikan jika gagal membaca parent folder spreadsheet
+  }
+  return getOrCreateSubFolder_(DriveApp.getRootFolder(), DATABASE_DRIVE_FOLDER);
+}
+
+function readDriveImagesMap_(fileIds) {
+  var photos = {};
+  if (!fileIds || !Array.isArray(fileIds)) return photos;
+  for (var i = 0; i < fileIds.length; i++) {
+    var fid = String(fileIds[i] || '').trim();
+    if (!fid || photos[fid]) continue;
+    try {
+      var file = DriveApp.getFileById(fid);
+      var blob = file.getBlob();
+      var mime = String(blob.getContentType() || 'image/jpeg').trim();
+      if (mime.indexOf('image/') !== 0) {
+        mime = 'image/jpeg';
+      }
+      var bytes = blob.getBytes();
+      if (bytes && bytes.length > 0 && bytes.length <= 2 * 1024 * 1024) {
+        photos[fid] = 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes);
+      }
+    } catch (readImgErr) {
+      // Abaikan jika file dihapus atau akses dibatasi
+    }
+  }
+  return photos;
+}
+
+function processAssetPhotosForDrive_(ss, itemRows, pendingPhotos) {
+  var uploadedPhotos = [];
+  if (!itemRows || !Array.isArray(itemRows) || itemRows.length <= 1) {
+    return { rows: itemRows, uploadedPhotos: uploadedPhotos };
+  }
+  try {
+    var dbFolder = resolveDatabaseFolderForSpreadsheet_(ss);
 
     var headers = itemRows[0];
     var colCode = -1;
@@ -402,30 +436,89 @@ function processAssetPhotosForDrive_(ss, itemRows) {
       else if (name === 'foto lokal (base64)' || name === 'foto lokal' || name === 'photo base64') colLocalPhoto = h;
     }
 
-    if (colLocalPhoto === -1) return itemRows;
+    var pendingMap = {};
+    if (Array.isArray(pendingPhotos)) {
+      for (var p = 0; p < pendingPhotos.length; p++) {
+        var pObj = pendingPhotos[p];
+        if (pObj && pObj.itemId && pObj.photoDataUrl) {
+          pendingMap[String(pObj.itemId).trim()] = pObj;
+        }
+      }
+    }
 
     for (var r = 1; r < itemRows.length; r++) {
       var row = itemRows[r];
       if (!row) continue;
-      var localPhoto = String(row[colLocalPhoto] || '').trim();
+      var assetCode = colCode !== -1 ? String(row[colCode] || '').trim() : '';
+      var assetId = colId !== -1 ? String(row[colId] || '').trim() : 'item-' + r;
+      var pEntry = pendingMap[assetId];
+      var localPhoto = colLocalPhoto !== -1 ? String(row[colLocalPhoto] || '').trim() : '';
+      if ((!localPhoto || localPhoto.indexOf('data:image/') !== 0) && pEntry && pEntry.photoDataUrl) {
+        localPhoto = String(pEntry.photoDataUrl || '').trim();
+      }
       if (localPhoto && localPhoto.indexOf('data:image/') === 0) {
-        var assetCode = colCode !== -1 ? String(row[colCode] || '').trim() : '';
-        var assetId = colId !== -1 ? String(row[colId] || '').trim() : 'item-' + r;
         var fileName = (assetCode ? assetCode : 'aset') + '-' + assetId;
-        var existingDriveId = colDriveId !== -1 ? String(row[colDriveId] || '').trim() : '';
+        var existingDriveId =
+          (colDriveId !== -1 ? String(row[colDriveId] || '').trim() : '') ||
+          (pEntry && pEntry.existingDriveFileId ? String(pEntry.existingDriveFileId).trim() : '');
 
         var driveFileId = uploadBase64ImageToDrive_(dbFolder, fileName, localPhoto, existingDriveId);
         if (driveFileId) {
+          var driveFileUrl = 'https://drive.google.com/file/d/' + driveFileId + '/view';
           if (colDriveId !== -1) row[colDriveId] = driveFileId;
-          if (colDriveLink !== -1) row[colDriveLink] = 'https://drive.google.com/file/d/' + driveFileId + '/view';
-          row[colLocalPhoto] = ''; // Kosongkan base64 agar spreadsheet tidak berat & data foto tersimpan aman di Google Drive
+          if (colDriveLink !== -1) row[colDriveLink] = driveFileUrl;
+          if (colLocalPhoto !== -1) row[colLocalPhoto] = '';
+          uploadedPhotos.push({
+            itemId: assetId,
+            code: assetCode,
+            driveFileId: driveFileId,
+            driveFileUrl: driveFileUrl
+          });
         }
       }
     }
   } catch (driveSyncErr) {
     // Jika izin Drive belum aktif, biarkan baris data tetap terkirim tanpa gagal
   }
-  return itemRows;
+  return { rows: itemRows, uploadedPhotos: uploadedPhotos };
+}
+
+function updateItemDrivePhotoInSheet_(ss, itemId, itemCode, driveFileId, driveFileUrl) {
+  try {
+    var sh = findSheetByNames_(ss, [TAB_ITEMS, 'Barang']);
+    if (!sh || sh.getLastRow() < 2) return false;
+    var lastRow = sh.getLastRow();
+    var lastCol = sh.getLastColumn();
+    var headers = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0] || [];
+    var colId = -1;
+    var colCode = -1;
+    var colDriveId = -1;
+    var colDriveLink = -1;
+    var colLocalPhoto = -1;
+    for (var h = 0; h < headers.length; h++) {
+      var name = String(headers[h] || '').trim().toLowerCase();
+      if (name === 'id' || name === 'uid') colId = h + 1;
+      else if (name === 'kode aset' || name === 'kode barang' || name === 'kode') colCode = h + 1;
+      else if (name === 'id foto drive' || name === 'drive photo id') colDriveId = h + 1;
+      else if (name === 'link foto drive' || name === 'drive photo link') colDriveLink = h + 1;
+      else if (name === 'foto lokal (base64)' || name === 'foto lokal' || name === 'photo base64') colLocalPhoto = h + 1;
+    }
+    var vals = sh.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
+    for (var r = 0; r < vals.length; r++) {
+      var rowId = colId !== -1 ? String(vals[r][colId - 1] || '').trim() : '';
+      var rowCode = colCode !== -1 ? String(vals[r][colCode - 1] || '').trim() : '';
+      if ((itemId && rowId === itemId) || (!rowId && itemCode && rowCode === itemCode)) {
+        var sheetRow = r + 2;
+        if (colDriveId !== -1) sh.getRange(sheetRow, colDriveId).setValue(driveFileId);
+        if (colDriveLink !== -1) sh.getRange(sheetRow, colDriveLink).setValue(driveFileUrl);
+        if (colLocalPhoto !== -1) sh.getRange(sheetRow, colLocalPhoto).setValue('');
+        return true;
+      }
+    }
+  } catch (err) {
+    // Abaikan jika baris belum tersimpan di sheet
+  }
+  return false;
 }
 
 // Opsional untuk pengguna Google AppSheet: pasang Installable Trigger "On change"
@@ -609,6 +702,21 @@ function doGet(e) {
   try {
     var requestedId = e && e.parameter ? e.parameter.spreadsheetId : '';
     var action = e && e.parameter ? e.parameter.action : 'pull';
+
+    if (action === 'getDrivePhotos') {
+      var rawIds = e && e.parameter ? String(e.parameter.fileIds || '') : '';
+      var idList = rawIds
+        ? rawIds.split(',').map(function(s) { return String(s || '').trim(); }).filter(Boolean)
+        : [];
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        action: 'getDrivePhotos',
+        photos: readDriveImagesMap_(idList),
+        pulledAt: new Date().toISOString()
+      });
+    }
+
     var ss = openTargetSpreadsheet_(requestedId);
 
     if (action === 'ping' || action === 'health') {
@@ -651,6 +759,17 @@ function doPost(e) {
 
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var body = JSON.parse(rawBody);
+
+    if (body.action === 'getDrivePhotos') {
+      var reqIds = Array.isArray(body.fileIds) ? body.fileIds : [];
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        action: 'getDrivePhotos',
+        photos: readDriveImagesMap_(reqIds),
+        pulledAt: new Date().toISOString()
+      });
+    }
 
     // 1. Fitur Pengiriman Laporan via Email (MailApp Google Apps Script)
     if (body.action === 'sendReportEmail') {
@@ -887,6 +1006,45 @@ function doPost(e) {
       });
     }
 
+    if (body.action === 'uploadAssetPhoto') {
+      var photoDataUrl = String(body.photoDataUrl || '').trim();
+      if (!photoDataUrl || photoDataUrl.indexOf('data:image/') !== 0) {
+        return jsonResponse_({
+          ok: false,
+          version: SCRIPT_VERSION,
+          action: 'uploadAssetPhoto',
+          error: 'Data gambar base64 tidak valid untuk diunggah ke Google Drive.'
+        });
+      }
+      var assetId = String(body.itemId || '').trim() || ('item-' + Date.now());
+      var assetCode = String(body.itemCode || '').trim();
+      var existingDriveFileId = String(body.existingDriveFileId || '').trim();
+      var safeName = ((assetCode ? assetCode : 'aset') + '-' + assetId).replace(/[^a-zA-Z0-9._-]/g, '_');
+      var dbFolder = resolveDatabaseFolderForSpreadsheet_(ss);
+      var uploadedId = uploadBase64ImageToDrive_(dbFolder, safeName, photoDataUrl, existingDriveFileId);
+      if (!uploadedId) {
+        return jsonResponse_({
+          ok: false,
+          version: SCRIPT_VERSION,
+          action: 'uploadAssetPhoto',
+          error: 'Gagal menyimpan foto ke folder Google Drive Foto_Aset. Pastikan izin Drive sudah diotorisasi di Apps Script.'
+        });
+      }
+      var uploadedUrl = 'https://drive.google.com/file/d/' + uploadedId + '/view';
+      var sheetUpdated = updateItemDrivePhotoInSheet_(ss, assetId, assetCode, uploadedId, uploadedUrl);
+      return jsonResponse_({
+        ok: true,
+        version: SCRIPT_VERSION,
+        action: 'uploadAssetPhoto',
+        itemId: assetId,
+        driveFileId: uploadedId,
+        driveFileUrl: uploadedUrl,
+        sheetUpdated: sheetUpdated,
+        spreadsheetId: ss.getId(),
+        syncedAt: new Date().toISOString()
+      });
+    }
+
     if (body.action === 'push') {
       try {
         var currentTitle = String(ss.getName() || '').trim();
@@ -898,9 +1056,10 @@ function doPost(e) {
       }
 
       // Proses foto base64 lokal untuk diunggah otomatis ke Google Drive (subfolder Foto_Aset)
-      var processedItemRows = Array.isArray(body.itemRows)
-        ? processAssetPhotosForDrive_(ss, body.itemRows)
-        : [];
+      var drivePhotoResult = Array.isArray(body.itemRows)
+        ? processAssetPhotosForDrive_(ss, body.itemRows, body.pendingPhotos)
+        : { rows: [], uploadedPhotos: [] };
+      var processedItemRows = drivePhotoResult.rows;
 
       // Tulis tab Pengguna terlebih dahulu agar selalu tersimpan cepat sebelum data aset/gambar besar
       var usersWrittenCount = Array.isArray(body.userRows)
@@ -950,6 +1109,7 @@ function doPost(e) {
         spreadsheetId: ss.getId(),
         spreadsheetUrl: ss.getUrl(),
         counts: counts,
+        uploadedPhotos: drivePhotoResult.uploadedPhotos,
         usersTabName: usersSheetCheck ? usersSheetCheck.getName() : '',
         usersSheetRowCount: usersSheetCheck ? usersSheetCheck.getLastRow() : 0,
         sheetNames: allTabs,
@@ -1020,10 +1180,64 @@ async function parseAppsScriptJsonResponse<T>(res: Response): Promise<T> {
   }
 }
 
+export async function fetchDrivePhotosViaAppsScript(
+  appsScriptUrl: string,
+  fileIds: string[]
+): Promise<{ photos: Record<string, string>; unsupported: boolean }> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    return { photos: {}, unsupported: false };
+  }
+  const uniqueIds = Array.from(
+    new Set(fileIds.map((id) => String(id ?? '').trim()).filter(Boolean))
+  );
+  if (uniqueIds.length === 0) {
+    return { photos: {}, unsupported: false };
+  }
+
+  const photos: Record<string, string> = {};
+  let unsupported = false;
+
+  for (let i = 0; i < uniqueIds.length; i += 6) {
+    const chunk = uniqueIds.slice(i, i + 6);
+    try {
+      const res = await fetch(appsScriptUrl.trim(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+        body: JSON.stringify({
+          action: 'getDrivePhotos',
+          fileIds: chunk,
+        }),
+      });
+      if (!res.ok) continue;
+      const data = await parseAppsScriptJsonResponse<{
+        ok?: boolean;
+        action?: string;
+        photos?: Record<string, string>;
+      }>(res);
+      if (data.action !== 'getDrivePhotos' || !data.photos) {
+        unsupported = true;
+        break;
+      }
+      for (const [fid, val] of Object.entries(data.photos)) {
+        if (typeof val === 'string' && val.startsWith('data:image/')) {
+          photos[fid] = val;
+        }
+      }
+    } catch {
+      // Abaikan kegagalan per batch agar tarik database tabel tetap sukses
+    }
+  }
+
+  return { photos, unsupported };
+}
+
 export async function pullDatabaseViaAppsScript(
   appsScriptUrl: string,
   currentItems: InventoryItem[],
-  spreadsheetId?: string | null
+  spreadsheetId?: string | null,
+  options?: { includePhotos?: boolean }
 ): Promise<{
   scriptVersion?: string;
   spreadsheetId?: string;
@@ -1033,6 +1247,8 @@ export async function pullDatabaseViaAppsScript(
   maintenanceLogs: MaintenanceLog[];
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
+  downloadedPhotoCount: number;
+  photoPullUnsupported?: boolean;
 }> {
   if (!isValidAppsScriptUrl(appsScriptUrl)) {
     throw new Error(
@@ -1079,11 +1295,52 @@ export async function pullDatabaseViaAppsScript(
     data.users ?? []
   );
 
+  let downloadedPhotoCount = 0;
+  let photoPullUnsupported = false;
+
+  if (options?.includePhotos) {
+    const neededFileIds: string[] = [];
+    for (const itm of parsed.items) {
+      if (!itm.photoDataUrl && itm.drivePhotoFileId) {
+        neededFileIds.push(itm.drivePhotoFileId);
+      }
+    }
+    if (parsed.settingsPatch.driveLogoFileId && !parsed.settingsPatch.customLogo) {
+      neededFileIds.push(parsed.settingsPatch.driveLogoFileId);
+    }
+
+    if (neededFileIds.length > 0) {
+      const { photos, unsupported } = await fetchDrivePhotosViaAppsScript(
+        appsScriptUrl,
+        neededFileIds
+      );
+      photoPullUnsupported = unsupported;
+
+      if (
+        parsed.settingsPatch.driveLogoFileId &&
+        !parsed.settingsPatch.customLogo &&
+        photos[parsed.settingsPatch.driveLogoFileId]
+      ) {
+        parsed.settingsPatch.customLogo = photos[parsed.settingsPatch.driveLogoFileId];
+      }
+
+      parsed.items = parsed.items.map((itm) => {
+        if (!itm.photoDataUrl && itm.drivePhotoFileId && photos[itm.drivePhotoFileId]) {
+          downloadedPhotoCount += 1;
+          return { ...itm, photoDataUrl: photos[itm.drivePhotoFileId] };
+        }
+        return itm;
+      });
+    }
+  }
+
   return {
     scriptVersion: data.version,
     spreadsheetId: data.spreadsheetId,
     spreadsheetTitle: normalizeLegacyBrandTitle(data.title, 'MAS.T3R'),
     ...parsed,
+    downloadedPhotoCount,
+    photoPullUnsupported,
   };
 }
 
@@ -1109,6 +1366,12 @@ export async function pushDatabaseViaAppsScript(
     itemNameSummary?: number;
     serviceSchedule?: number;
   };
+  uploadedPhotos?: {
+    itemId: string;
+    code?: string;
+    driveFileId: string;
+    driveFileUrl: string;
+  }[];
   targetMismatch?: boolean;
 }> {
   if (!isValidAppsScriptUrl(appsScriptUrl)) {
@@ -1116,6 +1379,63 @@ export async function pushDatabaseViaAppsScript(
       'URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...'
     );
   }
+
+  // Unggah semua foto aset lokal yang belum tersimpan di Drive terlebih dahulu secara paralel (3 per batch)
+  const preUploadedPhotos: {
+    itemId: string;
+    code?: string;
+    driveFileId: string;
+    driveFileUrl: string;
+  }[] = [];
+  let itemsForPush = payload.items;
+  const pendingPhotoItems = payload.items.filter(
+    (it) => Boolean(it.photoDataUrl && it.photoDataUrl.startsWith('data:image/') && !it.drivePhotoFileId)
+  );
+
+  if (pendingPhotoItems.length > 0) {
+    const preUploadedMap = new Map<string, string>();
+    for (let i = 0; i < pendingPhotoItems.length; i += 3) {
+      const batch = pendingPhotoItems.slice(i, i + 3);
+      await Promise.all(
+        batch.map(async (item) => {
+          try {
+            const up = await uploadAssetPhotoViaAppsScript(appsScriptUrl, {
+              spreadsheetId: payload.settings.spreadsheetId,
+              itemId: item.id,
+              itemCode: item.code,
+              photoDataUrl: item.photoDataUrl!,
+              existingDriveFileId: item.drivePhotoFileId,
+            });
+            preUploadedMap.set(item.id, up.driveFileId);
+            preUploadedPhotos.push({
+              itemId: item.id,
+              code: item.code,
+              driveFileId: up.driveFileId,
+              driveFileUrl: up.driveFileUrl,
+            });
+          } catch {
+            // Biarkan fallback pendingPhotos / push yang menangani bila belum terunggah
+          }
+        })
+      );
+    }
+    if (preUploadedMap.size > 0) {
+      itemsForPush = payload.items.map((it) => {
+        const fid = preUploadedMap.get(it.id);
+        return fid ? { ...it, drivePhotoFileId: fid } : it;
+      });
+    }
+  }
+
+  const remainingPendingPhotos = itemsForPush
+    .filter((it) => Boolean(it.photoDataUrl && it.photoDataUrl.startsWith('data:image/') && !it.drivePhotoFileId))
+    .slice(0, 12)
+    .map((it) => ({
+      itemId: it.id,
+      code: it.code,
+      photoDataUrl: it.photoDataUrl!,
+      existingDriveFileId: it.drivePhotoFileId || '',
+    }));
 
   const syncedSettings: AppSettings = {
     ...payload.settings,
@@ -1125,12 +1445,13 @@ export async function pushDatabaseViaAppsScript(
   const { roomRows, itemRows, logRows, settingsRows, userRows } =
     buildSpreadsheetRows({
       ...payload,
+      items: itemsForPush,
       settings: syncedSettings,
     });
   const { itemNameSummaryRows, serviceScheduleRows } = buildSpreadsheetSummaryTabs({
     settings: syncedSettings,
     locations: payload.locations,
-    items: payload.items,
+    items: itemsForPush,
   });
 
   // Use text/plain to prevent CORS preflight rejection by Google Apps Script Web App
@@ -1149,6 +1470,7 @@ export async function pushDatabaseViaAppsScript(
       userRows,
       itemNameSummaryRows,
       serviceScheduleRows,
+      pendingPhotos: remainingPendingPhotos,
     }),
   });
 
@@ -1172,6 +1494,12 @@ export async function pushDatabaseViaAppsScript(
       itemNameSummary?: number;
       serviceSchedule?: number;
     };
+    uploadedPhotos?: {
+      itemId: string;
+      code?: string;
+      driveFileId: string;
+      driveFileUrl: string;
+    }[];
     usersTabName?: string;
     usersSheetRowCount?: number;
     sheetNames?: string[];
@@ -1192,7 +1520,7 @@ export async function pushDatabaseViaAppsScript(
   if (looksLikePullFallback || !data.counts) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.6 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database & tab Pengguna tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v2.6 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.9 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database & tab Pengguna tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v2.9 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 
@@ -1216,7 +1544,7 @@ export async function pushDatabaseViaAppsScript(
           ? ` | Daftar tab: ${data.sheetNames.join(', ')}`
           : '';
       throw new Error(
-        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v2.6 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
+        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v2.9 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
       );
     }
   }
@@ -1226,6 +1554,21 @@ export async function pushDatabaseViaAppsScript(
     requestedId && data.spreadsheetId && data.spreadsheetId !== requestedId
   );
 
+  const combinedUploadedMap = new Map<
+    string,
+    { itemId: string; code?: string; driveFileId: string; driveFileUrl: string }
+  >();
+  for (const p of preUploadedPhotos) {
+    combinedUploadedMap.set(p.itemId, p);
+  }
+  if (Array.isArray(data.uploadedPhotos)) {
+    for (const p of data.uploadedPhotos) {
+      if (p?.itemId && p?.driveFileId) {
+        combinedUploadedMap.set(p.itemId, p);
+      }
+    }
+  }
+
   return {
     spreadsheetTitle: normalizeLegacyBrandTitle(
       data.title || payload.settings.spreadsheetTitle,
@@ -1234,7 +1577,82 @@ export async function pushDatabaseViaAppsScript(
     spreadsheetId: data.spreadsheetId,
     syncedAt: data.syncedAt || new Date().toISOString(),
     counts: data.counts,
+    uploadedPhotos: Array.from(combinedUploadedMap.values()),
     targetMismatch,
+  };
+}
+
+export async function uploadAssetPhotoViaAppsScript(
+  appsScriptUrl: string,
+  payload: {
+    spreadsheetId?: string | null;
+    itemId: string;
+    itemCode?: string;
+    photoDataUrl: string;
+    existingDriveFileId?: string | null;
+  }
+): Promise<{
+  ok: boolean;
+  itemId: string;
+  driveFileId: string;
+  driveFileUrl: string;
+  spreadsheetId?: string;
+  syncedAt: string;
+}> {
+  if (!isValidAppsScriptUrl(appsScriptUrl)) {
+    throw new Error('URL Google Apps Script tidak valid.');
+  }
+
+  const res = await fetch(appsScriptUrl.trim(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'uploadAssetPhoto',
+      spreadsheetId: payload.spreadsheetId || '',
+      itemId: payload.itemId,
+      itemCode: payload.itemCode || '',
+      photoDataUrl: payload.photoDataUrl,
+      existingDriveFileId: payload.existingDriveFileId || '',
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Apps Script Web App mengembalikan HTTP ${res.status}.`);
+  }
+
+  const data = await parseAppsScriptJsonResponse<{
+    ok?: boolean;
+    error?: string;
+    action?: string;
+    version?: string;
+    itemId?: string;
+    driveFileId?: string;
+    driveFileUrl?: string;
+    spreadsheetId?: string;
+    syncedAt?: string;
+  }>(res);
+
+  if (data.ok === false) {
+    throw new Error(data.error || 'Apps Script gagal mengunggah foto ke Google Drive.');
+  }
+
+  if (data.action !== 'uploadAssetPhoto' || !data.driveFileId) {
+    const detectedVer = data.version ? `v${data.version}` : 'versi lama';
+    throw new Error(
+      `Apps Script Anda (${detectedVer}) belum mendukung unggah foto langsung (memerlukan Script v2.9).`
+    );
+  }
+
+  return {
+    ok: true,
+    itemId: data.itemId || payload.itemId,
+    driveFileId: data.driveFileId,
+    driveFileUrl:
+      data.driveFileUrl || `https://drive.google.com/file/d/${data.driveFileId}/view`,
+    spreadsheetId: data.spreadsheetId,
+    syncedAt: data.syncedAt || new Date().toISOString(),
   };
 }
 
@@ -1446,7 +1864,7 @@ export async function writeQuickRecapViaAppsScript(
   if (!confirmedWrite) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.6 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v2.6 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.9 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v2.9 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 

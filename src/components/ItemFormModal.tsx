@@ -36,6 +36,7 @@ import {
   downloadItemImportTemplate,
   parseItemsFromExcelFile,
 } from '../lib/excelImportExport';
+import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
 
 interface ItemFormModalProps {
   isOpen: boolean;
@@ -110,6 +111,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [unitPriceText, setUnitPriceText] = useState('');
   const [unitPriceNum, setUnitPriceNum] = useState(0);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [photoCleared, setPhotoCleared] = useState(false);
   const [intervalDays, setIntervalDays] = useState(90);
   const [lastMaintenanceDate, setLastMaintenanceDate] = useState<string>(todayISO());
   const [nextMaintenanceDate, setNextMaintenanceDate] = useState<string>(
@@ -199,6 +201,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setUnitPriceNum(initPrice);
       setUnitPriceText(formatThousandsID(initPrice));
       setPhotoDataUrl(initialItem.photoDataUrl);
+      setPhotoCleared(false);
       setIntervalDays(initialItem.maintenanceIntervalDays);
       setLastMaintenanceDate(initialItem.lastMaintenanceDate || todayISO());
       setNextMaintenanceDate(initialItem.nextMaintenanceDate || '');
@@ -227,6 +230,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setUnitPriceNum(copyPrice);
       setUnitPriceText(formatThousandsID(copyPrice));
       setPhotoDataUrl(copyFromItem.photoDataUrl);
+      setPhotoCleared(false);
       setIntervalDays(ivDays);
       setLastMaintenanceDate(today);
       setNextMaintenanceDate(ivDays > 0 ? addDaysISO(today, ivDays) : '');
@@ -252,6 +256,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setUnitPriceNum(0);
       setUnitPriceText('');
       setPhotoDataUrl(null);
+      setPhotoCleared(false);
       setIntervalDays(90);
       setLastMaintenanceDate(today);
       setNextMaintenanceDate(addDaysISO(today, 90));
@@ -324,6 +329,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     try {
       const compressed = await compressImageFile(file, 800, 0.78);
       setPhotoDataUrl(compressed);
+      setPhotoCleared(false);
       setErrorMsg(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memproses foto.');
@@ -331,6 +337,23 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       e.target.value = '';
     }
   };
+
+  const preservedDriveFileId =
+    !photoCleared &&
+    initialItem &&
+    photoDataUrl === initialItem.photoDataUrl
+      ? initialItem.drivePhotoFileId ?? null
+      : null;
+
+  const activePhotoPreviewSrc = photoCleared
+    ? null
+    : photoDataUrl ||
+      (preservedDriveFileId
+        ? resolveAssetPhotoSrc({
+            photoDataUrl: null,
+            drivePhotoFileId: preservedDriveFileId,
+          })
+        : null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -367,13 +390,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         acquiredDate,
         unitPrice: isLegacyAsset ? 0 : unitPriceNum,
         isLegacyAsset,
-        photoDataUrl,
-        drivePhotoFileId:
-          initialItem &&
-          photoDataUrl &&
-          photoDataUrl === initialItem.photoDataUrl
-            ? initialItem.drivePhotoFileId ?? null
-            : null,
+        photoDataUrl: photoCleared ? null : photoDataUrl,
+        drivePhotoFileId: preservedDriveFileId,
         maintenanceIntervalDays: intervalDays,
         lastMaintenanceDate: intervalDays > 0 ? lastMaintenanceDate || null : null,
         nextMaintenanceDate: intervalDays > 0 ? nextMaintenanceDate || null : null,
@@ -498,10 +516,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       >
         <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
 
-        <div className="flex items-center justify-between border-b border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-white to-white px-6 py-4 rounded-t-3xl sm:rounded-t-2xl">
+        <div className="flex items-center justify-between border-b border-blue-100 bg-gradient-to-r from-blue-50/80 via-white to-white px-6 py-4 rounded-t-3xl sm:rounded-t-2xl">
           <div className="flex items-center gap-3 min-w-0">
             {copyFromItem && (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-[#00529B]">
                 <Copy className="h-5 w-5" />
               </div>
             )}
@@ -541,7 +559,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 }}
                 className={`min-h-[38px] rounded-lg px-3 text-xs font-semibold transition-colors ${
                   entryMode === 'manual'
-                    ? 'bg-white text-indigo-700 shadow-xs'
+                    ? 'bg-white text-[#00529B] shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -604,7 +622,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </div>
 
             {/* Step 2: Upload Excel */}
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/30 p-4 space-y-3">
               <div>
                 <p className="text-xs font-bold text-slate-900">
                   2. Unggah File Excel Aset per Ruangan
@@ -614,8 +632,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 </p>
               </div>
 
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-indigo-300 bg-white px-4 py-6 text-center hover:border-indigo-500 hover:bg-indigo-50/40 transition-colors">
-                <Upload className="h-6 w-6 text-indigo-600" />
+              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-blue-300 bg-white px-4 py-6 text-center hover:border-[#00529B] hover:bg-blue-50/40 transition-colors">
+                <Upload className="h-6 w-6 text-[#00529B]" />
                 <div>
                   <p className="text-xs font-bold text-slate-800">
                     {parsingExcel
@@ -646,7 +664,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       Pratinjau Hasil Pembacaan ({importPreview.items.length} aset siap impor)
                     </p>
                     {importPreview.newCategories.length > 0 && (
-                      <p className="text-[11px] text-indigo-700 font-medium">
+                      <p className="text-[11px] text-[#00529B] font-medium">
                         Kategori baru otomatis ditambahkan:{' '}
                         {importPreview.newCategories.join(', ')}
                       </p>
@@ -681,7 +699,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                             fallbackLocationId: nextId,
                           });
                         }}
-                        className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
                       >
                         <option value="">-- Sesuai Sheet / Kolom Excel --</option>
                         {locations.map((loc) => (
@@ -702,7 +720,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                             allowDuplicates: checked,
                           });
                         }}
-                        className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        className="h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-blue-600"
                       />
                       <span>Abaikan cek duplikat (impor paksa semua baris)</span>
                     </label>
@@ -742,7 +760,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       <tbody className="divide-y divide-slate-100">
                         {importPreview.items.slice(0, 20).map((it) => (
                           <tr key={it.id}>
-                            <td className="px-2.5 py-1.5 font-mono-tabular font-semibold text-indigo-700 whitespace-nowrap">
+                            <td className="px-2.5 py-1.5 font-mono-tabular font-semibold text-[#00529B] whitespace-nowrap">
                               {it.code}
                             </td>
                             <td className="px-2.5 py-1.5 font-medium text-slate-900">
@@ -791,7 +809,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   saving || !importPreview || importPreview.items.length === 0
                 }
                 onClick={handleConfirmImportExcel}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#00529B] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#003B73] disabled:opacity-50 transition-colors"
               >
                 <Upload className="h-4 w-4" />
                 <span>
@@ -812,26 +830,43 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
             {/* Photo Upload */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Foto Aset (Kamera / Galeri)
+                  Foto Aset (Kamera / Galeri &rarr; Otomatis Google Drive)
                 </label>
-                <span className="text-[11px] text-slate-400">
-                  Opsional, bisa ditambah setelah disimpan
-                </span>
+                {activePhotoPreviewSrc ? (
+                  preservedDriveFileId ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                      <span>Tersimpan di Google Drive</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                      <span>1 foto siap dikirim ke Google Drive</span>
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[11px] text-slate-400">
+                    Opsional, otomatis diunggah ke Google Drive saat disimpan
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                {photoDataUrl ? (
+                {activePhotoPreviewSrc ? (
                   <>
                     <div className="relative h-24 w-28 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shrink-0">
                       <img
-                        src={photoDataUrl}
+                        src={activePhotoPreviewSrc}
                         alt="Pratinjau aset"
+                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
                       <button
                         type="button"
-                        onClick={() => setPhotoDataUrl(null)}
+                        onClick={() => {
+                          setPhotoDataUrl(null);
+                          setPhotoCleared(true);
+                        }}
                         className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900/75 text-white hover:bg-slate-900"
                         aria-label="Hapus foto"
                       >
@@ -839,7 +874,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       </button>
                     </div>
                     <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                      <ImagePlus className="h-4 w-4 text-indigo-600" />
+                      <ImagePlus className="h-4 w-4 text-[#00529B]" />
                       <span>Ganti dari Galeri</span>
                       <input
                         type="file"
@@ -849,7 +884,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       />
                     </label>
                     <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                      <Camera className="h-4 w-4 text-indigo-600" />
+                      <Camera className="h-4 w-4 text-[#00529B]" />
                       <span>Ambil Kamera</span>
                       <input
                         type="file"
@@ -862,8 +897,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   </>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
-                    <label className="flex min-h-[64px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-xs font-semibold text-slate-600 hover:border-indigo-500 hover:bg-indigo-50/40 transition-colors">
-                      <Camera className="h-4 w-4 text-indigo-600" />
+                    <label className="flex min-h-[64px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-xs font-semibold text-slate-600 hover:border-[#00529B] hover:bg-blue-50/40 transition-colors">
+                      <Camera className="h-4 w-4 text-[#00529B]" />
                       <span>Ambil Foto Kamera</span>
                       <input
                         type="file"
@@ -873,8 +908,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         className="hidden"
                       />
                     </label>
-                    <label className="flex min-h-[64px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-xs font-semibold text-slate-600 hover:border-indigo-500 hover:bg-indigo-50/40 transition-colors">
-                      <ImagePlus className="h-4 w-4 text-indigo-600" />
+                    <label className="flex min-h-[64px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-xs font-semibold text-slate-600 hover:border-[#00529B] hover:bg-blue-50/40 transition-colors">
+                      <ImagePlus className="h-4 w-4 text-[#00529B]" />
                       <span>Pilih dari Galeri</span>
                       <input
                         type="file"
@@ -899,7 +934,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="INV-LAB01-001"
-                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                     required
                   />
                   <button
@@ -920,7 +955,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 <select
                   value={locationId}
                   onChange={(e) => setLocationId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   required
                 >
                   {locations.length === 0 && (
@@ -945,7 +980,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Proyektor LCD Kelas"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   required
                 />
               </div>
@@ -959,7 +994,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   value={brandModel}
                   onChange={(e) => setBrandModel(e.target.value)}
                   placeholder="Contoh: Epson EB-E500"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
             </div>
@@ -973,7 +1008,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setAddingCat((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:text-indigo-800"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00529B] hover:text-[#003B73]"
                   >
                     <Plus className="h-3 w-3" />
                     <span>{addingCat ? 'Batal' : 'Tambah Kategori'}</span>
@@ -992,13 +1027,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         }
                       }}
                       placeholder="Nama kategori aset baru..."
-                      className="min-h-[44px] w-full rounded-xl border border-indigo-400 bg-white px-3 text-sm text-slate-900 focus:outline-none"
+                      className="min-h-[44px] w-full rounded-xl border border-[#00529B] bg-white px-3 text-sm text-slate-900 focus:outline-none"
                       autoFocus
                     />
                     <button
                       type="button"
                       onClick={() => void handleConfirmAddCategory()}
-                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#00529B] text-white hover:bg-[#003B73]"
                       title="Simpan kategori baru"
                     >
                       <Check className="h-4 w-4" />
@@ -1008,7 +1043,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ItemCategory)}
-                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   >
                     {availableCategories.map((cat) => (
                       <option key={cat} value={cat}>
@@ -1032,7 +1067,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     if (!quantityText || parsedQty < 1) setQuantityText('1');
                   }}
                   placeholder="1"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
 
@@ -1045,7 +1080,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="Unit / Set"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
             </div>
@@ -1058,7 +1093,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 <select
                   value={condition}
                   onChange={(e) => setCondition(e.target.value as ItemCondition)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 >
                   {ITEM_CONDITIONS.map((cond) => (
                     <option key={cond} value={cond}>
@@ -1076,7 +1111,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   type="date"
                   value={acquiredDate}
                   onChange={(e) => setAcquiredDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
 
@@ -1117,7 +1152,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       value={unitPriceText}
                       onChange={(e) => handleUnitPriceChange(e.target.value)}
                       placeholder="0"
-                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                     />
                   </div>
                 )}
@@ -1142,7 +1177,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   <select
                     value={intervalDays}
                     onChange={(e) => handleIntervalChange(Number(e.target.value))}
-                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                   >
                     {INTERVAL_PRESETS.map((preset) => (
                       <option key={preset.days} value={preset.days}>
@@ -1167,7 +1202,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         type="date"
                         value={lastMaintenanceDate}
                         onChange={(e) => handleLastMaintenanceChange(e.target.value)}
-                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1178,7 +1213,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         type="date"
                         value={nextMaintenanceDate}
                         onChange={(e) => setNextMaintenanceDate(e.target.value)}
-                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                       />
                     </div>
                   </>
@@ -1195,7 +1230,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Catatan kondisi fisik, nomor seri, atau instruksi perawatan..."
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
               />
             </div>
 
@@ -1210,7 +1245,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[44px] rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+                className="min-h-[44px] rounded-xl bg-[#00529B] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 transition-colors"
               >
                 {saving
                   ? 'Menyimpan...'

@@ -23,20 +23,20 @@ const TONE_CLASSES: Record<NonNullable<RowActionItem['tone']>, string> = {
   default:
     'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800',
   primary:
-    'text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/60',
+    'text-[#00529B] dark:text-blue-300 font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/60',
   indigo:
-    'text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60',
+    'text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/60',
   amber:
     'text-amber-800 dark:text-amber-300 font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/60',
   teal:
-    'text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/60',
+    'text-sky-800 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/60',
   danger:
     'text-rose-700 dark:text-rose-400 font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/60',
 };
 
 const TRIGGER_ACCENT: Record<NonNullable<RowActionMenuProps['accent']>, string> = {
   indigo:
-    'border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60',
+    'border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/50 text-[#00529B] dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/60',
   amber:
     'border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60',
   slate:

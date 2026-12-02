@@ -264,7 +264,7 @@ export async function exportBatchLabelsPDF(
 
       // Top header bar inside 75x38mm label
       const headerH = 6;
-      doc.setFillColor(13, 148, 136);
+      doc.setFillColor(0, 82, 155);
       doc.rect(x + 0.6, y + 0.6, geom.labelW - 1.2, headerH, 'F');
 
       doc.setFont('helvetica', 'bold');
@@ -384,7 +384,7 @@ export async function renderSheetToPngDataUrl(
     if (!entry) continue;
 
     const headerH = 6 * pxPerMm;
-    ctx.fillStyle = '#0d9488';
+    ctx.fillStyle = '#00529B';
     ctx.fillRect(x + 6, y + 6, w - 12, headerH);
 
     ctx.fillStyle = '#ffffff';

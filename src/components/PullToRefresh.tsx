@@ -169,7 +169,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
           <div
             className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md ${
               refreshing || readyToTrigger
-                ? 'border-teal-200 bg-teal-600 text-white'
+                ? 'border-blue-200 bg-[#00529B] text-white'
                 : 'border-slate-200 bg-white/95 text-slate-700'
             }`}
           >
@@ -185,7 +185,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
               </>
             ) : (
               <>
-                <ArrowDown className="h-3.5 w-3.5 text-teal-600" />
+                <ArrowDown className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Tarik ke bawah untuk refresh</span>
               </>
             )}

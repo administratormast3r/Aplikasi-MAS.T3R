@@ -85,9 +85,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
         <div className="pt-2.5 sm:hidden">
           <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
         </div>
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-indigo-50 via-white to-cyan-50 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-blue-50 via-white to-sky-50 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00529B] text-white">
               <KeyRound className="h-4 w-4" />
             </div>
             <div>
@@ -157,7 +157,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="Masukkan kata sandi lama"
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3.5 pr-10 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3.5 pr-10 text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
@@ -186,7 +186,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3.5 pr-10 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3.5 pr-10 text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="button"
@@ -214,14 +214,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Ulangi kata sandi baru"
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={busy}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-sm font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
             >
               <KeyRound className="h-4 w-4" />
               <span>{busy ? 'Menyimpan...' : 'Simpan Password Baru'}</span>

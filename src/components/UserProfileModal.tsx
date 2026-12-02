@@ -146,19 +146,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
 
         {/* Header Banner */}
-        <div className="bg-gradient-to-br from-teal-600 via-emerald-600 to-cyan-700 px-6 py-5 text-white flex items-start justify-between gap-3">
+        <div className="bg-gradient-to-br from-[#00529B] via-[#003B73] to-sky-700 px-6 py-5 text-white flex items-start justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/20 border border-white/30 text-xl font-extrabold text-white shadow-xs">
               {initial}
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-100">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-100">
                 Profil Pengguna
               </p>
               <h2 className="text-lg font-bold leading-tight truncate">
                 {userProfile.displayName}
               </h2>
-              <p className="text-xs text-teal-50/90 truncate">{userProfile.email}</p>
+              <p className="text-xs text-blue-50/90 truncate">{userProfile.email}</p>
             </div>
           </div>
           <button
@@ -211,7 +211,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   setEditingProfile(true);
                   setErrorMsg(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#003B73] hover:bg-blue-100"
               >
                 <Edit3 className="h-3 w-3" />
                 <span>Edit Profil</span>
@@ -220,7 +220,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           </div>
 
           {editingProfile ? (
-            <form onSubmit={handleSaveProfile} className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-3.5">
+            <form onSubmit={handleSaveProfile} className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nama Lengkap *
@@ -230,7 +230,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div>
@@ -242,7 +242,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div>
@@ -254,7 +254,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="Contoh: 08123456789 atau 628123456789"
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-1">
@@ -269,7 +269,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#00529B] px-4 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>{saving ? 'Menyimpan...' : 'Simpan Profil'}</span>
@@ -287,7 +287,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-center gap-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-800/40 px-3.5 py-2.5">
-                  <Mail className="h-4 w-4 text-teal-600 shrink-0" />
+                  <Mail className="h-4 w-4 text-[#00529B] shrink-0" />
                   <div className="min-w-0">
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">Alamat Email</p>
                     <p className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -321,7 +321,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-800/40 px-3.5 py-2.5">
-                  <Building2 className="h-4 w-4 text-indigo-600 shrink-0" />
+                  <Building2 className="h-4 w-4 text-[#00529B] shrink-0" />
                   <div className="min-w-0">
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">Unit Sekolah</p>
                     <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -350,7 +350,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 onClose();
                 onOpenChangePassword();
               }}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 px-4 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/50 px-4 text-xs font-semibold text-[#00529B] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60"
             >
               <KeyRound className="h-3.5 w-3.5" />
               <span>Ubah / Reset Password</span>
@@ -358,7 +358,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-xl bg-teal-600 px-5 text-xs font-semibold text-white hover:bg-teal-700"
+              className="min-h-[42px] rounded-xl bg-[#00529B] px-5 text-xs font-semibold text-white hover:bg-[#003B73]"
             >
               Tutup
             </button>

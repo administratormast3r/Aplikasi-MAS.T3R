@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
+  Camera,
   CheckCircle2,
   DatabaseBackup,
   Download,
@@ -26,6 +27,7 @@ import {
   StoredUserRecord,
 } from '../types/inventory';
 import { parseFullDatabaseFromExcelFile } from '../lib/excelImportExport';
+import { getPhotoSyncStats } from '../lib/googleSheetsSimple';
 
 interface BackupRestoreViewProps {
   settings: AppSettings;
@@ -76,6 +78,8 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
     () => items.reduce((acc, item) => acc + item.quantity, 0),
     [items]
   );
+
+  const photoStats = useMemo(() => getPhotoSyncStats(items), [items]);
 
   const estimatedSize = useMemo(() => {
     try {
@@ -186,10 +190,10 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
   return (
     <div className="space-y-5 w-full">
       {/* Header Banner */}
-      <section className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/80 via-white to-white p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-600 text-white shrink-0">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00529B] text-white shrink-0">
               <DatabaseBackup className="h-6 w-6" />
             </div>
             <div>
@@ -205,9 +209,9 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
           <button
             type="button"
             onClick={onOpenGoogleSheets}
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap shrink-0"
           >
-            <Sheet className="h-4 w-4 text-emerald-600" />
+            <Sheet className="h-4 w-4 text-[#00529B]" />
             <span>Sinkron Google Drive / Sheets</span>
           </button>
         </div>
@@ -224,9 +228,9 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
             </p>
           </div>
 
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-800">
-              <Package className="h-3.5 w-3.5 text-indigo-600" />
+          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-blue-900">
+              <Package className="h-3.5 w-3.5 text-[#00529B]" />
               <span>Aset ({totalUnits} unit)</span>
             </div>
             <p className="mt-1 font-mono-tabular text-xl font-bold text-slate-900">
@@ -234,9 +238,9 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
             </p>
           </div>
 
-          <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-violet-800">
-              <Wrench className="h-3.5 w-3.5 text-violet-600" />
+          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-sky-900">
+              <Wrench className="h-3.5 w-3.5 text-sky-700" />
               <span>Log Servis</span>
             </div>
             <p className="mt-1 font-mono-tabular text-xl font-bold text-slate-900">
@@ -267,6 +271,16 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               </strong>
             </span>
           </span>
+          <span className="inline-flex items-center gap-1.5 font-mono-tabular text-[11px]">
+            <Camera className="h-3.5 w-3.5 text-[#00529B]" />
+            <span>
+              Foto Aset:{' '}
+              <strong className={photoStats.readyToSendCount > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                Siap dikirim {photoStats.readyToSendCount} foto
+              </strong>{' '}
+              · <strong>{photoStats.syncedDriveCount} di Drive</strong>
+            </span>
+          </span>
         </div>
       </section>
 
@@ -287,10 +301,10 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
       {/* Backup & Restore Two-Column Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* BACKUP CARD */}
-        <section className="flex flex-col justify-between rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/60 via-white to-white p-5 sm:p-6 space-y-4">
+        <section className="flex flex-col justify-between rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/60 via-white to-white p-5 sm:p-6 space-y-4">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-600 text-white shrink-0">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00529B] text-white shrink-0">
                 <HardDriveDownload className="h-5 w-5" />
               </div>
               <div>
@@ -303,7 +317,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               </div>
             </div>
 
-            <ul className="space-y-1.5 rounded-xl border border-sky-100 bg-white p-3.5 text-xs text-slate-600">
+            <ul className="space-y-1.5 rounded-xl border border-blue-100 bg-white p-3.5 text-xs text-slate-600">
               <li>• Seluruh daftar ruangan &amp; penanggung jawab</li>
               <li>• Seluruh data aset, foto aset, &amp; nilai aset</li>
               <li>• Riwayat perawatan &amp; jadwal servis rutin</li>
@@ -318,7 +332,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               setErrorMsg(null);
               setFeedback('File backup lengkap (.json) berhasil dibuat dan diunduh.');
             }}
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 text-sm font-semibold text-white hover:bg-sky-700 transition-colors"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#00529B] px-5 text-sm font-semibold text-white hover:bg-[#003B73] transition-colors"
           >
             <Download className="h-4 w-4" />
             <span>Unduh File Backup Sekarang</span>
@@ -351,11 +365,11 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               onDrop={handleDrop}
               className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
                 isDragging
-                  ? 'border-teal-500 bg-teal-50'
-                  : 'border-slate-200 bg-slate-50 hover:border-teal-400 hover:bg-slate-100/70'
+                  ? 'border-[#00529B] bg-blue-50'
+                  : 'border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-slate-100/70'
               }`}
             >
-              <Upload className="h-6 w-6 text-teal-600" />
+              <Upload className="h-6 w-6 text-[#00529B]" />
               <div className="space-y-0.5">
                 <p className="text-xs font-bold text-slate-800">
                   Pilih atau Seret File Backup (.json / .xlsx) ke Sini
@@ -377,10 +391,10 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
 
       {/* Pending Restore Preview & Confirmation */}
       {pendingBackup && (
-        <section className="rounded-2xl border-2 border-teal-500 bg-white p-5 sm:p-6 space-y-4 shadow-md">
+        <section className="rounded-2xl border-2 border-[#00529B] bg-white p-5 sm:p-6 space-y-4 shadow-md">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-teal-700 uppercase tracking-wide">
+              <p className="text-xs font-semibold text-[#00529B] uppercase tracking-wide">
                 Pratinjau File Backup Siap Dipulihkan
               </p>
               <h3 className="mt-0.5 text-base font-bold text-slate-900">
@@ -432,7 +446,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
                 onClick={() => setRestoreMode('replace')}
                 className={`rounded-xl border p-3.5 text-left transition-colors ${
                   restoreMode === 'replace'
-                    ? 'border-teal-600 bg-teal-50/70'
+                    ? 'border-[#00529B] bg-blue-50/70'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
@@ -449,7 +463,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
                 onClick={() => setRestoreMode('merge')}
                 className={`rounded-xl border p-3.5 text-left transition-colors ${
                   restoreMode === 'merge'
-                    ? 'border-teal-600 bg-teal-50/70'
+                    ? 'border-[#00529B] bg-blue-50/70'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
                 }`}
               >
@@ -475,7 +489,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               type="button"
               disabled={isRestoring}
               onClick={handleConfirmRestore}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00529B] px-5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60"
             >
               <HardDriveUpload className="h-4 w-4" />
               <span>

@@ -389,7 +389,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   return (
     <div className="space-y-5 w-full">
       {/* Header & Spreadsheet / AppSheet Overview */}
-      <section className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/75 via-white to-indigo-50/40 p-5 sm:p-6 space-y-3">
+      <section className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/75 via-white to-blue-50/40 p-5 sm:p-6 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white">
@@ -420,7 +420,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 type="button"
                 disabled={syncingSheet}
                 onClick={handleManualSyncUsers}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${syncingSheet ? 'animate-spin' : ''}`} />
                 <span>{syncingSheet ? 'Mengirim...' : 'Kirim Pengguna ke Sheets'}</span>
@@ -432,7 +432,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         {/* AppSheet Column Mapping Strip */}
         <div className="rounded-xl border border-slate-200 bg-white/90 px-4 py-2.5 text-[11px] text-slate-600">
           <span className="font-bold text-slate-800">Struktur Kolom Tab &ldquo;Pengguna&rdquo; (Google Sheets / AppSheet): </span>
-          <span className="font-mono-tabular text-indigo-700">
+          <span className="font-mono-tabular text-[#00529B]">
             UID | Email | Nama Lengkap | Nomor WhatsApp | Role | Status | Password_Hash | Dibuat | Diperbarui
           </span>
         </div>
@@ -478,10 +478,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       {canManageUsers ? (
         <form
           onSubmit={handleCreateUser}
-          className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-4"
+          className="rounded-2xl border border-blue-200 bg-white p-5 space-y-4"
         >
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#00529B] text-white">
             <UserPlus className="h-4 w-4" />
           </div>
           <div>
@@ -505,7 +505,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               value={inviteName}
               onChange={(e) => setInviteName(e.target.value)}
               placeholder="Contoh: Sr. Maria / Pak Budi"
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -519,7 +519,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="petugas@sekolah.sch.id"
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -532,7 +532,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               value={invitePhone}
               onChange={(e) => setInvitePhone(e.target.value)}
               placeholder="081234567890"
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -543,7 +543,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as AssignedRole)}
-              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm font-semibold text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
             >
               {ASSIGNABLE_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -565,7 +565,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 value={invitePassword}
                 onChange={(e) => setInvitePassword(e.target.value)}
                 placeholder="Minimal 6 karakter"
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-10 text-xs sm:text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-10 text-xs sm:text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
@@ -590,7 +590,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 value={inviteConfirmPassword}
                 onChange={(e) => setInviteConfirmPassword(e.target.value)}
                 placeholder="Ketik ulang kata sandi"
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-10 text-xs sm:text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-10 text-xs sm:text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
@@ -637,7 +637,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex min-h-[42px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex min-h-[42px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00529B] px-5 text-xs sm:text-sm font-semibold text-white hover:bg-[#003B73] disabled:opacity-60"
           >
             <UserPlus className="h-4 w-4" />
             <span>{busy ? 'Menyimpan...' : 'Tambah & Simpan Pengguna'}</span>
@@ -654,7 +654,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-teal-600" />
+            <UserCheck className="h-4 w-4 text-[#00529B]" />
             <h2 className="text-sm font-bold text-slate-900">
               Daftar Akun Terdaftar ({users.length})
             </h2>
@@ -676,7 +676,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       {u.displayName}
                     </p>
                     {isSelf && (
-                      <span className="rounded-md bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                      <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-[#003B73]">
                         Akun Anda
                       </span>
                     )}
@@ -765,7 +765,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEditUser(u)}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-[#003B73] hover:bg-blue-100"
                         title="Edit nama, email, atau role akun"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
@@ -1015,16 +1015,16 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             <div className="pt-2.5 sm:hidden">
               <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
             </div>
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-indigo-50 dark:bg-slate-800/70 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 bg-blue-50 dark:bg-slate-800/70 px-5 py-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00529B] text-white">
                   <Edit3 className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-slate-900">
                     Edit Akun Pengguna
                   </h3>
-                  <p className="text-[11px] text-indigo-800 truncate">
+                  <p className="text-[11px] text-[#003B73] truncate">
                     {editTargetUser.email}
                   </p>
                 </div>
@@ -1049,7 +1049,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1062,7 +1062,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   required
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1075,7 +1075,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
                   placeholder="Contoh: 081234567890 / 6281234567890"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -1128,7 +1128,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 <button
                   type="submit"
                   disabled={editBusy}
-                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-indigo-600 px-5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-[#00529B] px-5 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
                 >
                   {editBusy ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>

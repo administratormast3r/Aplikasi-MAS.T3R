@@ -415,14 +415,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   ) {
     const isSuspended = pendingUser.status === 'suspended';
     return (
-      <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-cyan-50 to-amber-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-3xl border border-indigo-200 bg-white p-6 sm:p-8 shadow-xl space-y-5">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50 to-amber-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-3xl border border-blue-200 bg-white p-6 sm:p-8 shadow-xl space-y-5">
           <div className="flex items-center gap-3.5">
             <div
               className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
                 isSuspended
                   ? 'bg-rose-100 text-rose-700'
-                  : 'bg-indigo-100 text-indigo-700'
+                  : 'bg-blue-100 text-[#00529B]'
               }`}
             >
               {isSuspended ? (
@@ -518,7 +518,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   setBusy(false);
                 }
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-sm font-semibold text-white hover:bg-[#003B73] disabled:opacity-60"
             >
               <RefreshCw className="h-4 w-4" />
               <span>Cek Status Role dari Spreadsheet</span>
@@ -546,7 +546,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     {
       id: 'login',
       label: 'Masuk',
-      activeClass: 'bg-indigo-600 text-white shadow-xs',
+      activeClass: 'bg-[#00529B] text-white shadow-xs',
     },
     ...(!isSheetConnected
       ? [
@@ -560,7 +560,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     {
       id: 'register',
       label: 'Daftar Akun',
-      activeClass: 'bg-teal-600 text-white shadow-xs',
+      activeClass: 'bg-blue-700 text-white shadow-xs',
     },
     ...(!isWaGatewaySaved
       ? [
@@ -592,10 +592,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       : 'grid-cols-2 sm:grid-cols-5';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-teal-950 to-indigo-950 flex items-center justify-center p-3 sm:p-5 lg:p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-[#002855] to-[#00529B] flex items-center justify-center p-3 sm:p-5 lg:p-6">
       <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 overflow-hidden rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-white/15 dark:border-slate-800">
         {/* Left Brand, App Info, Interactive Connection Status & Developer */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-teal-700 via-emerald-700 to-cyan-800 p-5 sm:p-6 lg:p-7 text-white flex flex-col justify-between gap-5">
+        <div className="lg:col-span-5 bg-gradient-to-br from-[#00529B] via-[#004482] to-[#002E5C] p-5 sm:p-6 lg:p-7 text-white flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -608,7 +608,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <p className="text-base sm:text-lg font-extrabold leading-tight">
                     {settings.appName}
                   </p>
-                  <p className="text-[11px] font-medium text-teal-100/95 leading-snug">
+                  <p className="text-[11px] font-medium text-blue-100/95 leading-snug">
                     Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci.
                   </p>
                 </div>
@@ -620,17 +620,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
 
             <div className="space-y-2 rounded-2xl bg-white/10 border border-white/15 p-3.5 sm:p-4">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-100">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-100">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 <span>Apa itu {settings.appName}?</span>
               </div>
               <p className="text-xs font-semibold text-amber-200 leading-snug">
                 &ldquo;Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.&rdquo;
               </p>
-              <p className="text-xs text-teal-50/95 leading-relaxed">
-                Aplikasi manajemen inventaris sarana dan prasarana sekolah untuk pendataan ruangan &amp; PIC, cetak label QR, pemantauan perawatan rutin hingga 3 tahun &amp; kartu servis, kirim laporan PDF/Excel lewat Email &amp; WhatsApp, serta sinkronisasi Google Spreadsheet.
+              <p className="text-xs text-blue-50/95 leading-relaxed">
+                Aplikasi manajemen inventaris sarana dan prasarana sekolah untuk pendataan ruangan &amp; PIC, cetak label QR, pemantauan perawatan rutin hingga 3 tahun &amp; kartu servis, kirim laporan PDF/Excel lewat Email &amp; WhatsApp, serta sinkronisasi Google Spreadsheet &amp; Drive.
               </p>
-              <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-semibold text-teal-50">
+              <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-semibold text-blue-50">
                 <span className="rounded-md bg-slate-950/25 px-2 py-0.5">
                   Ruang &amp; PIC
                 </span>
@@ -654,7 +654,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="font-bold text-teal-100 uppercase tracking-wide text-[10px]">
+                <p className="font-bold text-blue-100 uppercase tracking-wide text-[10px]">
                   Status Koneksi Database
                 </p>
                 <span
@@ -686,7 +686,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   {autoSyncMinutes > 0
                     ? `Auto-Sync (${autoSyncMinutes} Menit): `
                     : 'Auto-Sync (Mode Manual): '}
-                  <strong className="text-cyan-200">
+                  <strong className="text-sky-200">
                     {isValidAppsScriptUrl(settings.appsScriptUrl || '')
                       ? 'Aktif (Apps Script Web App)'
                       : settings.spreadsheetId
@@ -716,7 +716,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   onClick={handleToggleConnectFromStatus}
                   className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-colors ${
                     mode === 'connect'
-                      ? 'bg-white text-teal-900 hover:bg-teal-50'
+                      ? 'bg-white text-[#003B73] hover:bg-blue-50'
                       : 'bg-white/15 text-white hover:bg-white/25 border border-white/20'
                   }`}
                 >
@@ -768,14 +768,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <div className="space-y-2.5">
               <div className="rounded-2xl bg-white/10 px-3.5 py-2.5 text-[11px] border border-white/15 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide font-bold text-teal-100">
+                  <p className="text-[10px] uppercase tracking-wide font-bold text-blue-100">
                     Developer
                   </p>
                   <p className="font-bold text-white">
                     Antonius Seno Pratomo, S.Kom
                   </p>
                 </div>
-                <span className="rounded-lg bg-slate-950/25 px-2.5 py-1 text-[10px] font-semibold text-teal-100">
+                <span className="rounded-lg bg-slate-950/25 px-2.5 py-1 text-[10px] font-semibold text-blue-100">
                   Versi 1.0 · 2026
                 </span>
               </div>
@@ -793,12 +793,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <img
               src={DEFAULT_LOGO_PATH}
               alt="Logo Resmi MAS.T3R"
-              className="h-24 w-24 sm:h-28 sm:w-28 md:h-32 md:w-32 rounded-3xl object-contain bg-white p-2 border-2 border-teal-600/30 dark:border-teal-500/30 shadow-xl mb-2.5 transition-transform duration-300 hover:scale-105"
+              className="h-24 w-24 sm:h-28 sm:w-28 md:h-32 md:w-32 rounded-3xl object-contain bg-white p-2 border-2 border-[#00529B]/30 dark:border-blue-500/30 shadow-xl mb-2.5 transition-transform duration-300 hover:scale-105"
             />
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
               MAS.T3R
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-teal-700 dark:text-teal-400 mt-0.5 max-w-md">
+            <p className="text-xs sm:text-sm font-semibold text-[#00529B] dark:text-blue-400 mt-0.5 max-w-md">
               Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci.
             </p>
           </div>
@@ -881,7 +881,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@sekolah.sch.id"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                 />
               </div>
 
@@ -897,7 +897,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Masukkan kata sandi"
-                    className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -917,7 +917,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-sm font-bold text-white hover:bg-[#003B73] disabled:opacity-60 transition-colors"
               >
                 <LogIn className="h-4 w-4" />
                 <span>{busy ? 'Memeriksa Akun...' : 'Masuk'}</span>
@@ -1073,29 +1073,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               )}
 
               {/* Toggle Google Apps Script Code & Step-by-step Tutorial */}
-              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-3">
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-3">
                 <button
                   type="button"
                   onClick={() => setShowScriptPanel((v) => !v)}
                   className="flex w-full items-center justify-between gap-2 text-left"
                 >
                   <div className="flex items-center gap-2">
-                    <Code2 className="h-4 w-4 text-indigo-600 shrink-0" />
-                    <span className="text-xs font-bold text-indigo-950">
+                    <Code2 className="h-4 w-4 text-[#00529B] shrink-0" />
+                    <span className="text-xs font-bold text-[#003B73]">
                       {showScriptPanel
                         ? 'Sembunyikan Script Google & Tata Cara'
                         : 'Tampilkan Script Google & Tata Cara Membuatnya'}
                     </span>
                   </div>
                   {showScriptPanel ? (
-                    <ChevronUp className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <ChevronUp className="h-4 w-4 text-[#00529B] shrink-0" />
                   ) : (
-                    <ChevronDown className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <ChevronDown className="h-4 w-4 text-[#00529B] shrink-0" />
                   )}
                 </button>
 
                 {showScriptPanel && (
-                  <div className="space-y-3 pt-1 border-t border-indigo-200/70">
+                  <div className="space-y-3 pt-1 border-t border-blue-200/70">
                     <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 text-[11px] text-slate-700 leading-relaxed">
                       <p className="font-bold text-slate-900">
                         Tata Cara Membuat Google Apps Script (Simpan Otomatis ke Spreadsheet):
@@ -1310,7 +1310,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Contoh: Budi Santoso, S.Pd"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                 />
               </div>
 
@@ -1325,7 +1325,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@sekolah.sch.id"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                 />
               </div>
 
@@ -1338,7 +1338,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="Contoh: 08123456789 atau 628123456789"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                 />
               </div>
 
@@ -1355,7 +1355,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Min. 6 karakter"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-10 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-10 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1383,7 +1383,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Ketik ulang"
-                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-3.5 pr-11 text-sm text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1431,7 +1431,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-sm font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
               >
                 <UserPlus className="h-4 w-4" />
                 <span>{busy ? 'Mendaftarkan...' : 'Daftarkan Akun'}</span>

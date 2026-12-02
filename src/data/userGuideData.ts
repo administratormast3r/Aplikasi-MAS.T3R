@@ -53,15 +53,15 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 1,
     title: 'Buat Akun Admin Pertama atau Hubungkan Database Spreadsheet',
     description:
-      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v2.4 melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
+      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v2.9 melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
     id: 'qs-2',
     stepNo: 2,
-    title: 'Pasang & Uji Google Apps Script v2.4 (Opsional namun Direkomendasikan)',
+    title: 'Pasang & Uji Google Apps Script v2.9 (Opsional namun Direkomendasikan)',
     description:
-      'Salin kode Apps Script v2.4 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja"), lalu tekan "Cek Koneksi".',
+      'Salin kode Apps Script v2.9 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi".',
     menuPath: 'Pengaturan -> Kelola Database',
   },
   {
@@ -222,14 +222,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'teal',
     steps: [
       {
-        title: 'Bilah Samping (Sidebar), Kartu Sinkronisasi & Tombol Pindai QR',
+        title: 'Bilah Samping (Sidebar), Kartu Sinkronisasi & Status Foto Drive',
         description:
-          'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, dan tombol "Kelola Link Sheet") tepat di atas tombol ungu "Pindai QR", lalu daftar menu utama serta dropdown Pengaturan.',
+          'Di Desktop/Tablet, bilah samping kiri bertema Biru ciri khas Tarakanita menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" jika ada foto menunggu unggah ke Drive, dan tombol "Kelola Link Sheet") tepat di atas tombol "Pindai QR", lalu daftar menu utama serta dropdown Pengaturan.',
       },
       {
         title: 'Bilah Atas (Top Bar), Pencarian, Sinkron Cepat & Navigasi Mobile 5-Tombol',
         description:
-          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" dan "Tarik dari Sheets" (bagi Admin/WKS), ikon Lonceng Notifikasi Servis dengan angka pengingat, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis: Beranda, Aset, Lokasi, Laporan, dan Menu (untuk membuka laci samping penuh).',
+          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" (sekaligus mengunggah antrean foto ke Drive) dan "Tarik dari Sheets" (ikut menarik foto aset dari Drive) bagi Admin/WKS, ikon Lonceng Notifikasi Servis dengan angka pengingat, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis: Beranda, Aset, Lokasi, Laporan, dan Menu (untuk membuka laci samping penuh).',
       },
       {
         title: 'Banner Total Aset, 4 KPI Utama & Ringkasan Kesehatan Aset',
@@ -305,14 +305,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'indigo',
     steps: [
       {
-        title: 'Tambah Aset Baru / "Barang Lama (Aset Lama)" & Interval Servis hingga 3 Tahun',
+        title: 'Tambah Aset Baru (+ Auto-Simpan Foto Drive), "Barang Lama" & Interval Servis 3 Tahun',
         description:
-          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori (bisa langsung tambah kategori baru dari modal), Lokasi Ruangan, Jumlah & Satuan, Kondisi (Baik / Perlu Perawatan / Rusak Ringan / Rusak Berat), Tanggal Perolehan, dan Harga Satuan. Aktifkan centang "Barang Lama / Aset Lama" apabila barang merupakan inventaris lama tanpa nilai perolehan (otomatis bernilai Rp 0). Atur Interval Servis Rutin mulai dari Tanpa Jadwal hingga 3 tahun (1095 hari).',
+          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat, dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Setiap foto yang diunggah lewat modal Tambah/Edit Aset otomatis dikirim ke Google Drive ("Foto_Aset") saat koneksi aktif—atau masuk antrean "Siap dikirim X foto" bila masih offline.',
       },
       {
-        title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang di 1 Ruangan Sekaligus',
+        title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang + Foto di 1 Ruangan Sekaligus',
         description:
-          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut—setiap kali menekan "Simpan & Lanjut Input", ruangan, kategori terakhir, dan daftar item yang baru tersimpan pada sesi tersebut tetap terjaga sementara nomor kode otomatis bertambah.',
+          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut beserta foto aset dan jadwal servis—setiap kali menekan "Simpan & Lanjut Input", ruangan dan kategori terjaga, nomor kode otomatis naik, dan foto barang langsung dikirim ke Google Drive (atau dihitung pada indikator "Siap dikirim X foto" di menu Aset).',
       },
       {
         title: 'Catat Servis Cepat via Header ("Catat Servis") maupun "Action ▾ -> Catat Servis"',
@@ -354,9 +354,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Klik langsung nama barang pada tabel/kartu aset, pilih "Action ▾ -> Lihat Detail", klik aset pada kartu Jadwal Servis Beranda, atau pindai stiker QR aset. Jendela Detail menampilkan kode aset, lokasi ruangan + kode ruangan, merek/tipe, jumlah, total nilai, status jadwal perawatan (Overdue/Due Soon/Aman), dan catatan aset.',
       },
       {
-        title: 'Unggah, Perbarui, atau Hapus Foto Perangkat (Kompresi Otomatis & Sinkron Drive)',
+        title: 'Unggah Foto Perangkat -> Simpan Otomatis ke Google Drive & Status "Siap dikirim X foto"',
         description:
-          'Pada area foto di jendela Detail Aset, unggah foto kondisi nyata perangkat dari kamera atau galeri. Sistem otomatis mengompres ukuran foto (maks. lebar 800px) agar ringan disimpan di browser maupun Backup JSON. Jika Google Drive API terhubung saat sinkronisasi Google Sheet, foto otomatis diunggah ke folder "Foto_Aset" di Google Drive sekolah.',
+          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), unggah foto kondisi nyata perangkat dari kamera atau galeri. Sistem otomatis mengompres ukuran foto (maks. lebar 800px) dan langsung mengunggahnya ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v2.9 atau Google OAuth terhubung (ID & link Drive langsung tersimpan). Bila koneksi belum aktif atau offline, status lencana menampilkan "Siap dikirim 1 foto ke Google Drive" dan seluruh antrean ("Siap dikirim X foto") langsung ikut terkirim lewat tombol terpadu "Kirim ke Spreadsheet (+X Foto)" (serta terunduh otomatis ketika menjalankan "Tarik dari Spreadsheet").',
       },
       {
         title: 'Catat Riwayat Perawatan & Hitung Jadwal Servis Berikutnya Otomatis',
@@ -409,30 +409,35 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'spreadsheet',
     chapter: 'Bab 7',
-    title: 'Kelola Database MAS.T3R, Google Spreadsheet, Apps Script v2.4 & AppSheet',
+    title: 'Kelola Database MAS.T3R, Foto Google Drive, Apps Script v2.9 & AppSheet',
     summary:
-      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: koneksi Link Spreadsheet & Apps Script v2.4 (5 tab inti + Aset 22 kolom dengan Nama Ruangan + tab Rekap_Nama_Aset & Jadwal_Servis), interval auto-kirim bebas, trigger AppSheet, & ekspor Excel.',
+      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: koneksi Link Spreadsheet & Apps Script v2.9 (5 tab inti + Aset 22 kolom + Rekap_Nama_Aset & Jadwal_Servis), simpan & tarik foto otomatis Google Drive (Foto_Aset) terpadu di tombol "Kirim ke Spreadsheet (+X Foto)" dan "Tarik dari Spreadsheet", interval auto-kirim bebas, & ekspor Excel.',
     accentColor: 'emerald',
     steps: [
       {
         title: 'Buka Kelola Database & Pahami 2 Mode Koneksi (Apps Script vs Google OAuth)',
         description:
-          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v2.4 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik database, tulis tab Rekap_Laporan, Email & WA). Aplikasi juga mendukung membaca, menulis database, dan menyimpan Rekap_Laporan via Google OAuth Drive/Sheets API.',
+          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v2.9 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik database beserta foto aset Google Drive, tulis tab Rekap_Laporan, Email & WA). Aplikasi juga mendukung akses Drive/Sheets melalui Google OAuth.',
       },
       {
-        title: 'Cara Memasang atau Memperbarui Google Apps Script v2.4 di Spreadsheet Sekolah',
+        title: 'Cara Memasang atau Memperbarui Google Apps Script v2.9 di Spreadsheet Sekolah',
         description:
-          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama: wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v2.4.',
+          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama: wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v2.9 beserta aksi uploadAssetPhoto dan getDrivePhotos.',
+      },
+      {
+        title: 'Sinkronisasi Foto Google Drive ("Foto_Aset") Terpadu di Kirim & Tarik Spreadsheet',
+        description:
+          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v2.9 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
       },
       {
         title: 'Struktur 7 Tab Spreadsheet (5 Tab Inti + 2 Tab Rekap Otomatis)',
         description:
-          'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v2.4 menulis 5 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, dan (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), ditambah 2 tab rekap otomatis yang selalu diperbarui: (6) Rekap_Nama_Aset dan (7) Jadwal_Servis.',
+          'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v2.9 menulis 5 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan, ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, dan (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), ditambah 2 tab rekap otomatis yang selalu diperbarui: (6) Rekap_Nama_Aset dan (7) Jadwal_Servis.',
       },
       {
         title: 'Atur Interval Auto-Kirim Bebas & Uji Versi Skrip dengan "Cek Koneksi"',
         description:
-          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v2.4 atau peringatan bila masih versi lama < v2.4) beserta jumlah aset, ruangan, dan pengguna.',
+          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v2.9 atau peringatan bila masih versi lama < v2.9) beserta jumlah aset, ruangan, dan pengguna.',
       },
       {
         title: 'Integrasi Google AppSheet dengan Trigger "onSpreadsheetChangeForAppSheet"',
@@ -442,14 +447,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Unduh File Excel Kosongan (5-Tab) & Excel Database Lengkap (7-Tab .xlsx)',
         description:
-          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 5-tab bersih siap isi offline) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 5 tab inti + Rekap_Nama_Aset + Jadwal_Servis dengan format teks menjaga angka 0 & kode inventaris).',
+          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 5-tab bersih siap isi offline) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 5 tab inti + Rekap_Nama_Aset + Jadwal_Servis dengan format Teks menjaga angka 0 & kode inventaris).',
       },
     ],
     tips: [
-      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v2.4.',
+      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v2.9 (termasuk upload & tarik foto langsung dari Google Drive).',
     ],
     importantNote:
-      'Tombol "Tarik dari Spreadsheet" akan menimpa data lokal browser saat ini dengan isi Spreadsheet. Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
+      'Tombol "Tarik dari Spreadsheet" akan menimpa data lokal browser saat ini dengan isi Spreadsheet beserta foto aset dari Google Drive ("Foto_Aset"). Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
   },
   {
     id: 'pengaturan',
@@ -465,9 +470,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Menu Pengaturan terbagi menjadi 5 sub-halaman rapi yang dapat diakses dari dropdown bilah samping maupun ikon Gear di pojok kanan atas: (1) Pengaturan Umum, (2) Pejabat & TTD Laporan, (3) Pengguna & Role, (4) Kelola Database, dan (5) Backup & Restore.',
       },
       {
-        title: 'Identitas Sekolah, Logo Kustom (Setelah Login) & Tema Terang / Gelap',
+        title: 'Identitas Sekolah, Logo Kustom, Warna Biru Tarakanita & Tema Terang / Gelap',
         description:
-          'Ubah Nama Aplikasi, Nama Sekolah, dan Subjudul/Alamat Sekolah (tampil pada header dan kop surat laporan PDF). Anda dapat mengunggah Logo Sekolah kustom yang otomatis muncul di bilah samping dan laporan (sementara Halaman Login tetap memakai ikon permanen MAS.T3R). Aktifkan Tema Terang atau Tema Gelap kapan saja sesuai kenyamanan mata.',
+          'Ubah Nama Aplikasi, Nama Sekolah, dan Subjudul/Alamat Sekolah (tampil pada header dan kop surat laporan PDF). Anda dapat mengunggah Logo Sekolah kustom yang otomatis muncul di bilah samping dan laporan (sementara Halaman Login tetap memakai ikon permanen MAS.T3R). Warna dasar aplikasi menggunakan Biru ciri khas Tarakanita (#00529B / #003B73) yang dapat dipadukan dengan Tema Terang atau Tema Gelap kapan saja.',
       },
       {
         title: 'Kelola Kategori Ruangan & Kategori Aset Secara Dinamis',
@@ -569,9 +574,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'sky',
     steps: [
       {
-        title: 'Pantau Statistik Data Langsung & Riwayat Waktu Backup Terakhir',
+        title: 'Pantau Statistik Data Langsung, Antrean Foto Drive & Riwayat Backup Terakhir',
         description:
-          'Buka "Pengaturan -> Backup & Restore" untuk melihat jumlah Ruangan, Aset, Log Perawatan, Pengguna, estimasi ukuran file, serta tanggal & jam Backup Terakhir yang tersimpan permanen antar sesi browser.',
+          'Buka "Pengaturan -> Backup & Restore" untuk melihat jumlah Ruangan, Aset, Log Perawatan, Pengguna, status sinkronisasi foto aset ("Siap dikirim X foto · N di Drive"), estimasi ukuran file, serta tanggal & jam Backup Terakhir yang tersimpan permanen antar sesi browser.',
       },
       {
         title: 'Buat Backup Lengkap (.json) dengan Foto Resolusi Asli & Tanda Tangan',
@@ -621,7 +626,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Unduh PDF, Unduh Excel & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
         description:
-          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v2.4 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Setiap aksi dilengkapi dialog konfirmasi laci bawah agar tidak salah tekan.',
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v2.9 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Setiap aksi dilengkapi dialog konfirmasi laci bawah agar tidak salah tekan.',
       },
       {
         title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
@@ -658,7 +663,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Bagaimana cara agar angka 0 di depan Nomor WhatsApp (0812...) tidak hilang di Spreadsheet/Excel?',
     answer:
-      'MAS.T3R v2.4 sudah otomatis memformat kolom Nomor WhatsApp sebagai Teks Biasa ("@") dan mengirim nilai dengan mode RAW sehingga angka 0 tetap terjaga. Jika Anda mengetik langsung di Google Sheets/AppSheet, pastikan fungsi trigger "onSpreadsheetChangeForAppSheet" aktif atau format kolom D pada tab Pengguna sebagai Teks Biasa.',
+      'MAS.T3R v2.9 sudah otomatis memformat kolom Nomor WhatsApp sebagai Teks Biasa ("@") dan mengirim nilai dengan mode RAW sehingga angka 0 tetap terjaga. Jika Anda mengetik langsung di Google Sheets/AppSheet, pastikan fungsi trigger "onSpreadsheetChangeForAppSheet" aktif atau format kolom D pada tab Pengguna sebagai Teks Biasa.',
   },
   {
     id: 'faq-4',
@@ -722,6 +727,14 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Mengapa tombol "Simpan Rekap ke Tab Sheet" menampilkan error versi lama atau tab Rekap_Laporan belum muncul di Spreadsheet?',
     answer:
-      'Fitur tulis tab "Rekap_Laporan" memerlukan Apps Script v2.4 (atau koneksi Google OAuth). Jika kode di Google Apps Script masih versi lama atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v2.4 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama, atau klik tombol "Buka Google Sheet" pada pesan sukses untuk langsung membuka tab Rekap_Laporan.',
+      'Fitur tulis tab "Rekap_Laporan", unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v2.9 (atau koneksi Google OAuth). Jika kode di Google Apps Script masih versi lama atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v2.9 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama, atau klik tombol "Buka Google Sheet" pada pesan sukses untuk langsung membuka tab Rekap_Laporan.',
+  },
+  {
+    id: 'faq-12',
+    category: 'Foto Aset & Google Drive',
+    question:
+      'Bagaimana cara kerja simpan & tarik foto aset Google Drive serta arti indikator "Siap dikirim X foto"?',
+    answer:
+      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v2.9 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto" (tampil di sidebar, header, Daftar Aset, Detail Aset, & Kelola Database). Setelah terhubung, cukup klik tombol terpadu "Kirim ke Spreadsheet (+X Foto)" untuk mengirim seluruh data beserta foto tertunda—dan sebaliknya saat menekan "Tarik dari Spreadsheet", foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
   },
 ];

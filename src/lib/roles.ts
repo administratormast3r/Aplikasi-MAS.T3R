@@ -34,8 +34,8 @@ export const ROLE_META: Record<UserRole, RoleMetadata> = {
     shortLabel: 'Sarpras',
     description:
       'Hanya dapat menginput/memperbarui aset & ruangan, mencetak QR, mencatat perawatan, dan membuat laporan.',
-    badgeClass: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
-    dotClass: 'bg-indigo-600',
+    badgeClass: 'bg-blue-100 text-[#00529B] border border-blue-200',
+    dotClass: 'bg-[#00529B]',
   },
   kepala_sekolah: {
     id: 'kepala_sekolah',

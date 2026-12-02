@@ -453,6 +453,7 @@ export async function readDatabaseFromSheet(
   maintenanceLogs: MaintenanceLog[];
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
+  downloadedPhotoCount: number;
 }> {
   const meta = await getSpreadsheetMeta(accessToken, spreadsheetId);
   const byLower = new Map(
@@ -549,21 +550,31 @@ export async function readDatabaseFromSheet(
     }
   }
 
-  for (let idx = 0; idx < items.length; idx++) {
-    const itm = items[idx];
-    if (!itm.photoDataUrl && itm.drivePhotoFileId) {
-      try {
-        const img = await downloadDriveImageAsDataUrl(
-          accessToken,
-          itm.drivePhotoFileId
-        );
-        if (img) {
-          items[idx] = { ...itm, photoDataUrl: img };
+  let downloadedPhotoCount = 0;
+  const pendingPullIndices = items
+    .map((itm, idx) => (!itm.photoDataUrl && itm.drivePhotoFileId ? idx : -1))
+    .filter((idx) => idx !== -1);
+
+  for (let start = 0; start < pendingPullIndices.length; start += 4) {
+    const batch = pendingPullIndices.slice(start, start + 4);
+    await Promise.all(
+      batch.map(async (idx) => {
+        const itm = items[idx];
+        if (!itm.drivePhotoFileId) return;
+        try {
+          const img = await downloadDriveImageAsDataUrl(
+            accessToken,
+            itm.drivePhotoFileId
+          );
+          if (img) {
+            items[idx] = { ...itm, photoDataUrl: img };
+            downloadedPhotoCount += 1;
+          }
+        } catch {
+          // Non-fatal
         }
-      } catch {
-        // Non-fatal
-      }
-    }
+      })
+    );
   }
 
   return {
@@ -573,6 +584,7 @@ export async function readDatabaseFromSheet(
     maintenanceLogs,
     settingsPatch,
     users,
+    downloadedPhotoCount,
   };
 }
 

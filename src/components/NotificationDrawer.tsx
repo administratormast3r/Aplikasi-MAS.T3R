@@ -53,7 +53,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <Bell className="h-5 w-5 text-teal-600" />
+            <Bell className="h-5 w-5 text-[#00529B]" />
             <div>
               <h2 className="text-lg font-bold text-slate-900">
                 Notifikasi Perawatan Rutin
@@ -143,7 +143,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onQuickCompleteMaintenance(item)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 text-xs font-semibold text-white hover:bg-[#003B73] transition-colors"
                       >
                         <Wrench className="h-3.5 w-3.5" />
                         <span>Tandai Selesai Servis</span>

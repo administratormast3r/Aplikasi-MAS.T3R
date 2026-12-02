@@ -49,12 +49,12 @@ const ACCENT_STYLES: Record<
   }
 > = {
   teal: {
-    cardBorder: 'border-teal-200',
-    headerBg: 'bg-teal-50/70 hover:bg-teal-100/60',
-    badge: 'bg-teal-100 text-teal-800 border border-teal-200',
-    stepNum: 'bg-teal-600 text-white',
-    pillActive: 'bg-teal-600 text-white',
-    screenshotBorder: 'border-teal-200 bg-teal-50/30',
+    cardBorder: 'border-blue-200',
+    headerBg: 'bg-blue-50/70 hover:bg-blue-100/60',
+    badge: 'bg-blue-100 text-[#00529B] border border-blue-200',
+    stepNum: 'bg-[#00529B] text-white',
+    pillActive: 'bg-[#00529B] text-white',
+    screenshotBorder: 'border-blue-200 bg-blue-50/30',
   },
   amber: {
     cardBorder: 'border-amber-200',
@@ -65,12 +65,12 @@ const ACCENT_STYLES: Record<
     screenshotBorder: 'border-amber-200 bg-amber-50/30',
   },
   indigo: {
-    cardBorder: 'border-indigo-200',
-    headerBg: 'bg-indigo-50/70 hover:bg-indigo-100/60',
-    badge: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
-    stepNum: 'bg-indigo-600 text-white',
-    pillActive: 'bg-indigo-600 text-white',
-    screenshotBorder: 'border-indigo-200 bg-indigo-50/30',
+    cardBorder: 'border-blue-300',
+    headerBg: 'bg-blue-50/80 hover:bg-blue-100/70',
+    badge: 'bg-blue-100 text-[#003B73] border border-blue-300',
+    stepNum: 'bg-[#003B73] text-white',
+    pillActive: 'bg-[#003B73] text-white',
+    screenshotBorder: 'border-blue-200 bg-blue-50/40',
   },
   purple: {
     cardBorder: 'border-purple-200',
@@ -121,12 +121,12 @@ const ACCENT_STYLES: Record<
     screenshotBorder: 'border-fuchsia-200 bg-fuchsia-50/30',
   },
   cyan: {
-    cardBorder: 'border-cyan-200',
-    headerBg: 'bg-cyan-50/70 hover:bg-cyan-100/60',
-    badge: 'bg-cyan-100 text-cyan-800 border border-cyan-200',
-    stepNum: 'bg-cyan-600 text-white',
-    pillActive: 'bg-cyan-600 text-white',
-    screenshotBorder: 'border-cyan-200 bg-cyan-50/30',
+    cardBorder: 'border-sky-200',
+    headerBg: 'bg-sky-50/70 hover:bg-sky-100/60',
+    badge: 'bg-sky-100 text-[#00529B] border border-sky-200',
+    stepNum: 'bg-[#00529B] text-white',
+    pillActive: 'bg-[#00529B] text-white',
+    screenshotBorder: 'border-sky-200 bg-sky-50/30',
   },
 };
 
@@ -313,10 +313,10 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
 
   return (
     <div className="space-y-5 w-full pb-8">
-      {/* Header & Download PDF Action */}
-      <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/75 via-white to-teal-50/50 p-5 sm:p-8 text-center space-y-4">
+      {/* Header & Download PDF Action — Tarakanita Blue */}
+      <section className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 via-white to-sky-50/60 p-5 sm:p-8 text-center space-y-4">
         <div className="flex flex-col items-center justify-center space-y-3.5">
-          <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-cyan-300 shadow-md overflow-hidden p-2">
+          <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-blue-300 shadow-md overflow-hidden p-2">
             <img
               src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
               alt="MAS.T3R Logo"
@@ -328,30 +328,30 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               Buku Panduan Pengguna Lengkap {settings.appName}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Panduan operasional menyeluruh untuk {settings.schoolName} dari awal instalasi hingga pelaporan resmi: dilengkapi Halaman Cover &amp; Daftar Isi bernomor halaman (PDF), Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
+              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita dari awal instalasi hingga pelaporan resmi (termasuk simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code> terpadu di Kirim/Tarik Spreadsheet, indikator &ldquo;Siap dikirim X foto&rdquo;, &amp; Apps Script v2.9): dilengkapi Halaman Cover &amp; Daftar Isi bernomor halaman (PDF), Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
             </p>
           </div>
 
           {/* Summary Quick Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-2xl pt-1">
-            <div className="rounded-xl border border-cyan-200 bg-white px-3 py-2 text-center">
-              <p className="text-base font-extrabold text-cyan-700 font-mono-tabular">
+            <div className="rounded-xl border border-blue-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-[#00529B] font-mono-tabular">
                 {USER_GUIDE_SECTIONS.length} Bab
               </p>
               <p className="text-[11px] font-medium text-slate-500">
                 {totalStepsCount} Langkah Rinci
               </p>
             </div>
-            <div className="rounded-xl border border-teal-200 bg-white px-3 py-2 text-center">
-              <p className="text-base font-extrabold text-teal-700 font-mono-tabular">
+            <div className="rounded-xl border border-sky-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-sky-700 font-mono-tabular">
                 {completedQuickStartCount}/{QUICK_START_CHECKLIST.length}
               </p>
               <p className="text-[11px] font-medium text-slate-500">
                 Checklist Setup Awal
               </p>
             </div>
-            <div className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-center">
-              <p className="text-base font-extrabold text-indigo-700 font-mono-tabular">
+            <div className="rounded-xl border border-blue-200 bg-white px-3 py-2 text-center">
+              <p className="text-base font-extrabold text-[#003B73] font-mono-tabular">
                 4 Peran
               </p>
               <p className="text-[11px] font-medium text-slate-500">
@@ -373,7 +373,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="button"
               disabled={downloadingPdf}
               onClick={handleDownloadPdf}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00529B] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 transition-colors shadow-xs"
             >
               <Download className="h-4 w-4" />
               <span>
@@ -418,13 +418,13 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
         {/* Search & Chapter Filter */}
         <div className="space-y-3 pt-1">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-600" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00529B]" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan atau FAQ (misal: Apps Script, Rekap_Laporan, Versi baru, Barcode TTD, Input Cepat, WA Gateway, PWA)..."
-              className="min-h-[44px] w-full rounded-xl border border-cyan-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-cyan-500 focus:outline-none"
+              placeholder="Cari topik panduan atau FAQ (misal: Foto Google Drive, Tarik Foto, Apps Script v2.9, Rekap_Laporan, Barcode TTD, Input Cepat)..."
+              className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
           </div>
 
@@ -434,8 +434,8 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               onClick={() => setActiveSectionId('ALL')}
               className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeSectionId === 'ALL'
-                  ? 'bg-cyan-600 text-white'
-                  : 'border border-cyan-200 bg-white text-slate-600 hover:bg-cyan-50'
+                  ? 'bg-[#00529B] text-white'
+                  : 'border border-blue-200 bg-white text-slate-600 hover:bg-blue-50'
               }`}
             >
               Semua Bagian
@@ -445,8 +445,8 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               onClick={() => setActiveSectionId('QUICKSTART')}
               className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeSectionId === 'QUICKSTART'
-                  ? 'bg-teal-600 text-white'
-                  : 'border border-teal-200 bg-white text-slate-600 hover:bg-teal-50'
+                  ? 'bg-[#00529B] text-white'
+                  : 'border border-blue-200 bg-white text-slate-600 hover:bg-blue-50'
               }`}
             >
               Mulai Cepat
@@ -456,8 +456,8 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               onClick={() => setActiveSectionId('RBAC')}
               className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 activeSectionId === 'RBAC'
-                  ? 'bg-indigo-600 text-white'
-                  : 'border border-indigo-200 bg-white text-slate-600 hover:bg-indigo-50'
+                  ? 'bg-[#003B73] text-white'
+                  : 'border border-blue-200 bg-white text-slate-600 hover:bg-blue-50'
               }`}
             >
               Hak Akses (RBAC)
@@ -503,7 +503,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
         <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-cyan-600 shrink-0" />
+              <BookOpen className="h-4 w-4 text-[#00529B] shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Daftar Isi Buku Panduan (15 Bagian Utama)
               </h2>
@@ -520,9 +520,9 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                 setActiveSectionId('QUICKSTART');
                 setShowQuickStart(true);
               }}
-              className="flex items-start gap-2.5 rounded-xl border border-teal-200 bg-teal-50/50 hover:bg-teal-100/60 p-3 text-left transition-colors"
+              className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100/60 p-3 text-left transition-colors"
             >
-              <span className="shrink-0 rounded-lg bg-teal-600 px-2 py-0.5 text-[11px] font-bold text-white">
+              <span className="shrink-0 rounded-lg bg-[#00529B] px-2 py-0.5 text-[11px] font-bold text-white">
                 Bagian A
               </span>
               <div className="min-w-0">
@@ -541,9 +541,9 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                 setActiveSectionId('RBAC');
                 setShowRoleMatrix(true);
               }}
-              className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/60 p-3 text-left transition-colors"
+              className="flex items-start gap-2.5 rounded-xl border border-blue-300 bg-blue-50/70 hover:bg-blue-100/70 p-3 text-left transition-colors"
             >
-              <span className="shrink-0 rounded-lg bg-indigo-600 px-2 py-0.5 text-[11px] font-bold text-white">
+              <span className="shrink-0 rounded-lg bg-[#003B73] px-2 py-0.5 text-[11px] font-bold text-white">
                 Bagian B
               </span>
               <div className="min-w-0">
@@ -608,22 +608,22 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
 
       {/* Bagian A: Panduan Mulai Cepat (Checklist Setup Awal) */}
       {showQuickStartSection && (
-        <section className="rounded-2xl border border-teal-200 bg-white overflow-hidden">
+        <section className="rounded-2xl border border-blue-200 bg-white overflow-hidden">
           <button
             type="button"
             onClick={() => setShowQuickStart((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-4 bg-teal-50/70 hover:bg-teal-100/60 px-5 py-4 text-left transition-colors"
+            className="flex w-full items-center justify-between gap-4 bg-blue-50/70 hover:bg-blue-100/60 px-5 py-4 text-left transition-colors"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white mt-0.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00529B] text-white mt-0.5">
                 <Compass className="h-5 w-5" />
               </div>
               <div className="space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-block rounded-lg bg-teal-100 border border-teal-200 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                  <span className="inline-block rounded-lg bg-blue-100 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-[#00529B]">
                     Mulai Cepat
                   </span>
-                  <span className="text-[11px] font-bold text-teal-700 font-mono-tabular">
+                  <span className="text-[11px] font-bold text-[#00529B] font-mono-tabular">
                     Progres: {completedQuickStartCount} / {QUICK_START_CHECKLIST.length} Langkah
                   </span>
                 </div>
@@ -678,7 +678,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                         <p className="text-xs text-slate-600 leading-relaxed">
                           {item.description}
                         </p>
-                        <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700">
+                        <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00529B]">
                           <ListChecks className="h-3 w-3 shrink-0" />
                           <span>Menu: {item.menuPath}</span>
                         </p>
@@ -694,18 +694,18 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
 
       {/* Bagian B: Matriks Hak Akses Peran (RBAC) */}
       {showRoleMatrixSection && (
-        <section className="rounded-2xl border border-indigo-200 bg-white overflow-hidden">
+        <section className="rounded-2xl border border-blue-200 bg-white overflow-hidden">
           <button
             type="button"
             onClick={() => setShowRoleMatrix((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-4 bg-indigo-50/70 hover:bg-indigo-100/60 px-5 py-4 text-left transition-colors"
+            className="flex w-full items-center justify-between gap-4 bg-blue-50/70 hover:bg-blue-100/60 px-5 py-4 text-left transition-colors"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white mt-0.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#003B73] text-white mt-0.5">
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div className="space-y-0.5">
-                <span className="inline-block rounded-lg bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">
+                <span className="inline-block rounded-lg bg-blue-100 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-[#003B73]">
                   Hak Akses (RBAC)
                 </span>
                 <h2 className="text-base font-bold text-slate-900">
@@ -725,7 +725,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
             <div className="border-t border-slate-100 p-4 sm:p-5 overflow-x-auto">
               <table className="w-full min-w-[640px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-indigo-200 bg-indigo-50/70 text-indigo-950">
+                  <tr className="border-b border-blue-200 bg-blue-50/70 text-[#002E5C]">
                     <th className="py-2.5 px-3 font-bold">Fitur / Kewenangan</th>
                     <th className="py-2.5 px-3 font-bold">Admin</th>
                     <th className="py-2.5 px-3 font-bold">Wakasek (WKS)</th>
@@ -770,7 +770,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               setSearchQuery('');
               setActiveSectionId('ALL');
             }}
-            className="mt-4 min-h-[40px] rounded-xl border border-cyan-200 bg-cyan-50 px-4 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+            className="mt-4 min-h-[40px] rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-100"
           >
             Tampilkan Semua Panduan
           </button>
@@ -847,7 +847,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
                         <button
                           type="button"
                           onClick={() => setZoomedSectionId(section.id)}
-                          className="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-left focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                          className="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-left focus:outline-none focus:ring-2 focus:ring-[#00529B]"
                           title="Klik untuk memperbesar tangkapan layar"
                         >
                           <img
@@ -1012,7 +1012,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-cyan-700">
+                <p className="text-xs font-bold text-[#00529B]">
                   {zoomedSection.chapter} — {zoomedSection.title}
                 </p>
                 <h3 className="text-sm sm:text-base font-bold text-slate-900">

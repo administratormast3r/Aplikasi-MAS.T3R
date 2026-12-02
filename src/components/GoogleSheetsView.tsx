@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -29,7 +29,10 @@ import {
   readDatabaseFromSheet,
   writeDatabaseToSheet,
 } from '../lib/googleSheets';
-import { readPublicSpreadsheetById } from '../lib/googleSheetsSimple';
+import {
+  getPhotoSyncStats,
+  readPublicSpreadsheetById,
+} from '../lib/googleSheetsSimple';
 import {
   APPS_SCRIPT_CODE_GS,
   isValidAppsScriptUrl,
@@ -96,6 +99,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   onNotify,
   onUpdateSettings,
 }) => {
+  const photoStats = useMemo(() => getPhotoSyncStats(items), [items]);
   const [editLinkInput, setEditLinkInput] = useState('');
   const [appsScriptUrlInput, setAppsScriptUrlInput] = useState('');
   const [showScriptGuide, setShowScriptGuide] = useState(false);
@@ -312,17 +316,17 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           items,
           settings.spreadsheetId
         );
-        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v2.6)';
-        const isVersionOlderThan26 = (raw?: string): boolean => {
+        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v2.9)';
+        const isVersionOlderThan29 = (raw?: string): boolean => {
           if (!raw) return true;
           const parts = raw.replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
           const maj = parts[0] ?? 0;
           const min = parts[1] ?? 0;
-          return maj < 2 || (maj === 2 && min < 6);
+          return maj < 2 || (maj === 2 && min < 9);
         };
-        const isOutdated = isVersionOlderThan26(res.scriptVersion);
+        const isOutdated = isVersionOlderThan29(res.scriptVersion);
         const msg = isOutdated
-          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v2.6 & pilih "Versi baru" saat Terapkan agar sinkronisasi tab Pengguna & Simpan Rekap bekerja penuh.`
+          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v2.9 & pilih "Versi baru" saat Terapkan agar unggah & tarik foto otomatis Google Drive, tab Pengguna, & Simpan Rekap bekerja penuh.`
           : `Koneksi Apps Script (${ver}) ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
         if (isOutdated) {
           setShowScriptGuide(true);
@@ -382,14 +386,35 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             `Apps Script menulis ke Spreadsheet "${res.spreadsheetTitle}" (${res.spreadsheetId}), bukan ID target (${effectiveSpreadsheetId}). Pastikan script berada di Spreadsheet yang sama atau beri izin edit pada ID tujuan.`
           );
         }
+        const uploadedMap = new Map(
+          (res.uploadedPhotos ?? []).map((p) => [p.itemId, p.driveFileId])
+        );
+        const updatedItems =
+          uploadedMap.size > 0
+            ? items.map((item) => {
+                const uploadedFileId = uploadedMap.get(item.id);
+                return uploadedFileId
+                  ? {
+                      ...item,
+                      drivePhotoFileId: uploadedFileId,
+                      updatedAt: new Date().toISOString(),
+                    }
+                  : item;
+              })
+            : undefined;
         await onApplyDriveSyncResult({
           spreadsheetId: effectiveSpreadsheetId || res.spreadsheetId || null,
           spreadsheetTitle: res.spreadsheetTitle || settings.spreadsheetTitle || 'MAS.T3R',
           appsScriptUrl: scriptUrl,
           driveFolderId: settings.driveFolderId,
+          updatedItems,
           syncedAt: res.syncedAt,
         });
-        const msg = `Seluruh database (${res.counts?.users ?? users.length} pengguna, ${res.counts?.rooms ?? locations.length} ruangan, ${res.counts?.items ?? items.length} aset) berhasil dikirim ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+        const uploadedNote =
+          uploadedMap.size > 0
+            ? ` + ${uploadedMap.size} foto aset otomatis disimpan ke Google Drive`
+            : '';
+        const msg = `Seluruh database (${res.counts?.users ?? users.length} pengguna, ${res.counts?.rooms ?? locations.length} ruangan, ${res.counts?.items ?? items.length} aset${uploadedNote}) berhasil dikirim ke Google Spreadsheet (${res.spreadsheetTitle})!`;
         setSuccessMsg(msg);
         onNotify?.(msg, 'success');
         return;
@@ -503,12 +528,18 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     setErrorMsg(null);
     try {
       const scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
+      let downloadedPhotoCount = 0;
+      let photoPullUnsupported = false;
+
       if (isValidAppsScriptUrl(scriptUrl)) {
         const fetched = await pullDatabaseViaAppsScript(
           scriptUrl,
           items,
-          pendingConfirm.spreadsheetId || settings.spreadsheetId
+          pendingConfirm.spreadsheetId || settings.spreadsheetId,
+          { includePhotos: true }
         );
+        downloadedPhotoCount = fetched.downloadedPhotoCount;
+        photoPullUnsupported = Boolean(fetched.photoPullUnsupported);
         await onReplaceAllFromSheet({
           spreadsheetId:
             pendingConfirm.spreadsheetId || fetched.spreadsheetId || '',
@@ -532,6 +563,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             items,
             settings.customLogo
           );
+          downloadedPhotoCount = fetched.downloadedPhotoCount;
           await onReplaceAllFromSheet({
             spreadsheetId: pendingConfirm.spreadsheetId,
             locations: fetched.locations,
@@ -559,8 +591,18 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           });
         }
       }
-      const msg =
-        'Data dari Google Spreadsheet berhasil ditarik dan diterapkan ke aplikasi.';
+
+      if (photoPullUnsupported) {
+        setShowScriptGuide(true);
+      }
+
+      const photoNote =
+        downloadedPhotoCount > 0
+          ? ` (termasuk ${downloadedPhotoCount} foto aset dari Google Drive)`
+          : '';
+      const msg = photoPullUnsupported
+        ? 'Data tabel berhasil ditarik, namun foto aset Google Drive belum terunduh ke lokal karena Apps Script masih versi lama. Perbarui Apps Script ke v2.9 ("Versi baru") agar Tarik dari Spreadsheet ikut mengunduh foto Drive.'
+        : `Data dari Google Spreadsheet${photoNote} berhasil ditarik dan diterapkan ke aplikasi.`;
       setSuccessMsg(msg);
       onNotify?.(msg, 'success');
       setPendingConfirm(null);
@@ -579,17 +621,17 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   return (
     <div className="space-y-5 w-full">
       {/* Header Banner */}
-      <section className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50 p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/85 via-white to-sky-50/50 p-5 sm:p-6 space-y-4">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs shrink-0">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00529B] text-white shadow-xs shrink-0">
             <Sheet className="h-5 w-5" />
           </div>
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              Kelola Google Sheet &amp; Interval Auto-Kirim Database
+              Kelola Google Sheet, Drive Foto &amp; Interval Auto-Kirim
             </h1>
             <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-              Atur tautan Google Spreadsheet, URL Apps Script Web App, interval waktu penyimpanan otomatis (auto-sync), serta kirim dan tarik data 5-tab secara instan.
+              Atur tautan Google Spreadsheet, URL Apps Script Web App v2.9, penyimpanan otomatis foto aset ke Google Drive (<code>Foto_Aset</code>), serta interval waktu auto-sync.
             </p>
           </div>
         </div>
@@ -611,7 +653,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         <div
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
             autoSyncReady
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-blue-200 bg-blue-50 text-[#003B73]'
               : settings.spreadsheetId
               ? 'border-amber-200 bg-amber-50 text-amber-900'
               : 'border-slate-200 bg-slate-50 text-slate-700'
@@ -636,7 +678,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-emerald-600 shrink-0" />
+            <Clock className="h-5 w-5 text-[#00529B] shrink-0" />
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Pengaturan Interval Auto-Kirim Google Spreadsheet
@@ -646,7 +688,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="font-mono-tabular inline-flex items-center self-start rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 whitespace-nowrap">
+          <span className="font-mono-tabular inline-flex items-center self-start rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-[#00529B] whitespace-nowrap">
             Aktif: {formatIntervalLabel(autoSyncMinutes)}
           </span>
         </div>
@@ -684,8 +726,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                   }}
                   className={`min-h-[38px] rounded-xl border px-3 text-xs font-mono-tabular font-bold transition-colors whitespace-nowrap ${
                     active
-                      ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50'
+                      ? 'border-[#00529B] bg-[#00529B] text-white shadow-xs'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-[#00529B]'
                   }`}
                 >
                   {preset.label}
@@ -728,7 +770,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               step={intervalUnit === 'hours' ? '0.5' : '1'}
               value={customIntervalValue}
               onChange={(e) => setCustomIntervalValue(e.target.value)}
-              className="min-h-[40px] w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 text-center text-sm font-mono-tabular font-bold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none"
+              className="min-h-[40px] w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 text-center text-sm font-mono-tabular font-bold text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
               placeholder="0"
             />
             <select
@@ -746,14 +788,14 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 }
                 setIntervalUnit(nextUnit);
               }}
-              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:border-[#00529B] focus:bg-white focus:outline-none"
             >
               <option value="minutes">Menit</option>
               <option value="hours">Jam</option>
             </select>
             <button
               type="submit"
-              className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-teal-600 px-4 text-xs font-bold text-white hover:bg-teal-700 shadow-xs"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#00529B] px-4 text-xs font-bold text-white hover:bg-[#003B73] shadow-xs"
             >
               Terapkan Interval
             </button>
@@ -765,7 +807,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       </section>
 
       {/* Link Spreadsheet & Apps Script */}
-      <section className="rounded-2xl border border-teal-200 bg-teal-50/40 p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-blue-200 bg-blue-50/40 p-5 sm:p-6 space-y-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900">
@@ -776,7 +818,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 href={`https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00529B] hover:underline whitespace-nowrap"
               >
                 <span>Buka Sheet</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -790,12 +832,12 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               value={editLinkInput}
               onChange={(e) => setEditLinkInput(e.target.value)}
               placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-              className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
+              className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleLinkEditUrl}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap"
             >
               <Link2 className="h-4 w-4" />
               <span>Simpan Link</span>
@@ -804,21 +846,21 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         </div>
 
         {/* Apps Script Web App URL */}
-        <div className="space-y-2 pt-3 border-t border-teal-200/70">
+        <div className="space-y-2 pt-3 border-t border-blue-200/70">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-800">
-              2. URL Apps Script Web App ({autoSyncMinutes > 0 ? `Auto-Simpan ${formatIntervalLabel(autoSyncMinutes)}` : 'Mode Manual + Kirim Laporan'})
+              2. URL Apps Script Web App v2.9 ({autoSyncMinutes > 0 ? `Auto-Simpan ${formatIntervalLabel(autoSyncMinutes)}` : 'Mode Manual + Sinkron Foto Drive'})
             </label>
             <button
               type="button"
               onClick={() => setShowScriptGuide((v) => !v)}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00529B] hover:underline"
             >
               <Code2 className="h-3.5 w-3.5" />
               <span>
                 {showScriptGuide
                   ? 'Sembunyikan Script & Tata Cara'
-                  : 'Tampilkan Script Google & Tata Cara'}
+                  : 'Tampilkan Script Google v2.9 & Tata Cara'}
               </span>
             </button>
           </div>
@@ -829,22 +871,22 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               value={appsScriptUrlInput}
               onChange={(e) => setAppsScriptUrlInput(e.target.value)}
               placeholder="https://script.google.com/macros/s/.../exec"
-              className="min-h-[42px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="min-h-[42px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleSaveAppsScriptUrl}
-              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap"
             >
               <span>Simpan URL Script</span>
             </button>
           </div>
 
           {showScriptGuide && (
-            <div className="rounded-xl border border-indigo-200 bg-white p-4 space-y-3">
+            <div className="rounded-xl border border-blue-200 bg-white p-4 space-y-3">
               <div className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
                 <p className="font-bold text-slate-900">
-                  Tata Cara Membuat Google Apps Script (Agar Seluruh Perubahan Tersimpan Otomatis):
+                  Tata Cara Membuat Google Apps Script v2.9 (Simpan Database &amp; Unggah/Tarik Foto Aset Google Drive):
                 </p>
                 <ol className="list-decimal pl-4 space-y-1">
                   <li>
@@ -857,10 +899,10 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                     Hapus seluruh isi editor bawaan, lalu klik <strong>Salin Kode Script</strong> di bawah dan tempelkan ke editor Apps Script.
                   </li>
                   <li>
-                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar perubahan aktif).
+                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar fitur unggah &amp; tarik foto Drive v2.9 aktif).
                   </li>
                   <li>
-                    Atur <em>Jalankan sebagai</em> = <strong>Saya</strong> dan <em>Yang memiliki akses</em> = <strong>Siapa saja (Anyone)</strong>, lalu klik <strong>Terapkan</strong> dan setujui izin akses Google.
+                    Atur <em>Jalankan sebagai</em> = <strong>Saya</strong> dan <em>Yang memiliki akses</em> = <strong>Siapa saja (Anyone)</strong>, lalu klik <strong>Terapkan</strong> dan setujui izin akses Google Sheets &amp; Google Drive.
                   </li>
                   <li>
                     Salin <strong>URL Aplikasi Web</strong> (<code>.../exec</code>) dan tempelkan ke kolom URL Apps Script di atas, lalu klik <strong>Simpan URL Script</strong>.
@@ -870,18 +912,18 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
                 <p className="text-[11px] font-bold text-slate-800">
-                  Kode Google Apps Script (Code.gs):
+                  Kode Google Apps Script v2.9 (Code.gs):
                 </p>
                 <button
                   type="button"
                   onClick={handleCopyScriptCode}
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#00529B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#003B73]"
                 >
                   <Copy className="h-3 w-3" />
                   <span>{copiedScript ? 'Tersalin!' : 'Salin Kode Script'}</span>
                 </button>
               </div>
-              <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-[10px] text-emerald-200 font-mono leading-relaxed">
+              <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-[10px] text-sky-200 font-mono leading-relaxed">
                 {APPS_SCRIPT_CODE_GS}
               </pre>
             </div>
@@ -987,7 +1029,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         </div>
 
         {(settings.spreadsheetId || hasValidScript) && (
-          <div className="space-y-3 pt-3 border-t border-teal-200/70">
+          <div className="space-y-3 pt-3 border-t border-blue-200/70">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="font-mono-tabular text-xs text-slate-700">
@@ -1000,7 +1042,18 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 </p>
                 <p className="text-[11px] text-slate-500">
                   Siap dikirim: <strong>{users.length} akun pengguna</strong> (tab <code>Pengguna</code>),{' '}
-                  <strong>{locations.length} ruangan</strong>, <strong>{items.length} aset</strong>.
+                  <strong>{locations.length} ruangan</strong>, <strong>{items.length} aset</strong>
+                  {photoStats.readyToSendCount > 0 ? (
+                    <>
+                      , <strong className="text-amber-700">siap dikirim {photoStats.readyToSendCount} foto ke Drive</strong>{' '}
+                      ({photoStats.syncedDriveCount} di Drive)
+                    </>
+                  ) : (
+                    <>
+                      {' '}({photoStats.syncedDriveCount} foto tersimpan di Drive <code>Foto_Aset</code>)
+                    </>
+                  )}
+                  .
                 </p>
               </div>
               {settings.lastSyncedAt && (
@@ -1014,10 +1067,16 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={handlePushToSpreadsheet}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#00529B] px-4 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-60"
               >
                 <CloudUpload className="h-4 w-4" />
-                <span>Kirim ke Spreadsheet</span>
+                <span>
+                  {busyAction
+                    ? 'Mengirim Data & Foto...'
+                    : photoStats.readyToSendCount > 0
+                    ? `Kirim ke Spreadsheet (+${photoStats.readyToSendCount} Foto)`
+                    : 'Kirim ke Spreadsheet'}
+                </span>
               </button>
               <button
                 type="button"
@@ -1029,18 +1088,18 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                     title: settings.spreadsheetTitle || 'Spreadsheet Terhubung',
                   })
                 }
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-50 px-4 text-xs font-bold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-bold text-[#00529B] hover:bg-blue-100 disabled:opacity-60"
               >
                 <CloudDownload className="h-4 w-4" />
-                <span>Tarik dari Spreadsheet</span>
+                <span>{busyAction ? 'Menarik Data & Foto...' : 'Tarik dari Spreadsheet'}</span>
               </button>
               <button
                 type="button"
                 disabled={busyAction}
                 onClick={handleTestConnection}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 text-xs font-semibold text-[#00529B] hover:bg-blue-50 disabled:opacity-60"
               >
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Cek Koneksi</span>
               </button>
               <button
@@ -1168,7 +1227,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             </h3>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Aplikasi akan membaca data <strong>Ruangan</strong>, <strong>Aset</strong>, <strong>Riwayat Perawatan</strong>, <strong>Pengaturan</strong>, dan <strong>Pengguna</strong> dari Google Spreadsheet untuk memperbarui data lokal saat ini.
+              Aplikasi akan membaca data <strong>Ruangan</strong>, <strong>Aset</strong>, <strong>Riwayat Perawatan</strong>, <strong>Pengaturan</strong>, <strong>Pengguna</strong>, serta mengunduh <strong>foto aset dari Google Drive (<code>Foto_Aset</code>)</strong> untuk memperbarui data lokal saat ini.
             </p>
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
@@ -1184,9 +1243,9 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={executeConfirmedPull}
-                className="min-h-[44px] w-full sm:w-auto rounded-xl bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="min-h-[44px] w-full sm:w-auto rounded-xl bg-[#00529B] px-5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60"
               >
-                {busyAction ? 'Menarik Data...' : 'Ya, Tarik Sekarang'}
+                {busyAction ? 'Menarik Data & Foto...' : 'Ya, Tarik Sekarang'}
               </button>
             </div>
           </div>

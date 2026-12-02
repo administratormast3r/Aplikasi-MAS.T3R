@@ -255,10 +255,10 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
 
           {/* Selected Asset Banner or Asset Picker */}
           {selectedItem && !pickingAsset ? (
-            <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 p-3.5 flex items-start justify-between gap-3">
+            <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 p-3.5 flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono-tabular text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-700">
+                  <span className="font-mono-tabular text-[11px] font-bold text-[#00529B] dark:text-blue-300 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-700">
                     {selectedItem.code}
                   </span>
                   <span
@@ -278,7 +278,7 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
                   {selectedItem.brandModel ? ` (${selectedItem.brandModel})` : ''}
                 </p>
                 <p className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
-                  <MapPin className="h-3 w-3 shrink-0 text-indigo-500" />
+                  <MapPin className="h-3 w-3 shrink-0 text-[#00529B]" />
                   <span>{selectedRoom?.name ?? 'Tanpa Ruangan'}</span>
                   <span>·</span>
                   <span>
@@ -292,7 +292,7 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setPickingAsset(true)}
-                  className="shrink-0 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100"
+                  className="shrink-0 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-[#00529B] dark:text-blue-300 hover:bg-blue-100"
                 >
                   Ganti Aset
                 </button>
@@ -310,7 +310,7 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
                     onClick={() => setUrgencyScope('ALL')}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition-colors ${
                       urgencyScope === 'ALL'
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        ? 'border-[#00529B] bg-[#00529B] text-white'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -363,7 +363,7 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                             {asset.name}{' '}
-                            <span className="font-mono-tabular font-semibold text-indigo-600 dark:text-indigo-300">
+                            <span className="font-mono-tabular font-semibold text-[#00529B] dark:text-blue-300">
                               ({asset.code})
                             </span>
                           </p>
@@ -492,8 +492,8 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
 
           {/* Schedule Info Preview */}
           {selectedItem && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 px-3.5 py-2.5 text-[11px] text-teal-900 dark:text-teal-200">
-              <CalendarClock className="h-4 w-4 shrink-0 text-teal-600 mt-0.5" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 px-3.5 py-2.5 text-[11px] text-blue-900 dark:text-blue-200">
+              <CalendarClock className="h-4 w-4 shrink-0 text-[#00529B] mt-0.5" />
               <div>
                 {selectedItem.maintenanceIntervalDays > 0 && previewNextDate ? (
                   <span>

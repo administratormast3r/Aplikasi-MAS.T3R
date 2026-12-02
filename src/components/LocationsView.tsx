@@ -449,7 +449,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
       <section aria-label="Pencarian lokasi dan ruangan" className="relative no-print">
         <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2.5">
           <div className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-teal-600" />
+            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#00529B]" />
             <input
               type="search"
               value={search}
@@ -458,12 +458,12 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
               aria-label="Input pencarian ruangan"
               className={`min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 ${
                 search ? 'pr-36 sm:pr-52' : 'pr-14 sm:pr-32'
-              } text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20`}
+              } text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#00529B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00529B]/20`}
             />
 
             <div className="absolute right-2 flex items-center gap-1">
               {trimmedSearch && (
-                <span className="font-mono-tabular text-xs font-semibold text-teal-700 px-1.5 whitespace-nowrap">
+                <span className="font-mono-tabular text-xs font-semibold text-[#00529B] px-1.5 whitespace-nowrap">
                   {filteredRooms.length} hasil
                 </span>
               )}
@@ -480,7 +480,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenQRScanner}
-                className="flex h-9 items-center gap-1.5 rounded-lg bg-teal-50 border border-teal-200 px-2.5 text-xs font-semibold text-teal-700 hover:bg-teal-100 whitespace-nowrap"
+                className="flex h-9 items-center gap-1.5 rounded-lg bg-blue-50 border border-blue-200 px-2.5 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap"
                 title="Pindai QR Aset/Ruangan"
                 aria-label="Pindai QR Aset atau Ruangan"
               >
@@ -503,7 +503,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                   onClick={() => setSearchField(opt.id)}
                   className={`min-h-[38px] sm:min-h-[34px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-teal-600 text-white'
+                      ? 'bg-[#00529B] text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                   }`}
                 >
@@ -547,12 +547,12 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                 aria-pressed={bulkMode}
                 className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
                   bulkMode
-                    ? 'border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100'
+                    ? 'border-blue-300 bg-blue-50 text-[#003B73] hover:bg-blue-100'
                     : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50'
                 }`}
               >
                 {bulkMode ? (
-                  <X className="h-4 w-4 text-indigo-700 shrink-0" />
+                  <X className="h-4 w-4 text-[#00529B] shrink-0" />
                 ) : (
                   <ListChecks className="h-4 w-4 text-amber-600 shrink-0" />
                 )}
@@ -585,7 +585,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
               aria-label="Filter berdasarkan kategori ruangan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
             >
               <option value="ALL">Semua Kategori ({availableCategories.length})</option>
               {availableCategories.map((cat) => (
@@ -601,7 +601,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
               value={floorFilter}
               onChange={(e) => setFloorFilter(e.target.value)}
               aria-label="Filter berdasarkan lantai"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
             >
               <option value="ALL">Semua Lantai ({availableFloors.length})</option>
               {availableFloors.map((fl) => (
@@ -625,7 +625,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                 );
               }}
               aria-label="Urutkan ruangan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-teal-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
             >
               <option value="newest">Urutkan: Terbaru Didaftarkan</option>
               <option value="updated">Urutkan: Terbaru Diubah</option>
@@ -1238,7 +1238,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                 htmlFor="bulk-room-floor-select"
                 className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1"
               >
-                <Layers className="h-3.5 w-3.5 text-indigo-600" />
+                <Layers className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Lantai</span>
               </label>
               <select
@@ -1266,7 +1266,7 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                   disabled={applyingBulk}
                   className="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
                 />
-                <UserCheck className="h-3.5 w-3.5 text-teal-600" />
+                <UserCheck className="h-3.5 w-3.5 text-[#00529B]" />
                 <span>Ubah PIC Ruangan</span>
               </label>
               <input

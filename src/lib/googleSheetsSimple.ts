@@ -21,6 +21,73 @@ import {
   normalizePhonePreserveLeadingZero,
 } from './utils';
 
+export function extractDriveFileId(raw?: string | null): string | null {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return null;
+  const urlMatch =
+    trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (urlMatch && urlMatch[1]) return urlMatch[1];
+  if (!trimmed.includes(' ') && !trimmed.includes('/')) {
+    return trimmed;
+  }
+  return null;
+}
+
+export function getDriveAssetThumbnailUrl(fileId: string, size = 1000): string {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId.trim())}&sz=w${size}`;
+}
+
+export function resolveAssetPhotoSrc(
+  item?: Pick<InventoryItem, 'photoDataUrl' | 'drivePhotoFileId'> | null,
+  size = 1000
+): string | null {
+  if (!item) return null;
+  if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/')) {
+    return item.photoDataUrl;
+  }
+  if (item.drivePhotoFileId && item.drivePhotoFileId.trim()) {
+    return getDriveAssetThumbnailUrl(item.drivePhotoFileId, size);
+  }
+  return null;
+}
+
+export interface PhotoSyncStats {
+  readyToSendCount: number;
+  syncedDriveCount: number;
+  totalWithPhotoCount: number;
+  readyItems: InventoryItem[];
+}
+
+export function getPhotoSyncStats(items: InventoryItem[]): PhotoSyncStats {
+  const readyItems: InventoryItem[] = [];
+  let syncedDriveCount = 0;
+  let totalWithPhotoCount = 0;
+
+  for (const item of items) {
+    const hasLocalPhoto = Boolean(
+      item.photoDataUrl && item.photoDataUrl.startsWith('data:image/')
+    );
+    const hasDrivePhoto = Boolean(item.drivePhotoFileId && item.drivePhotoFileId.trim());
+    if (hasDrivePhoto) {
+      syncedDriveCount += 1;
+    }
+    if (hasLocalPhoto && !hasDrivePhoto) {
+      readyItems.push(item);
+    }
+    if (hasLocalPhoto || hasDrivePhoto) {
+      totalWithPhotoCount += 1;
+    }
+  }
+
+  return {
+    readyToSendCount: readyItems.length,
+    syncedDriveCount,
+    totalWithPhotoCount,
+    readyItems,
+  };
+}
+
 export function buildSpreadsheetRows(payload: {
   settings: AppSettings;
   locations: LocationRoom[];
@@ -102,7 +169,9 @@ export function buildSpreadsheetRows(payload: {
         : '',
       i.createdAt,
       i.updatedAt,
-      i.photoDataUrl && i.photoDataUrl.length <= 140000 ? i.photoDataUrl : '',
+      !i.drivePhotoFileId && i.photoDataUrl && i.photoDataUrl.length <= 240000
+        ? i.photoDataUrl
+        : '',
       i.isLegacyAsset ? 'Ya' : 'Tidak',
       locationNameMap.get(i.locationId) ?? '',
     ]),
@@ -486,7 +555,7 @@ export function parseTableData(
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
 } {
-  const localPhotoMap = new Map(currentItems.map((i) => [i.id, i.photoDataUrl]));
+  const localItemMap = new Map(currentItems.map((i) => [i.id, i]));
   const now = new Date().toISOString();
 
   const parseSheetNumber = (raw: unknown, fallback = 0): number => {
@@ -674,8 +743,9 @@ export function parseTableData(
     const notes = String((colItemNotes !== -1 ? r[colItemNotes] : r[14]) || '').trim();
 
     const rawDrivePhoto = colItemDrivePhoto !== -1 ? r[colItemDrivePhoto] : r[15];
-    const drivePhotoFileId =
-      rawDrivePhoto && !String(rawDrivePhoto).includes(' ') ? String(rawDrivePhoto).trim() : null;
+    const drivePhotoFileId = extractDriveFileId(
+      rawDrivePhoto !== undefined && rawDrivePhoto !== null ? String(rawDrivePhoto) : null
+    );
 
     const rawInlinePhoto = colItemInlinePhoto !== -1 ? r[colItemInlinePhoto] : r[19];
     const inlinePhoto =
@@ -689,6 +759,11 @@ export function parseTableData(
     const updatedAt = String(
       (colItemUpdated !== -1 ? r[colItemUpdated] : r[18] || r[17]) || now
     ).trim() || now;
+
+    const prevLocal = localItemMap.get(id);
+    const canReuseLocalPhoto =
+      Boolean(prevLocal?.photoDataUrl) &&
+      (!drivePhotoFileId || prevLocal?.drivePhotoFileId === drivePhotoFileId);
 
     parsedItems.push({
       id,
@@ -708,7 +783,7 @@ export function parseTableData(
       nextMaintenanceDate: nextMaintenanceDate || null,
       notes,
       drivePhotoFileId,
-      photoDataUrl: inlinePhoto ?? localPhotoMap.get(id) ?? null,
+      photoDataUrl: inlinePhoto ?? (canReuseLocalPhoto ? prevLocal?.photoDataUrl ?? null : null),
       createdAt,
       updatedAt,
     });

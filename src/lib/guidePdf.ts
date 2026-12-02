@@ -22,16 +22,16 @@ const PDF_ACCENT_PALETTE: Record<
   GuideSection['accentColor'],
   { fill: RGB; border: RGB; text: RGB }
 > = {
-  teal: { fill: [240, 253, 250], border: [153, 246, 228], text: [15, 118, 110] },
+  teal: { fill: [239, 246, 255], border: [191, 219, 254], text: [0, 82, 155] },
   amber: { fill: [255, 251, 235], border: [253, 230, 138], text: [180, 83, 9] },
-  indigo: { fill: [238, 242, 255], border: [199, 210, 254], text: [67, 56, 202] },
+  indigo: { fill: [239, 246, 255], border: [147, 197, 253], text: [0, 59, 115] },
   purple: { fill: [250, 245, 255], border: [233, 213, 255], text: [126, 34, 206] },
   violet: { fill: [245, 243, 255], border: [221, 214, 254], text: [109, 40, 217] },
   emerald: { fill: [236, 253, 245], border: [167, 243, 208], text: [4, 120, 87] },
   sky: { fill: [240, 249, 255], border: [186, 230, 253], text: [3, 105, 161] },
   rose: { fill: [255, 241, 242], border: [254, 205, 211], text: [190, 18, 60] },
   fuchsia: { fill: [253, 244, 255], border: [245, 208, 254], text: [162, 28, 175] },
-  cyan: { fill: [236, 254, 255], border: [165, 243, 252], text: [14, 116, 144] },
+  cyan: { fill: [240, 249, 255], border: [186, 230, 253], text: [0, 82, 155] },
 };
 
 interface TocRecord {
@@ -115,20 +115,20 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setLineWidth(0.4);
   doc.roundedRect(8, 8, pageWidth - 16, pageHeight - 16, 4, 4, 'S');
 
-  // Top hero cover band (Deep Cyan -> Teal strip -> Amber accent)
-  doc.setFillColor(14, 116, 144);
+  // Top hero cover band (Tarakanita Blue #003B73 -> #00529B -> Amber accent)
+  doc.setFillColor(0, 59, 115);
   doc.rect(0, 0, pageWidth, 72, 'F');
-  doc.setFillColor(13, 148, 136);
+  doc.setFillColor(0, 82, 155);
   doc.rect(0, 72, pageWidth, 5, 'F');
   doc.setFillColor(245, 158, 11);
   doc.rect(0, 77, pageWidth, 1.8, 'F');
 
   // Top pill label
-  doc.setFillColor(8, 51, 68);
+  doc.setFillColor(0, 46, 92);
   doc.roundedRect(pageWidth / 2 - 48, 14, 96, 7.5, 3.5, 3.5, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.6);
-  doc.setTextColor(165, 243, 252);
+  doc.setTextColor(191, 219, 254);
   doc.text('DOKUMEN RESMI PANDUAN PENGGUNA  |  VERSI 1.0 (2026)', pageWidth / 2, 19.1, {
     align: 'center',
   });
@@ -141,7 +141,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.2);
-  doc.setTextColor(204, 251, 241);
+  doc.setTextColor(219, 234, 254);
   doc.text('SISTEM MANAJEMEN INVENTARIS & PERAWATAN ASET SEKOLAH', pageWidth / 2, 44.5, {
     align: 'center',
   });
@@ -151,7 +151,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   const coverLogoX = pageWidth / 2 - coverLogoBox / 2;
   const coverLogoY = 49;
   doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(153, 246, 228);
+  doc.setDrawColor(147, 197, 253);
   doc.setLineWidth(0.8);
   doc.roundedRect(coverLogoX, coverLogoY, coverLogoBox, coverLogoBox, 5, 5, 'FD');
 
@@ -179,7 +179,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
-  doc.setTextColor(15, 118, 110);
+  doc.setTextColor(0, 82, 155);
   const coverExpLines = doc.splitTextToSize(
     sanitizePdfText(APP_EXPANSION),
     contentW - 12
@@ -198,21 +198,21 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   // Divider line
   const dividerY = afterExpY + (coverTagLines.length - 1) * 4.4 + 5.5;
-  doc.setDrawColor(13, 148, 136);
+  doc.setDrawColor(0, 82, 155);
   doc.setLineWidth(0.7);
   doc.line(pageWidth / 2 - 28, dividerY, pageWidth / 2 + 28, dividerY);
 
   // School Identity Card
   const schoolCardY = dividerY + 6;
   const schoolCardH = safeSubtitle ? 26 : 21;
-  doc.setFillColor(240, 253, 250);
-  doc.setDrawColor(94, 234, 212);
+  doc.setFillColor(239, 246, 255);
+  doc.setDrawColor(147, 197, 253);
   doc.setLineWidth(0.5);
   doc.roundedRect(marginX, schoolCardY, contentW, schoolCardH, 3, 3, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.4);
-  doc.setTextColor(15, 118, 110);
+  doc.setTextColor(0, 82, 155);
   doc.text('INSTANSI PENGGUNA & EDISI PANDUAN', pageWidth / 2, schoolCardY + 6, {
     align: 'center',
   });
@@ -263,13 +263,13 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Pembahasan terstruktur mulai Login, Beranda, Lokasi, Aset, Kartu Servis, QR T&J 121, Spreadsheet v2.4, Pejabat TTD, Pengguna, Backup, hingga 9 Mode Laporan & Tab Sheet.',
+      desc: 'Pembahasan terstruktur mulai Login, Beranda, Lokasi, Aset (+ Simpan & Tarik Foto Google Drive terpadu dengan "Siap dikirim X foto"), Kartu Servis, QR T&J 121, Spreadsheet v2.9, Pejabat TTD, Backup, hingga 9 Mode Laporan.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {
       badge: 'VISUAL BERANOTASI',
       title: 'Tangkapan Layar Setiap Bab',
-      desc: 'Setiap bab disertai ilustrasi antarmuka Desktop & Handphone dengan penanda bernomor [1] [2] [3] agar mudah dipraktikkan oleh petugas baru.',
+      desc: 'Setiap bab disertai ilustrasi antarmuka Desktop & Handphone bernuansa Biru Tarakanita dengan penanda bernomor [1] [2] [3] agar mudah dipraktikkan oleh petugas baru.',
       palette: PDF_ACCENT_PALETTE.indigo,
     },
     {
@@ -281,7 +281,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
       title: 'Pemecahan Masalah Lapangan',
-      desc: 'Solusi cepat deploy Versi baru Apps Script, tab Rekap_Laporan, angka 0 WhatsApp, stiker Tom & Jerry No. 121 presisi, Aset Lama Rp 0, dan mode offline PWA.',
+      desc: 'Solusi cepat sinkron & tarik foto Google Drive (Foto_Aset), deploy Versi baru Apps Script v2.9, tab Rekap_Laporan, angka 0 WhatsApp, stiker T&J No. 121 presisi, dan mode offline PWA.',
       palette: PDF_ACCENT_PALETTE.amber,
     },
   ];
@@ -326,14 +326,14 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   });
 
   // Executive Bottom Cover Footer Band
-  doc.setFillColor(15, 23, 42);
+  doc.setFillColor(0, 46, 92);
   doc.rect(0, footerBandY, pageWidth, 40, 'F');
-  doc.setFillColor(13, 148, 136);
+  doc.setFillColor(0, 82, 155);
   doc.rect(0, footerBandY, pageWidth, 1.4, 'F');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.6);
-  doc.setTextColor(94, 234, 212);
+  doc.setTextColor(147, 197, 253);
   doc.text('PEMBUAT & PENGEMBANG SISTEM', marginX, footerBandY + 10);
 
   doc.setFont('helvetica', 'bold');
@@ -343,9 +343,9 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.0);
-  doc.setTextColor(203, 213, 225);
+  doc.setTextColor(219, 234, 254);
   doc.text(
-    'Web Desktop · PWA Android · Google Spreadsheet & Apps Script v2.4 · Google AppSheet',
+    'Web Desktop · PWA Android · Google Drive (Foto_Aset) · Spreadsheet Apps Script v2.9 · AppSheet',
     marginX,
     footerBandY + 23
   );
@@ -482,12 +482,12 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   const drawMatrixHeader = () => {
     const hdrH = 8;
     ensureSpace(hdrH + 8);
-    doc.setFillColor(238, 242, 255);
-    doc.setDrawColor(199, 210, 254);
+    doc.setFillColor(239, 246, 255);
+    doc.setDrawColor(191, 219, 254);
     doc.rect(marginX, cursorY, contentW, hdrH, 'FD');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
-    doc.setTextColor(49, 46, 129);
+    doc.setTextColor(0, 59, 115);
     const headers = ['Fitur / Kewenangan', 'Admin', 'Wakasek (WKS)', 'Petugas Sarpras', 'Kepala Sekolah'];
     let x = marginX;
     headers.forEach((h, i) => {
@@ -801,7 +801,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setPage(tocPageNumber);
 
   // Header Banner on Page 2
-  doc.setFillColor(8, 145, 178);
+  doc.setFillColor(0, 82, 155);
   doc.roundedRect(marginX, 14, contentW, 20, 2.5, 2.5, 'F');
 
   doc.setFont('helvetica', 'bold');
@@ -811,7 +811,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.1);
-  doc.setTextColor(207, 250, 254);
+  doc.setTextColor(219, 234, 254);
   doc.text(
     fitPdfSingleLine(
       doc,

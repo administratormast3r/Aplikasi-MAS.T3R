@@ -1031,7 +1031,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               type="button"
               disabled={exportingType !== null}
               onClick={() => requestConfirmReportAction('room-summary-pdf')}
-              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-teal-600 px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-[#00529B] px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
             >
               <FileText className="h-4 w-4 shrink-0" />
               <span>
@@ -1095,8 +1095,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         {/* Selectable Columns Builder */}
         {mode === 'by-item-name' ? (
-          <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 flex items-start gap-3">
-            <Columns3 className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex items-start gap-3">
+            <Columns3 className="h-4 w-4 text-[#00529B] shrink-0 mt-0.5" />
             <div className="text-xs text-slate-700 space-y-1">
               <p className="font-bold text-slate-900">
                 Struktur Kolom Rekap Berdasarkan Nama Aset (7 Kolom Otomatis)
@@ -1107,8 +1107,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
         ) : mode === 'maintenance-history' ? (
-          <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 flex items-start gap-3">
-            <Columns3 className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex items-start gap-3">
+            <Columns3 className="h-4 w-4 text-[#00529B] shrink-0 mt-0.5" />
             <div className="text-xs text-slate-700 space-y-1">
               <p className="font-bold text-slate-900">
                 Struktur Kolom Riwayat &amp; Biaya Servis (8 Kolom PDF / 10 Kolom Excel)
@@ -1122,7 +1122,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Columns3 className="h-4 w-4 text-teal-600 shrink-0" />
+                <Columns3 className="h-4 w-4 text-[#00529B] shrink-0" />
                 <div>
                   <h2 className="text-xs sm:text-sm font-bold text-slate-900">
                     Pilih Kolom yang Masuk ke Laporan ({activeColCount} kolom dipilih)
@@ -1208,7 +1208,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-teal-600" />
+              <SlidersHorizontal className="h-4 w-4 text-[#00529B]" />
               <h2 className="text-xs sm:text-sm font-bold text-slate-900">
                 Kolom Pengesahan &amp; Tanda Tangan di Laporan
               </h2>
@@ -1217,7 +1217,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={openSignaturesModal}
-                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+                className="text-xs font-semibold text-[#00529B] hover:text-[#003B73]"
               >
                 Ubah Nama / TTD
               </button>
@@ -1229,7 +1229,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <p className="mt-0.5 font-bold text-slate-900 truncate">
                 {sigInfo.principalName || 'Belum diisi'}
               </p>
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">
+              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#00529B]">
                 {sigInfo.principalSignatureMode === 'qr' && (
                   <>
                     <QrCode className="h-3 w-3" />
@@ -1304,7 +1304,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={effectiveRoomId}
                 onChange={(e) => setSelectedRoomId(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
               >
                 {locations.length === 0 && <option value="">Belum ada ruangan</option>}
                 {locations.map((loc) => (
@@ -1328,7 +1328,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
               >
                 <option value="ALL">Semua Aset (Semua Kategori)</option>
                 {availableItemCategories.map((cat) => (
@@ -1348,7 +1348,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div>
@@ -1359,7 +1359,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div>
@@ -1369,7 +1369,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <select
                   value={dateBasis}
                   onChange={(e) => setDateBasis(e.target.value as 'created' | 'acquired')}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
                   <option value="created">Tanggal Input Aset</option>
                   <option value="acquired">Tanggal Perolehan</option>
@@ -1388,7 +1388,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     e.target.value as 'ALL' | 'Rusak Berat' | 'Rusak Ringan' | 'Perlu Perawatan'
                   )
                 }
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
               >
                 <option value="ALL">Semua Kondisi Non-Baik (Rusak &amp; Perlu Perawatan)</option>
                 <option value="Rusak Berat">Rusak Berat Saja</option>
@@ -1406,7 +1406,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div>
@@ -1417,7 +1417,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
               <div>
@@ -1431,7 +1431,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       e.target.value as 'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi'
                     )
                   }
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
                   <option value="ALL">Semua Jenis Perawatan</option>
                   <option value="Rutin">Perawatan Rutin</option>
@@ -1500,7 +1500,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 type="button"
                 disabled={exportingType !== null}
                 onClick={() => requestConfirmReportAction('sheet-recap')}
-                className="sm:col-span-2 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-teal-600 bg-teal-50 px-4 py-2 text-xs sm:text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="sm:col-span-2 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#00529B] bg-blue-50 px-4 py-2 text-xs sm:text-sm font-semibold text-[#003B73] hover:bg-blue-100 disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 <Sheet className="h-4 w-4 shrink-0" />
                 <span>
@@ -1560,19 +1560,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               onClick={() => setPrintLayout('single-page')}
               className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                 printLayout === 'single-page'
-                  ? 'border-teal-600 bg-teal-50/80'
+                  ? 'border-[#00529B] bg-blue-50/80'
                   : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >
               <Frame
                 className={`h-4 w-4 mt-0.5 shrink-0 ${
-                  printLayout === 'single-page' ? 'text-teal-700' : 'text-slate-400'
+                  printLayout === 'single-page' ? 'text-[#00529B]' : 'text-slate-400'
                 }`}
               />
               <div>
                 <p
                   className={`text-xs font-bold ${
-                    printLayout === 'single-page' ? 'text-teal-900' : 'text-slate-900'
+                    printLayout === 'single-page' ? 'text-[#003B73]' : 'text-slate-900'
                   }`}
                 >
                   Buat 1 Lembar (Siap Bingkai &amp; Pajang)
@@ -1631,7 +1631,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     href={lastSheetRecapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-teal-600 px-3 text-xs font-bold text-white hover:bg-teal-700 whitespace-nowrap"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#00529B] px-3 text-xs font-bold text-white hover:bg-[#003B73] whitespace-nowrap"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>Buka Google Sheet</span>
@@ -1679,7 +1679,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   {filteredLogsPreview.length} catatan servis
                 </strong>{' '}
                 · Total Biaya Perawatan{' '}
-                <strong className="font-mono-tabular text-teal-700">
+                <strong className="font-mono-tabular text-[#00529B]">
                   {formatRupiah(previewSummary.totalServiceCost)}
                 </strong>
               </p>
@@ -1694,7 +1694,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <>
                     {' '}
                     · Nilai{' '}
-                    <strong className="font-mono-tabular text-teal-700">
+                    <strong className="font-mono-tabular text-[#00529B]">
                       {formatRupiah(previewSummary.totalValue)}
                     </strong>
                   </>
@@ -1739,7 +1739,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <div key={loc.id} className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="font-mono-tabular text-[11px] font-bold text-teal-700">
+                          <span className="font-mono-tabular text-[11px] font-bold text-[#00529B]">
                             #{idx + 1} · {loc.code}
                           </span>
                           <p className="text-sm font-bold text-slate-900 truncate">{loc.name}</p>
@@ -1748,7 +1748,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             {loc.picName ? ` · PIC: ${loc.picName}` : ''}
                           </p>
                         </div>
-                        <span className="rounded-lg bg-teal-50 border border-teal-200 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-teal-800 shrink-0">
+                        <span className="rounded-lg bg-blue-50 border border-blue-200 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[#003B73] shrink-0">
                           {locUnits} unit
                         </span>
                       </div>
@@ -1809,7 +1809,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                   isNumericRight ? 'text-right font-mono-tabular font-semibold' : ''
                                 } ${
                                   colKey === 'code'
-                                    ? 'font-mono-tabular font-bold text-teal-700 dark:text-teal-300'
+                                    ? 'font-mono-tabular font-bold text-[#00529B] dark:text-blue-300'
                                     : colKey === 'name'
                                     ? 'font-medium text-slate-900 dark:text-slate-100'
                                     : 'text-slate-600 dark:text-slate-300'
@@ -1840,7 +1840,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <div key={rec.name} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="font-mono-tabular text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                        <span className="font-mono-tabular text-[11px] font-bold text-[#00529B] dark:text-blue-300">
                           #{idx + 1} · {rec.category}
                         </span>
                         <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
@@ -1850,7 +1850,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {rec.itemCount} entri · {rec.roomCount} ruangan
                         </p>
                       </div>
-                      <span className="rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-teal-800 dark:text-teal-200 shrink-0">
+                      <span className="rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[#003B73] dark:text-blue-200 shrink-0">
                         {rec.totalUnits} unit
                       </span>
                     </div>
@@ -1901,7 +1901,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         <td className="px-4 py-3 text-right font-mono-tabular">
                           {rec.itemCount}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono-tabular font-bold text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                        <td className="px-4 py-3 text-right font-mono-tabular font-bold text-[#00529B] dark:text-blue-400 whitespace-nowrap">
                           {rec.totalUnits} unit
                         </td>
                         <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-slate-900 dark:text-white whitespace-nowrap">
@@ -1913,7 +1913,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
+                  <tfoot className="bg-blue-50/80 dark:bg-blue-950/60 border-t-2 border-blue-200 dark:border-blue-800 text-xs sm:text-sm font-bold text-[#003B73] dark:text-blue-200">
                     <tr>
                       <td className="px-4 py-3"></td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -1954,7 +1954,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <div key={log.id} className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="font-mono-tabular text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                          <span className="font-mono-tabular text-[11px] font-bold text-[#00529B] dark:text-blue-300">
                             #{idx + 1} · {formatDateID(log.date)} · {log.type}
                           </span>
                           <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
@@ -2046,7 +2046,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       );
                     })}
                   </tbody>
-                  <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
+                  <tfoot className="bg-blue-50/80 dark:bg-blue-950/60 border-t-2 border-blue-200 dark:border-blue-800 text-xs sm:text-sm font-bold text-[#003B73] dark:text-blue-200">
                     <tr>
                       <td className="px-4 py-3"></td>
                       <td className="px-4 py-3"></td>
@@ -2080,7 +2080,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <div key={item.id} className="p-4 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="font-mono-tabular text-[11px] font-bold text-teal-700">
+                        <span className="font-mono-tabular text-[11px] font-bold text-[#00529B]">
                           #{idx + 1} · {item.code}
                         </span>
                         <p className="text-sm font-bold text-slate-900 leading-snug">
@@ -2180,7 +2180,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                   : ''
                               } ${
                                 colKey === 'code'
-                                  ? 'font-mono-tabular font-semibold text-teal-700 dark:text-teal-300 whitespace-nowrap'
+                                  ? 'font-mono-tabular font-semibold text-[#00529B] dark:text-blue-300 whitespace-nowrap'
                                   : colKey === 'name'
                                   ? 'font-medium text-slate-900 dark:text-slate-100'
                                   : 'text-slate-600 dark:text-slate-300'
@@ -2202,7 +2202,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-teal-50/80 dark:bg-teal-950/60 border-t-2 border-teal-200 dark:border-teal-800 text-xs sm:text-sm font-bold text-teal-900 dark:text-teal-200">
+                <tfoot className="bg-blue-50/80 dark:bg-blue-950/60 border-t-2 border-blue-200 dark:border-blue-800 text-xs sm:text-sm font-bold text-[#003B73] dark:text-blue-200">
                   <tr>
                     {selectedItemCols.map((colKey, idx) => {
                       const col = itemColMap.get(colKey);
@@ -2287,7 +2287,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="submit"
                 disabled={savingSigs}
-                className="min-h-[42px] rounded-xl bg-teal-600 px-5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+                className="min-h-[42px] rounded-xl bg-[#00529B] px-5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60"
               >
                 {savingSigs ? 'Menyimpan...' : 'Simpan Pejabat & TTD'}
               </button>
@@ -2331,7 +2331,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
                   <p>
-                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.4) yang aktif.
+                    <strong>URL Google Apps Script belum terhubung.</strong> Pengiriman Email membutuhkan URL Web App Apps Script (v2.9) yang aktif.
                   </p>
                 </div>
                 {onOpenSheetsSettings && (
@@ -2440,7 +2440,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     type="text"
                     value={senderNameInput}
                     onChange={(e) => setSenderNameInput(e.target.value)}
-                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
+                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -2452,7 +2452,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     value={senderEmailInput}
                     onChange={(e) => setSenderEmailInput(e.target.value)}
                     placeholder="email@sekolah.sch.id"
-                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -2464,7 +2464,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     value={senderPhoneInput}
                     onChange={(e) => setSenderPhoneInput(e.target.value)}
                     placeholder="081234567890"
-                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                    className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                   />
                 </div>
               </div>
@@ -2775,7 +2775,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 required
                 value={reportMessageBody}
                 onChange={(e) => setReportMessageBody(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none leading-relaxed"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none leading-relaxed"
               />
             </div>
 
@@ -2784,7 +2784,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 type="checkbox"
                 checked={attachPdf}
                 onChange={(e) => setAttachPdf(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-[#00529B]"
               />
               <span>
                 <strong>Sertakan PDF Laporan Aktif</strong>{' '}
@@ -2950,7 +2950,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     pendingReportConfirm.kind === 'send-whatsapp'
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : pendingReportConfirm.kind === 'sheet-recap'
-                      ? 'bg-teal-600 hover:bg-teal-700'
+                      ? 'bg-[#00529B] hover:bg-[#003B73]'
                       : pendingReportConfirm.kind === 'send-email'
                       ? 'bg-sky-600 hover:bg-sky-700'
                       : 'bg-violet-600 hover:bg-violet-700'

@@ -81,7 +81,7 @@ export async function exportAssetMonitoringCardPDF(
   const contentWidth = pageWidth - marginX * 2; // 182mm
 
   // Outer hanging card border
-  doc.setDrawColor(15, 118, 110);
+  doc.setDrawColor(0, 59, 115);
   doc.setLineWidth(0.7);
   doc.roundedRect(marginX - 2, 8, contentWidth + 4, pageHeight - 16, 3, 3, 'S');
 
@@ -191,13 +191,13 @@ export async function exportAssetMonitoringCardPDF(
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
-  doc.setTextColor(13, 148, 136);
+  doc.setTextColor(0, 82, 155);
   doc.text(cardTitleLines, textStartX, hdrY);
   const headerTextBottom = hdrY + (cardTitleLines.length - 1) * 4.0;
 
   // Divider below the tallest element in Kop
   const dividerY = Math.max(headerTop + 26.5, headerTextBottom + 2.5, logoBottom + 2, qrBoxBottom + 1.5);
-  doc.setDrawColor(13, 148, 136);
+  doc.setDrawColor(0, 82, 155);
   doc.setLineWidth(0.5);
   doc.line(marginX + 2, dividerY, pageWidth - marginX - 2, dividerY);
 
@@ -312,13 +312,13 @@ export async function exportAssetMonitoringCardPDF(
   const schedLines = doc.splitTextToSize(schedText, infoLeftW - 6) as string[];
   const schedBoxH = Math.max(13, 8.2 + schedLines.length * 3.8 + 2.2);
 
-  doc.setFillColor(240, 253, 250);
-  doc.setDrawColor(153, 246, 228);
+  doc.setFillColor(239, 246, 255);
+  doc.setDrawColor(191, 219, 254);
   doc.roundedRect(marginX + 2, schedY, infoLeftW, schedBoxH, 2, 2, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  doc.setTextColor(15, 118, 110);
+  doc.setTextColor(0, 59, 115);
   doc.text('JADWAL PERAWATAN RUTIN:', col1X, schedY + 5.0);
 
   doc.setFont('helvetica', 'normal');
@@ -396,7 +396,7 @@ export async function exportAssetMonitoringCardPDF(
       overflow: 'linebreak',
     },
     headStyles: {
-      fillColor: [13, 148, 136],
+      fillColor: [0, 82, 155],
       textColor: 255,
       fontStyle: 'bold',
       minCellHeight: 8,
@@ -418,7 +418,7 @@ export async function exportAssetMonitoringCardPDF(
   for (let p = 1; p <= pageCount; p++) {
     doc.setPage(p);
     if (p > 1) {
-      doc.setDrawColor(15, 118, 110);
+      doc.setDrawColor(0, 59, 115);
       doc.setLineWidth(0.7);
       doc.roundedRect(marginX - 2, 8, contentWidth + 4, pageHeight - 16, 3, 3, 'S');
     }

@@ -224,3 +224,41 @@ export async function listDriveFolderContents(
   );
   return data.files ?? [];
 }
+
+export function getDriveThumbnailUrl(fileId: string, size = 1000): string {
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId.trim())}&sz=w${size}`;
+}
+
+export async function uploadAssetPhotoViaOAuth(
+  accessToken: string,
+  driveFolderId: string | null | undefined,
+  item: {
+    id: string;
+    code: string;
+    photoDataUrl: string;
+    drivePhotoFileId?: string | null;
+  }
+): Promise<{ driveFolderId: string; fileId: string; driveFileUrl: string }> {
+  const rootFolderId =
+    driveFolderId ||
+    (await findOrCreateDriveFolder(accessToken, 'MAS.T3R - Database Sekolah'));
+  const photosFolderId = await findOrCreateDriveFolder(
+    accessToken,
+    'Foto_Aset',
+    rootFolderId
+  );
+  const safeCode = (item.code || 'aset').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const fileId = await uploadImageDataUrlToDrive(
+    accessToken,
+    photosFolderId,
+    `${safeCode}-${item.id}`,
+    item.photoDataUrl,
+    item.drivePhotoFileId ?? null
+  );
+  return {
+    driveFolderId: rootFolderId,
+    fileId,
+    driveFileUrl: `https://drive.google.com/file/d/${fileId}/view`,
+  };
+}
+

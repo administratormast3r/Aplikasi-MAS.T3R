@@ -171,7 +171,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-4 no-print">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600 shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#00529B] shrink-0">
               <QrCode className="h-5 w-5" />
             </div>
             <div>
@@ -219,7 +219,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                     }}
                     className={`min-h-[40px] rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
                       scope === opt.id
-                        ? 'border-teal-600 bg-teal-600 text-white'
+                        ? 'border-[#00529B] bg-[#00529B] text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -238,7 +238,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                     setRoomFilterId(e.target.value);
                     setActiveSheetIdx(0);
                   }}
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-teal-500 focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
                   <option value="ALL">Semua Ruangan ({locations.length})</option>
                   {locations.map((loc) => (
@@ -258,7 +258,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                       setMultiplyByQty(e.target.checked);
                       setActiveSheetIdx(0);
                     }}
-                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    className="h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-[#00529B]"
                   />
                   <span>Cetak label sejumlah unit aset (maks. 50 label/aset)</span>
                 </label>
@@ -277,7 +277,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                   onClick={() => handlePaperFormatChange('tj121')}
                   className={`rounded-xl border p-3 text-left transition-colors ${
                     paperFormat === 'tj121'
-                      ? 'border-teal-600 bg-teal-50'
+                      ? 'border-[#00529B] bg-blue-50'
                       : 'border-slate-200 bg-white hover:bg-slate-100'
                   }`}
                 >
@@ -293,7 +293,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                   onClick={() => handlePaperFormatChange('a4')}
                   className={`rounded-xl border p-3 text-left transition-colors ${
                     paperFormat === 'a4'
-                      ? 'border-teal-600 bg-teal-50'
+                      ? 'border-[#00529B] bg-blue-50'
                       : 'border-slate-200 bg-white hover:bg-slate-100'
                   }`}
                 >
@@ -317,7 +317,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                       setStartSlot(Number(e.target.value));
                       setActiveSheetIdx(0);
                     }}
-                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                   >
                     {Array.from({ length: 10 }, (_, idx) => idx + 1).map((n) => (
                       <option key={n} value={n}>
@@ -332,7 +332,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                     type="checkbox"
                     checked={showCutBorder}
                     onChange={(e) => setShowCutBorder(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    className="h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-[#00529B]"
                   />
                   <span>Cetak garis batas / potong label</span>
                 </label>
@@ -340,10 +340,10 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
             </div>
 
             {/* Summary & Action Buttons */}
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-600">Total Barcode Siap Cetak:</span>
-                <span className="font-mono-tabular font-bold text-teal-900">
+                <span className="font-mono-tabular font-bold text-[#003B73]">
                   {labelEntries.length} label · {sheets.length} lembar
                 </span>
               </div>
@@ -353,7 +353,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                   type="button"
                   disabled={exportingPdf || labelEntries.length === 0}
                   onClick={handleDownloadPDF}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60 transition-colors"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 transition-colors"
                 >
                   <FileText className="h-4 w-4" />
                   <span>
@@ -367,7 +367,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                   type="button"
                   disabled={!previewPngUrl || labelEntries.length === 0}
                   onClick={handleDownloadCurrentPng}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-teal-600 bg-white px-4 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-60 transition-colors"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#00529B] bg-white px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-50 disabled:opacity-60 transition-colors"
                 >
                   <ImageIcon className="h-4 w-4" />
                   <span>Unduh PNG Lembar #{safeSheetIdx + 1}</span>
@@ -460,7 +460,7 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
 
             <div className="flex items-center justify-between text-[11px] text-slate-500">
               <span>Tip: Untuk stiker T&amp;J 121 asli, matikan garis batas saat cetak.</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-teal-700">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#00529B]">
                 <Download className="h-3 w-3" />
                 <span>254 DPI PNG / PDF</span>
               </span>

@@ -25,7 +25,7 @@ export default defineConfig(() => {
           short_name: 'MAS.T3R',
           description:
             'Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil. Manajemen inventaris aset sekolah, lokasi ruangan, perawatan rutin, kartu servis, label QR, dan laporan PDF/Excel otomatis.',
-          theme_color: '#0d9488',
+          theme_color: '#00529B',
           background_color: '#f8fafc',
           display: 'standalone',
           orientation: 'portrait-primary',

@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import {
   Calendar,
   Camera,
+  CheckCircle2,
   ClipboardList,
   Copy,
   Edit3,
+  ExternalLink,
   ImagePlus,
   Package,
   QrCode,
@@ -28,6 +30,7 @@ import {
   parseNominalInput,
   todayISO,
 } from '../lib/utils';
+import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
 
 interface ItemDetailModalProps {
   item: InventoryItem | null;
@@ -75,6 +78,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   if (!item) return null;
+
+  const resolvedPhotoSrc = resolveAssetPhotoSrc(item);
 
   const itemLogs = logs
     .filter((l) => l.itemId === item.id)
@@ -168,7 +173,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="min-w-0">
-            <p className="font-mono-tabular text-xs font-semibold text-teal-700">
+            <p className="font-mono-tabular text-xs font-semibold text-[#00529B]">
               {item.code}
             </p>
             <h2 className="text-lg font-bold text-slate-900 truncate">
@@ -189,11 +194,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           {/* Top Summary & Photo */}
           <div className="flex flex-col sm:flex-row gap-5">
             <div className="w-full sm:w-48 shrink-0 space-y-2">
-              {item.photoDataUrl ? (
+              {resolvedPhotoSrc ? (
                 <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
                   <img
-                    src={item.photoDataUrl}
+                    src={resolvedPhotoSrc}
                     alt={item.name}
+                    referrerPolicy="no-referrer"
                     className="h-44 w-full object-cover"
                   />
                   {canEdit && (
@@ -211,18 +217,40 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 </div>
               ) : (
                 <div className="flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-slate-400">
-                  <Package className="h-9 w-9 text-teal-600/60" />
+                  <Package className="h-9 w-9 text-[#00529B]/60" />
                   <span className="text-xs font-medium text-slate-500 px-3 text-center">
                     {photoBusy ? 'Menyimpan foto...' : 'Belum ada foto aset'}
                   </span>
                 </div>
               )}
 
+              {item.drivePhotoFileId ? (
+                <div className="flex items-center justify-between gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-800">
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600" />
+                    <span>Tersimpan di Drive</span>
+                  </span>
+                  <a
+                    href={`https://drive.google.com/file/d/${item.drivePhotoFileId}/view`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#00529B] hover:underline shrink-0"
+                  >
+                    <span>Buka</span>
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                </div>
+              ) : item.photoDataUrl ? (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10px] font-semibold text-amber-900 text-center">
+                  Siap dikirim 1 foto ke Google Drive
+                </div>
+              ) : null}
+
               {canEdit && (
                 <div className="grid grid-cols-2 gap-1.5">
                   <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <Camera className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-                    <span>{item.photoDataUrl ? 'Kamera' : 'Kamera'}</span>
+                    <Camera className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
+                    <span>Kamera</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -233,8 +261,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     />
                   </label>
                   <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <ImagePlus className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-                    <span>{item.photoDataUrl ? 'Galeri' : 'Galeri'}</span>
+                    <ImagePlus className="h-3.5 w-3.5 text-[#00529B] shrink-0" />
+                    <span>Galeri</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -329,7 +357,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLogForm((v) => !v)}
-                className="flex-1 min-w-[120px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
+                className="flex-1 min-w-[120px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-3 py-2 text-xs font-semibold text-white hover:bg-[#003B73] transition-colors"
               >
                 <Wrench className="h-4 w-4 shrink-0" />
                 <span>Perawatan</span>
@@ -340,7 +368,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               onClick={() => onShowQR(item)}
               className="flex-1 min-w-[100px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <QrCode className="h-4 w-4 text-teal-600 shrink-0" />
+              <QrCode className="h-4 w-4 text-[#00529B] shrink-0" />
               <span>Label QR</span>
             </button>
             {onPrintMaintenanceCard && (
@@ -361,7 +389,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     onClose();
                     onCopy(item);
                   }}
-                  className="flex-1 min-w-[100px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                  className="flex-1 min-w-[100px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-[#00529B] hover:bg-blue-100"
                 >
                   <Copy className="h-4 w-4 shrink-0" />
                   <span>Salin</span>
@@ -395,7 +423,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           {canEdit && showLogForm && (
             <form
               onSubmit={handleSaveMaintenance}
-              className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-3"
+              className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3"
             >
               <h3 className="text-sm font-bold text-slate-900">
                 Catat Pelaksanaan Perawatan / Servis
@@ -505,7 +533,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-[40px] rounded-xl bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-700"
+                  className="min-h-[40px] rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73]"
                 >
                   {submitting ? 'Menyimpan...' : 'Simpan Log & Perbarui Jadwal'}
                 </button>
@@ -530,7 +558,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <div key={log.id} className="p-3.5 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                        <Calendar className="h-3.5 w-3.5 text-teal-600" />
+                        <Calendar className="h-3.5 w-3.5 text-[#00529B]" />
                         <span>{formatDateID(log.date)}</span>
                         <span className="text-slate-300">·</span>
                         <span>{log.type}</span>

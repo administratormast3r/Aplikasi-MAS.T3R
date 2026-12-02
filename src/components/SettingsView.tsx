@@ -408,7 +408,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={handleTestNotifications}
-                className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-[#003B73] hover:bg-blue-100"
               >
                 <Bell className="h-3.5 w-3.5" />
                 <span>Uji Coba Kirim Notifikasi Servis Sekarang</span>
@@ -455,7 +455,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmCounterReset('item')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-xs font-semibold text-[#003B73] hover:bg-blue-100 whitespace-nowrap"
                 title="Sesuaikan nomor urut dengan data tertinggi yang sudah diupload"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -485,7 +485,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmCounterReset('room')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-xs font-semibold text-[#003B73] hover:bg-blue-100 whitespace-nowrap"
                 title="Sesuaikan nomor urut ruangan dengan data tertinggi yang sudah diupload"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -529,7 +529,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex justify-end pt-2 border-t border-slate-100">
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-teal-600 px-5 text-xs font-bold text-white hover:bg-teal-700 shadow-xs"
+            className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#00529B] px-5 text-xs font-bold text-white hover:bg-[#003B73] shadow-xs"
           >
             Simpan Prefix &amp; Sinkronisasi Counter
           </button>
@@ -586,7 +586,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {/* Kategori Aset */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Tag className="h-4 w-4 text-teal-600" />
+            <Tag className="h-4 w-4 text-[#00529B]" />
             <span>Kategori Aset / Barang</span>
           </h2>
           <div className="flex gap-2">
@@ -595,12 +595,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={newItemCat}
               onChange={(e) => setNewItemCat(e.target.value)}
               placeholder="Tambah kategori aset..."
-              className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none"
+              className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
             />
             <button
               type="button"
               onClick={() => handleAddCategory('item')}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-600 px-3.5 text-xs font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[#00529B] px-3.5 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Tambah</span>
@@ -634,7 +634,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             {theme === 'dark' ? (
-              <Moon className="h-5 w-5 text-indigo-500" />
+              <Moon className="h-5 w-5 text-[#00529B]" />
             ) : (
               <Sun className="h-5 w-5 text-amber-500" />
             )}
@@ -653,7 +653,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onClick={() => onChangeTheme('light')}
             className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors ${
               theme === 'light'
-                ? 'bg-teal-600 text-white shadow-xs'
+                ? 'bg-[#00529B] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -665,7 +665,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onClick={() => onChangeTheme('dark')}
             className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors ${
               theme === 'dark'
-                ? 'bg-indigo-600 text-white shadow-xs'
+                ? 'bg-[#003B73] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -676,10 +676,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </section>
 
       {/* Tentang Aplikasi & Buku Panduan */}
-      <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/60 via-white to-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-xs">
+      <section className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 via-white to-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-xs">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Info className="h-5 w-5 text-cyan-600" />
+            <Info className="h-5 w-5 text-[#00529B]" />
             <h2 className="text-base font-bold text-slate-900">
               Buku Panduan &amp; Tentang Aplikasi
             </h2>
@@ -692,7 +692,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 text-xs font-semibold text-white hover:bg-cyan-700 whitespace-nowrap shadow-xs"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap shadow-xs"
           >
             <BookOpen className="h-4 w-4" />
             <span>Buka Buku Panduan</span>

@@ -32,7 +32,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
       icon: Package,
       title: 'Daftar Aset, Catat Servis Cepat (Header & Action ▾), Rekap Nama Sama & Edit Massal',
       desc: 'Tersedia tombol cepat "Catat Servis" di header maupun menu "Catat Servis / Perawatan" di dalam tombol Action ▾ tiap baris aset (kolom teknisi dikosongkan untuk pihak ke-3/internal). Mendukung Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, & impor Excel Rupiah.',
-      badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+      badgeClass: 'bg-blue-100 text-[#00529B] border-blue-200',
     },
     {
       icon: Building2,
@@ -44,7 +44,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
       icon: Smartphone,
       title: 'Beranda Lengkap (Jadwal Servis & Nama Barang), Full 1 Layar & Mobile',
       desc: 'Beranda menampilkan seluruh daftar Jadwal Servis (Semua Terjadwal, Mendesak, Aman) serta Sebaran Nilai & Jumlah Aset per Kategori, Ruangan, maupun Nama Barang. Mendukung penuh lebar 1 layar desktop/tablet dan bilah navigasi bawah 5-tombol di handphone.',
-      badgeClass: 'bg-teal-100 text-teal-700 border-teal-200',
+      badgeClass: 'bg-sky-100 text-[#00529B] border-sky-200',
     },
     {
       icon: Wrench,
@@ -67,21 +67,21 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     {
       icon: FileSpreadsheet,
       title: 'Ekspor PDF & Excel Rapi (9 Mode + Aset Rusak, Aset Lama, Riwayat Servis & Simpan ke Tab Sheet)',
-      desc: 'Menyediakan 9 mode laporan terpadu (Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan via Apps Script v2.4 / OAuth dengan verifikasi ketat & tautan #gid), Barcode TTD, serta kirim Email/WA.',
+      desc: 'Menyediakan 9 mode laporan terpadu (Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan via Apps Script v2.9 / OAuth dengan verifikasi ketat & tautan #gid), Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet Apps Script v2.4 (22 Kolom, Cek Versi & Rekap Laporan) & Trigger AppSheet',
-      desc: 'Sinkronisasi Google Spreadsheet via Apps Script v2.4 mencakup 5 tab inti (Aset 22 kolom termasuk Nama Ruangan) + tab rekap otomatis (Rekap_Nama_Aset, Jadwal_Servis, & Rekap_Laporan), format teks @ pada Kode/Tanggal/No. WA 08, deteksi versi skrip (< v2.4) pada Cek Koneksi, panduan deploy "Versi baru", trigger onSpreadsheetChangeForAppSheet, serta Excel Database 7-tab & Kosongan 5-tab.',
+      title: 'Spreadsheet Apps Script v2.9, Sinkron Foto Drive Terpadu (Kirim & Tarik) & "Siap dikirim X foto"',
+      desc: 'Sinkronisasi Google Spreadsheet via Apps Script v2.9 (atau Google OAuth) mencakup 5 tab inti (Aset 22 kolom) + tab rekap otomatis, deteksi versi (< v2.9), trigger AppSheet, serta penyimpanan foto aset ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" terpadu dalam 1 tombol "Kirim ke Spreadsheet (+X Foto)" beserta penghitung "Siap dikirim X foto"—dan "Tarik dari Spreadsheet" ikut mengunduh foto aset dari Drive.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
 
   return (
     <div className="space-y-6 w-full pb-10">
-      {/* Executive Hero Banner */}
-      <section className="rounded-2xl border border-teal-700/20 bg-gradient-to-br from-teal-700 via-teal-600 to-cyan-700 p-6 sm:p-8 text-white shadow-sm">
+      {/* Executive Hero Banner — Tarakanita Blue */}
+      <section className="rounded-2xl border border-[#003B73]/30 bg-gradient-to-br from-[#00529B] via-[#004482] to-[#002E5C] p-6 sm:p-8 text-white shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           <div className="rounded-2xl bg-white p-2.5 shadow-md shrink-0 flex items-center justify-center overflow-hidden">
             <img
@@ -92,13 +92,13 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
           </div>
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-teal-800/60 px-2.5 py-1 text-xs font-bold tracking-wide text-teal-100 border border-teal-500/30">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-bold tracking-wide text-sky-100 border border-white/20">
                 <span>{settings.appName}</span>
                 <span aria-hidden="true">·</span>
                 <span>{APP_EXPANSION}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-amber-950">
-                Versi 1.0 (2026)
+                Versi 1.0 (2026) · Tarakanita Blue
               </span>
             </div>
             <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white">
@@ -107,17 +107,17 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             <p className="text-xs sm:text-sm font-semibold text-amber-200">
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
-            <p className="text-xs sm:text-sm text-cyan-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), input cepat perawatan langsung di daftar aset, menu Action ringkas, Login auto-hide tab saat terhubung, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4 (+ simpan terverifikasi ke tab Rekap_Laporan), Buku Panduan ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v2.4.
+            <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), simpan &amp; tarik foto aset Google Drive (<code>Foto_Aset</code>) terpadu dalam Kirim/Tarik Spreadsheet disertai indikator &ldquo;Siap dikirim X foto&rdquo;, input cepat perawatan, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v2.9.
             </p>
           </div>
         </div>
       </section>
 
       {/* Buku Panduan Quick Banner */}
-      <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50/75 via-white to-teal-50/50 p-6 sm:p-8 text-center space-y-4">
+      <section className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 via-white to-sky-50/60 p-6 sm:p-8 text-center space-y-4">
         <div className="flex flex-col items-center justify-center space-y-3.5">
-          <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-cyan-300 shadow-md overflow-hidden p-2">
+          <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-blue-300 shadow-md overflow-hidden p-2">
             <img
               src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
               alt="MAS.T3R Logo"
@@ -129,7 +129,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web, Checklist Mulai Cepat, Matriks Hak Akses RBAC, 11 Tanya Jawab (FAQ) termasuk solusi Apps Script &amp; Rekap_Laporan, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
+              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4 (termasuk tema Biru Tarakanita, simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code> terpadu di Kirim/Tarik Spreadsheet, serta indikator &ldquo;Siap dikirim X foto&rdquo;), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web, Checklist Mulai Cepat, Matriks Hak Akses RBAC, 12 Tanya Jawab (FAQ) termasuk Apps Script v2.9 &amp; Rekap_Laporan, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">
@@ -137,7 +137,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               <button
                 type="button"
                 onClick={onOpenGuide}
-                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-cyan-600 bg-white px-4 text-xs font-bold text-cyan-800 hover:bg-cyan-50 transition-colors shadow-xs whitespace-nowrap"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-[#00529B] bg-white px-4 text-xs font-bold text-[#00529B] hover:bg-blue-50 transition-colors shadow-xs whitespace-nowrap"
               >
                 <BookOpen className="h-4 w-4" />
                 <span>Buka Buku Panduan</span>
@@ -154,7 +154,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
                   setDownloadingGuide(false);
                 }
               }}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-60 transition-colors shadow-xs whitespace-nowrap"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-xs font-bold text-white hover:bg-[#003B73] disabled:opacity-60 transition-colors shadow-xs whitespace-nowrap"
             >
               <Download className="h-4 w-4" />
               <span>{downloadingGuide ? 'Menyiapkan PDF...' : 'Unduh Buku Panduan PDF'}</span>
@@ -164,14 +164,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
       </section>
 
       {/* Creator & Developer Profile Card */}
-      <section className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/60 via-white to-white p-6 sm:p-7 shadow-xs">
+      <section className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/60 via-white to-white p-6 sm:p-7 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4.5">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-700 text-white shrink-0 shadow-sm">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#00529B] text-white shrink-0 shadow-sm">
             <UserCheck className="h-7 w-7" />
           </div>
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 bg-teal-100 border border-teal-200 px-2.5 py-0.5 rounded-md">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#00529B] bg-blue-100 border border-blue-200 px-2.5 py-0.5 rounded-md">
                 Pembuat &amp; Pengembang Utama
               </span>
               <span className="text-xs text-slate-500 font-mono-tabular">Tahun 2026</span>
@@ -180,7 +180,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Antonius Seno Pratomo, S.Kom
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Dirancang dan dikembangkan secara khusus untuk mendigitalisasi pengelolaan inventaris sarana dan prasarana sekolah secara terdata, terpantau, terawat, dan rinci — mulai dari pendataan ruang, kartu servis aset, penjadwalan perawatan berkala, hingga penyusunan laporan resmi sekolah.
+              Dirancang dan dikembangkan secara khusus untuk mendigitalisasi pengelolaan inventaris sarana dan prasarana sekolah secara terdata, terpantau, terawat, dan rinci — mulai dari pendataan ruang, arsip foto aset di Google Drive, kartu servis aset, penjadwalan perawatan berkala, hingga penyusunan laporan resmi sekolah.
             </p>
           </div>
         </div>
@@ -189,7 +189,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
       {/* Features & Capabilities Grid */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xs space-y-5">
         <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <Code2 className="h-5 w-5 text-teal-700" />
+          <Code2 className="h-5 w-5 text-[#00529B]" />
           <h2 className="text-base font-bold text-slate-900">
             Fitur &amp; Keunggulan Sistem {settings.appName}
           </h2>
@@ -232,7 +232,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi (kompatibel penuh dengan server Node/Express maupun Vercel Serverless `/api/*`), &amp; notifikasi push jadwal perawatan. Seluruh data, log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset`, `Jadwal_Servis`, &amp; `Rekap_Laporan`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.4.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi (kompatibel penuh dengan server Node/Express maupun Vercel Serverless `/api/*`), &amp; notifikasi push jadwal perawatan. Seluruh data, foto aset Google Drive (`Foto_Aset` kirim &amp; tarik), log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset`, `Jadwal_Servis`, &amp; `Rekap_Laporan`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.9.
           </p>
         </div>
       </section>

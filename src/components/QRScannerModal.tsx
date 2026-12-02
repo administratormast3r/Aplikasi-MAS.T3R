@@ -327,7 +327,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
 
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#00529B]">
               <QrCode className="h-5 w-5" />
             </div>
             <div>
@@ -365,15 +365,15 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
 
           {cameraState === 'active' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="relative h-48 w-48 rounded-2xl border-2 border-teal-400/90 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]">
-                <div className="absolute left-2 right-2 top-1/2 h-0.5 -translate-y-1/2 bg-teal-400 animate-pulse" />
+              <div className="relative h-48 w-48 rounded-2xl border-2 border-sky-400/90 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]">
+                <div className="absolute left-2 right-2 top-1/2 h-0.5 -translate-y-1/2 bg-sky-400 animate-pulse" />
               </div>
             </div>
           )}
 
           {cameraState === 'starting' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white px-6 text-center">
-              <Camera className="h-8 w-8 text-teal-400 animate-pulse" />
+              <Camera className="h-8 w-8 text-sky-400 animate-pulse" />
               <p className="text-xs font-medium text-slate-200">
                 Mengaktifkan kamera perangkat...
               </p>
@@ -438,7 +438,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                     onFallbackSearch(notFoundInfo.code);
                     onClose();
                   }}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#00529B] px-3 text-xs font-semibold text-white hover:bg-[#003B73]"
                 >
                   <Search className="h-3.5 w-3.5" />
                   <span>Cari di Daftar Aset</span>
@@ -462,7 +462,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
         <div className="space-y-3 border-t border-slate-100 pt-3">
           <div className="flex items-center justify-between gap-2">
             <label className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-              <ImageUp className="h-4 w-4 text-teal-600" />
+              <ImageUp className="h-4 w-4 text-[#00529B]" />
               <span>Pilih Gambar QR dari Galeri</span>
               <input
                 type="file"
@@ -479,11 +479,11 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder="Atau ketik kode aset/ruangan (mis. INV-SKL-0001)"
-              className="min-h-[42px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono-tabular text-slate-900 focus:border-teal-500 focus:outline-none"
+              className="min-h-[42px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
             <button
               type="submit"
-              className="min-h-[42px] rounded-xl bg-teal-600 px-4 text-xs font-semibold text-white hover:bg-teal-700 whitespace-nowrap"
+              className="min-h-[42px] rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap"
             >
               Cari Kode
             </button>

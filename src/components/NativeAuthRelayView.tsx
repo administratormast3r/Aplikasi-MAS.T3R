@@ -7,9 +7,9 @@ export const NativeAuthRelayView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-600 via-cyan-700 to-indigo-800 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#00529B] via-[#003B73] to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-3xl border border-white/20 bg-white p-6 sm:p-8 shadow-2xl space-y-5 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-md">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#00529B] text-white shadow-md">
           <ShieldCheck className="h-7 w-7" />
         </div>
 
@@ -25,7 +25,7 @@ export const NativeAuthRelayView: React.FC = () => {
         <button
           type="button"
           onClick={handleBackToApp}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 text-sm font-bold text-white hover:bg-[#003B73]"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Kembali ke Aplikasi MAS.T3R</span>

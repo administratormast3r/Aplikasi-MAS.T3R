@@ -61,7 +61,7 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
     ctx.lineWidth = 4;
     ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
 
-    ctx.fillStyle = '#0d9488';
+    ctx.fillStyle = '#00529B';
     ctx.fillRect(12, 12, canvas.width - 24, 58);
 
     ctx.fillStyle = '#ffffff';
@@ -130,7 +130,7 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
         </div>
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white truncate">
+          <div className="bg-[#00529B] px-4 py-2.5 text-sm font-semibold text-white truncate">
             {schoolName}
           </div>
           <div className="flex flex-col sm:flex-row items-center gap-4 p-4">
@@ -174,7 +174,7 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
           <button
             type="button"
             onClick={handleDownloadLabel}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition-colors"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#00529B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#003B73] transition-colors"
           >
             <Download className="h-4 w-4" />
             <span>Unduh PNG</span>

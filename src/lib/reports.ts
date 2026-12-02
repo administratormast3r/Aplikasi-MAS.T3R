@@ -765,7 +765,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
 
   if (isSinglePage) {
     // Clean double frame border suitable for framing and wall display
-    doc.setDrawColor(13, 148, 136);
+    doc.setDrawColor(0, 82, 155);
     doc.setLineWidth(0.7);
     doc.rect(7.5, 7.5, pageWidth - 15, pageHeight - 15);
     doc.setDrawColor(203, 213, 225);
@@ -834,7 +834,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   doc.text(printDateLines, startX, kopY);
   const headerTextBottom = kopY + (printDateLines.length - 1) * 3.6;
 
-  doc.setDrawColor(13, 148, 136);
+  doc.setDrawColor(0, 82, 155);
   doc.setLineWidth(0.6);
   const dividerY = Math.max(
     isSinglePage ? 28.5 : 29.5,
@@ -1169,10 +1169,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         valign: 'middle' as const,
         overflow: 'linebreak' as const,
       },
-      headStyles: { fillColor: [13, 148, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+      headStyles: { fillColor: [0, 82, 155] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
       footStyles: {
-        fillColor: [240, 253, 250] as [number, number, number],
-        textColor: [15, 118, 110] as [number, number, number],
+        fillColor: [239, 246, 255] as [number, number, number],
+        textColor: [0, 59, 115] as [number, number, number],
         fontStyle: 'bold' as const,
       },
       alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
@@ -1273,10 +1273,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         valign: 'middle' as const,
         overflow: 'linebreak' as const,
       },
-      headStyles: { fillColor: [13, 148, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+      headStyles: { fillColor: [0, 82, 155] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
       footStyles: {
-        fillColor: [240, 253, 250] as [number, number, number],
-        textColor: [15, 118, 110] as [number, number, number],
+        fillColor: [239, 246, 255] as [number, number, number],
+        textColor: [0, 59, 115] as [number, number, number],
         fontStyle: 'bold' as const,
       },
       alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
@@ -1368,10 +1368,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         valign: 'middle' as const,
         overflow: 'linebreak' as const,
       },
-      headStyles: { fillColor: [13, 148, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+      headStyles: { fillColor: [0, 82, 155] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
       footStyles: {
-        fillColor: [240, 253, 250] as [number, number, number],
-        textColor: [15, 118, 110] as [number, number, number],
+        fillColor: [239, 246, 255] as [number, number, number],
+        textColor: [0, 59, 115] as [number, number, number],
         fontStyle: 'bold' as const,
       },
       alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
@@ -1474,10 +1474,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
         valign: 'middle' as const,
         overflow: 'linebreak' as const,
       },
-      headStyles: { fillColor: [13, 148, 136] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
+      headStyles: { fillColor: [0, 82, 155] as [number, number, number], textColor: 255, fontStyle: 'bold' as const },
       footStyles: {
-        fillColor: [240, 253, 250] as [number, number, number],
-        textColor: [15, 118, 110] as [number, number, number],
+        fillColor: [239, 246, 255] as [number, number, number],
+        textColor: [0, 59, 115] as [number, number, number],
         fontStyle: 'bold' as const,
       },
       alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
@@ -1724,7 +1724,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
   for (let p = 1; p <= pageCount; p++) {
     doc.setPage(p);
     if (isSinglePage && p > 1) {
-      doc.setDrawColor(13, 148, 136);
+      doc.setDrawColor(0, 82, 155);
       doc.setLineWidth(0.7);
       doc.rect(7.5, 7.5, pageWidth - 15, pageHeight - 15);
       doc.setDrawColor(203, 213, 225);

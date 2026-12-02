@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
+  Camera,
   Check,
   CheckCircle2,
+  ImagePlus,
   Plus,
   RefreshCw,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -16,6 +19,7 @@ import {
 import { DEFAULT_ITEM_CATEGORIES } from '../data/seedData';
 import {
   addDaysISO,
+  compressImageFile,
   extractHighestSequentialNumber,
   formatRupiah,
   formatThousandsID,
@@ -92,6 +96,8 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
     addDaysISO(todayISO(), 90)
   );
   const [notes, setNotes] = useState('');
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -140,6 +146,8 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
     setLastMaintenanceDate(today);
     setNextMaintenanceDate(addDaysISO(today, 90));
     setNotes('');
+    setPhotoDataUrl(null);
+    setPhotoBusy(false);
     setErrorMsg(null);
     setSuccessBanner(null);
     setSessionItems([]);
@@ -172,6 +180,22 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
     setCategory(trimmed);
     setNewCatInput('');
     setAddingCat(false);
+  };
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoBusy(true);
+    setErrorMsg(null);
+    try {
+      const compressed = await compressImageFile(file, 800, 0.78);
+      setPhotoDataUrl(compressed);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal memproses foto aset.');
+    } finally {
+      setPhotoBusy(false);
+      e.target.value = '';
+    }
   };
 
   const handleSubmitAndStay = async (e: React.FormEvent) => {
@@ -213,7 +237,8 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
       acquiredDate: today,
       unitPrice: isLegacyAsset ? 0 : unitPriceNum,
       isLegacyAsset,
-      photoDataUrl: null,
+      photoDataUrl,
+      drivePhotoFileId: null,
       maintenanceIntervalDays: intervalDays,
       lastMaintenanceDate: intervalDays > 0 ? lastMaintenanceDate || today : null,
       nextMaintenanceDate:
@@ -246,8 +271,9 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
       setUnitPriceText('');
       setUnitPriceNum(0);
       setNotes('');
+      setPhotoDataUrl(null);
       setSuccessBanner(
-        `Barang "${newItem.name}" (${newItem.code}) berhasil disimpan ke ruang ${currentRoom.name}. Silakan input barang berikutnya.`
+        `Barang "${newItem.name}" (${newItem.code}) berhasil disimpan ke ruang ${currentRoom.name}${newItem.photoDataUrl ? ' beserta foto aset (otomatis disiapkan ke Google Drive)' : ''}. Silakan input barang berikutnya.`
       );
       window.setTimeout(() => nameInputRef.current?.focus(), 40);
     } catch (err) {
@@ -275,9 +301,9 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
         <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-amber-100 bg-gradient-to-r from-amber-50 via-white to-indigo-50/40 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-blue-100 bg-gradient-to-r from-blue-50 via-white to-sky-50/50 px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00529B] text-white">
               <Building2 className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -301,15 +327,15 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
 
         <div className="overflow-y-auto px-5 py-4 space-y-4">
           {/* Active Room Selector */}
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2">
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="fast-room-select"
-                className="text-xs font-bold text-amber-950"
+                className="text-xs font-bold text-blue-950"
               >
                 Ruangan Aktif Saat Ini *
               </label>
-              <span className="rounded-lg bg-amber-600 px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold text-white">
+              <span className="rounded-lg bg-[#00529B] px-2.5 py-0.5 font-mono-tabular text-[11px] font-bold text-white">
                 {roomSessionItems.length} barang ditambahkan di ruang ini
               </span>
             </div>
@@ -317,7 +343,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
               id="fast-room-select"
               value={selectedRoomId}
               onChange={(e) => handleRoomSwitch(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-amber-300 bg-white px-3.5 text-sm font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-blue-300 bg-white px-3.5 text-sm font-semibold text-slate-900 focus:border-[#00529B] focus:outline-none"
             >
               {locations.length === 0 && (
                 <option value="">Belum ada ruangan terdaftar</option>
@@ -355,7 +381,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                     type="text"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm font-mono-tabular font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs sm:text-sm font-mono-tabular font-semibold text-slate-900 focus:border-[#00529B] focus:bg-white focus:outline-none"
                     required
                   />
                   <button
@@ -386,7 +412,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Kursi Siswa Kayu / AC Split 1 PK..."
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-[#00529B]/20"
                   required
                 />
               </div>
@@ -402,7 +428,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                   value={brandModel}
                   onChange={(e) => setBrandModel(e.target.value)}
                   placeholder="Contoh: Panasonic / Olympic"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
 
@@ -414,7 +440,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setAddingCat((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:text-indigo-800"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00529B] hover:text-[#003B73]"
                   >
                     <Plus className="h-3 w-3" />
                     <span>{addingCat ? 'Batal' : 'Tambah Kategori'}</span>
@@ -433,12 +459,12 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                         }
                       }}
                       placeholder="Kategori aset baru..."
-                      className="min-h-[42px] w-full rounded-xl border border-indigo-400 bg-white px-3 text-sm text-slate-900 focus:outline-none"
+                      className="min-h-[42px] w-full rounded-xl border border-blue-400 bg-white px-3 text-sm text-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => void handleConfirmAddCategory()}
-                      className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
+                      className="flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl bg-[#00529B] text-white hover:bg-[#003B73]"
                     >
                       <Check className="h-4 w-4" />
                     </button>
@@ -447,7 +473,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                   >
                     {availableCategories.map((c) => (
                       <option key={c} value={c}>
@@ -472,7 +498,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                   onBlur={() => {
                     if (!quantityText || Number(quantityText) < 1) setQuantityText('1');
                   }}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
 
@@ -485,7 +511,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="Unit / Buah"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 />
               </div>
 
@@ -496,7 +522,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                 <select
                   value={condition}
                   onChange={(e) => setCondition(e.target.value as ItemCondition)}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
                   {ITEM_CONDITIONS.map((cond) => (
                     <option key={cond} value={cond}>
@@ -543,7 +569,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                       setUnitPriceNum(parsed.numeric);
                     }}
                     placeholder="0"
-                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                   />
                 )}
               </div>
@@ -573,7 +599,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                         setNextMaintenanceDate(addDaysISO(base, nextDays));
                       }
                     }}
-                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#00529B] focus:outline-none"
                   >
                     {INTERVAL_PRESETS.map((p) => (
                       <option key={p.days} value={p.days}>
@@ -604,7 +630,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                             setNextMaintenanceDate(addDaysISO(v, intervalDays));
                           }
                         }}
-                        className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                       />
                     </div>
                     <div>
@@ -615,12 +641,99 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                         type="date"
                         value={nextMaintenanceDate}
                         onChange={(e) => setNextMaintenanceDate(e.target.value)}
-                        className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
                       />
                     </div>
                   </>
                 )}
               </div>
+            </div>
+
+            {/* Foto Aset (Opsional - Simpan ke Google Drive) */}
+            <div className="rounded-2xl border border-blue-100 bg-blue-50/35 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800">
+                  Foto Aset (Otomatis Disimpan ke Google Drive)
+                </span>
+                {photoDataUrl ? (
+                  <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                    1 foto siap dikirim ke Drive
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-slate-500">Opsional</span>
+                )}
+              </div>
+
+              {photoDataUrl ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative h-20 w-24 overflow-hidden rounded-xl border border-slate-200 bg-white shrink-0">
+                    <img
+                      src={photoDataUrl}
+                      alt="Pratinjau foto barang"
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPhotoDataUrl(null)}
+                      className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-md bg-slate-900/75 text-white hover:bg-slate-900"
+                      aria-label="Hapus foto barang"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <Camera className="h-3.5 w-3.5 text-[#00529B]" />
+                      <span>Kamera</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={photoBusy}
+                        onChange={handlePhotoChange}
+                        className="hidden"
+                      />
+                    </label>
+                    <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-3.5 w-3.5 text-[#00529B]" />
+                      <span>Galeri</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={photoBusy}
+                        onChange={handlePhotoChange}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-blue-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-[#00529B] hover:bg-blue-50/50 transition-colors">
+                    <Camera className="h-4 w-4 text-[#00529B]" />
+                    <span>{photoBusy ? 'Memproses...' : 'Ambil Kamera'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={photoBusy}
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-blue-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-[#00529B] hover:bg-blue-50/50 transition-colors">
+                    <ImagePlus className="h-4 w-4 text-[#00529B]" />
+                    <span>{photoBusy ? 'Memproses...' : 'Pilih dari Galeri'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={photoBusy}
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              )}
             </div>
 
             <div>
@@ -632,7 +745,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Keterangan singkat..."
-                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
               />
             </div>
 
@@ -647,8 +760,8 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
 
               <button
                 type="submit"
-                disabled={saving || locations.length === 0}
-                className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-amber-600 px-6 text-xs sm:text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                disabled={saving || photoBusy || locations.length === 0}
+                className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-[#00529B] px-6 text-xs sm:text-sm font-bold text-white hover:bg-[#003B73] disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" />
                 <span>
@@ -670,16 +783,25 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                     key={item.id}
                     className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                   >
-                    <div className="min-w-0">
-                      <span className="font-mono-tabular font-bold text-indigo-700 mr-2">
-                        {item.code}
-                      </span>
-                      <span className="font-semibold text-slate-900">
-                        {item.name}
-                      </span>
-                      {item.brandModel && (
-                        <span className="text-slate-500"> · {item.brandModel}</span>
+                    <div className="min-w-0 flex items-center gap-2">
+                      {item.photoDataUrl && (
+                        <img
+                          src={item.photoDataUrl}
+                          alt={item.name}
+                          className="h-7 w-7 rounded-md object-cover border border-slate-200 shrink-0"
+                        />
                       )}
+                      <div className="min-w-0">
+                        <span className="font-mono-tabular font-bold text-[#00529B] mr-2">
+                          {item.code}
+                        </span>
+                        <span className="font-semibold text-slate-900">
+                          {item.name}
+                        </span>
+                        {item.brandModel && (
+                          <span className="text-slate-500"> · {item.brandModel}</span>
+                        )}
+                      </div>
                     </div>
                     <div className="shrink-0 font-mono-tabular text-[11px] font-semibold text-slate-600">
                       {item.quantity} {item.unit}

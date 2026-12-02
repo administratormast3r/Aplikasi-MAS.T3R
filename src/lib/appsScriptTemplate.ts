@@ -13,8 +13,8 @@ import {
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v2.6
-// (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA)
+// MAS.T3R - Google Apps Script Web App v2.7
+// (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA, Drive Photo Sync)
 // =========================================================================
 // Tata Cara Memasang:
 // 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
@@ -34,7 +34,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '2.6';
+const SCRIPT_VERSION = '2.7';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
@@ -43,7 +43,9 @@ const TAB_USERS = 'Pengguna';
 const TAB_ITEM_SUMMARY = 'Rekap_Nama_Aset';
 const TAB_SERVICE_SCHEDULE = 'Jadwal_Servis';
 const REPORT_DRIVE_FOLDER = 'MAS.T3R - Laporan Terkirim';
-const MAX_CELL_CHARS = 49000;
+const DATABASE_DRIVE_FOLDER = 'MAS.T3R - Database Sekolah';
+const ASSETS_PHOTO_FOLDER = 'Foto_Aset';
+const MAX_CELL_CHARS = 250000;
 
 function jsonResponse_(obj) {
   return ContentService
@@ -332,6 +334,98 @@ function saveReportPdfToDrive_(pdfBlob) {
     // Jika izin Drive belum aktif, lanjutkan tanpa gagal
     return '';
   }
+}
+
+function getOrCreateSubFolder_(parentFolder, name) {
+  var subFolders = parentFolder.getFoldersByName(name);
+  if (subFolders.hasNext()) {
+    return subFolders.next();
+  }
+  return parentFolder.createFolder(name);
+}
+
+function uploadBase64ImageToDrive_(parentFolder, fileName, base64DataUrl, existingFileId) {
+  try {
+    if (!base64DataUrl || String(base64DataUrl).indexOf('data:image/') !== 0) {
+      return '';
+    }
+    var cleanBase64 = String(base64DataUrl).replace(/^data:[^,]+,/, '').trim();
+    if (!cleanBase64) return '';
+    var bytes = Utilities.base64Decode(cleanBase64);
+    var blob = Utilities.newBlob(bytes, 'image/jpeg', fileName + '.jpg');
+
+    if (existingFileId) {
+      try {
+        var existingFile = DriveApp.getFileById(existingFileId);
+        existingFile.setContent(blob);
+        existingFile.setName(fileName + '.jpg');
+        return existingFile.getId();
+      } catch (updateErr) {
+        // Jika file lama tidak ditemukan, buat file baru di bawah
+      }
+    }
+
+    var photoFolder = getOrCreateSubFolder_(parentFolder, ASSETS_PHOTO_FOLDER);
+    var newFile = photoFolder.createFile(blob);
+    newFile.setName(fileName + '.jpg');
+    newFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return newFile.getId();
+  } catch (err) {
+    return '';
+  }
+}
+
+function processAssetPhotosForDrive_(ss, itemRows) {
+  if (!itemRows || !Array.isArray(itemRows) || itemRows.length <= 1) {
+    return itemRows;
+  }
+  try {
+    var ssFile = DriveApp.getFileById(ss.getId());
+    var parents = ssFile.getParents();
+    var dbFolder = parents.hasNext()
+      ? parents.next()
+      : getOrCreateSubFolder_(DriveApp.getRootFolder(), DATABASE_DRIVE_FOLDER);
+
+    var headers = itemRows[0];
+    var colCode = -1;
+    var colId = -1;
+    var colDriveId = -1;
+    var colDriveLink = -1;
+    var colLocalPhoto = -1;
+
+    for (var h = 0; h < headers.length; h++) {
+      var name = String(headers[h] || '').trim().toLowerCase();
+      if (name === 'kode aset' || name === 'kode barang' || name === 'kode') colCode = h;
+      else if (name === 'id' || name === 'uid') colId = h;
+      else if (name === 'id foto drive' || name === 'drive photo id') colDriveId = h;
+      else if (name === 'link foto drive' || name === 'drive photo link') colDriveLink = h;
+      else if (name === 'foto lokal (base64)' || name === 'foto lokal' || name === 'photo base64') colLocalPhoto = h;
+    }
+
+    if (colLocalPhoto === -1) return itemRows;
+
+    for (var r = 1; r < itemRows.length; r++) {
+      var row = itemRows[r];
+      if (!row) continue;
+      var localPhoto = String(row[colLocalPhoto] || '').trim();
+      if (localPhoto && localPhoto.indexOf('data:image/') === 0) {
+        var assetCode = colCode !== -1 ? String(row[colCode] || '').trim() : '';
+        var assetId = colId !== -1 ? String(row[colId] || '').trim() : 'item-' + r;
+        var fileName = (assetCode ? assetCode : 'aset') + '-' + assetId;
+        var existingDriveId = colDriveId !== -1 ? String(row[colDriveId] || '').trim() : '';
+
+        var driveFileId = uploadBase64ImageToDrive_(dbFolder, fileName, localPhoto, existingDriveId);
+        if (driveFileId) {
+          if (colDriveId !== -1) row[colDriveId] = driveFileId;
+          if (colDriveLink !== -1) row[colDriveLink] = 'https://drive.google.com/file/d/' + driveFileId + '/view';
+          row[colLocalPhoto] = ''; // Kosongkan base64 agar spreadsheet tidak berat & data foto tersimpan aman di Google Drive
+        }
+      }
+    }
+  } catch (driveSyncErr) {
+    // Jika izin Drive belum aktif, biarkan baris data tetap terkirim tanpa gagal
+  }
+  return itemRows;
 }
 
 // Opsional untuk pengguna Google AppSheet: pasang Installable Trigger "On change"
@@ -803,6 +897,11 @@ function doPost(e) {
         // Abaikan jika gagal mengubah nama spreadsheet
       }
 
+      // Proses foto base64 lokal untuk diunggah otomatis ke Google Drive (subfolder Foto_Aset)
+      var processedItemRows = Array.isArray(body.itemRows)
+        ? processAssetPhotosForDrive_(ss, body.itemRows)
+        : [];
+
       // Tulis tab Pengguna terlebih dahulu agar selalu tersimpan cepat sebelum data aset/gambar besar
       var usersWrittenCount = Array.isArray(body.userRows)
         ? writeRows_(ss, TAB_USERS, body.userRows)
@@ -810,7 +909,7 @@ function doPost(e) {
       var counts = {
         users: usersWrittenCount,
         rooms: Array.isArray(body.roomRows) ? writeRows_(ss, TAB_ROOMS, body.roomRows) : 0,
-        items: Array.isArray(body.itemRows) ? writeRows_(ss, TAB_ITEMS, body.itemRows) : 0,
+        items: processedItemRows.length > 0 ? writeRows_(ss, TAB_ITEMS, processedItemRows) : 0,
         logs: Array.isArray(body.logRows) ? writeRows_(ss, TAB_LOGS, body.logRows) : 0,
         settings: Array.isArray(body.settingsRows) ? writeRows_(ss, TAB_SETTINGS, body.settingsRows) : 0,
         itemNameSummary: Array.isArray(body.itemNameSummaryRows)

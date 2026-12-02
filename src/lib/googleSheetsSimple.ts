@@ -102,7 +102,7 @@ export function buildSpreadsheetRows(payload: {
         : '',
       i.createdAt,
       i.updatedAt,
-      i.photoDataUrl && i.photoDataUrl.length <= 48000 ? i.photoDataUrl : '',
+      i.photoDataUrl && i.photoDataUrl.length <= 140000 ? i.photoDataUrl : '',
       i.isLegacyAsset ? 'Ya' : 'Tidak',
       locationNameMap.get(i.locationId) ?? '',
     ]),

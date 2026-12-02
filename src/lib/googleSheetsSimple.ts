@@ -1,4 +1,6 @@
 import {
+  ActivityCategory,
+  ActivityLog,
   AppSettings,
   InventoryItem,
   ItemCategory,
@@ -94,6 +96,7 @@ export function buildSpreadsheetRows(payload: {
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
   users?: StoredUserRecord[];
+  activityLogs?: ActivityLog[];
 }) {
   const roomRows: (string | number)[][] = [
     [
@@ -318,7 +321,38 @@ export function buildSpreadsheetRows(payload: {
     ]),
   ];
 
-  return { roomRows, itemRows, logRows, settingsRows, userRows };
+  const sortedActivities = [...(payload.activityLogs ?? [])]
+    .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+    .slice(0, 2500);
+
+  const activityRows: (string | number)[][] = [
+    [
+      'ID',
+      'Waktu',
+      'Pengguna',
+      'Role',
+      'Kategori',
+      'Aksi',
+      'Jenis Objek',
+      'Nama Target',
+      'ID Target',
+      'Detail Aktivitas',
+    ],
+    ...sortedActivities.map((act) => [
+      String(act.id ?? '').trim(),
+      String(act.timestamp ?? '').trim(),
+      String(act.userName ?? '').trim(),
+      String(act.userRole ?? 'admin').trim(),
+      String(act.category ?? 'settings').trim(),
+      String(act.action ?? '').trim(),
+      String(act.targetType ?? '').trim(),
+      String(act.targetName ?? '').trim(),
+      String(act.targetId ?? '').trim(),
+      String(act.details ?? '').trim(),
+    ]),
+  ];
+
+  return { roomRows, itemRows, logRows, settingsRows, userRows, activityRows };
 }
 
 export function buildSpreadsheetSummaryTabs(payload: {
@@ -541,19 +575,121 @@ export function parseUsersRows(userRows: string[][]): StoredUserRecord[] {
   return out;
 }
 
+const VALID_ACTIVITY_CATEGORIES: ActivityCategory[] = [
+  'auth',
+  'item',
+  'room',
+  'maintenance',
+  'checklist',
+  'report',
+  'backup',
+  'sync',
+  'settings',
+  'user',
+];
+
+function normalizeActivityCategory(raw: unknown): ActivityCategory {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if ((VALID_ACTIVITY_CATEGORIES as string[]).includes(s)) {
+    return s as ActivityCategory;
+  }
+  if (s.includes('login') || s.includes('auth') || s.includes('akun')) return 'auth';
+  if (s.includes('ruang') || s.includes('room') || s.includes('lokasi')) return 'room';
+  if (s.includes('rawat') || s.includes('servis') || s.includes('maint')) return 'maintenance';
+  if (s.includes('check') || s.includes('bersih')) return 'checklist';
+  if (s.includes('lapor') || s.includes('report') || s.includes('pdf')) return 'report';
+  if (s.includes('backup') || s.includes('cadang') || s.includes('pulih')) return 'backup';
+  if (s.includes('sync') || s.includes('sheet') || s.includes('sinkron')) return 'sync';
+  if (s.includes('user') || s.includes('pengguna')) return 'user';
+  if (s.includes('aset') || s.includes('item') || s.includes('barang')) return 'item';
+  return 'settings';
+}
+
+export function parseActivityLogsRows(activityRows: string[][]): ActivityLog[] {
+  if (activityRows.length <= 1) return [];
+  const headers = activityRows[0].map((h) => String(h ?? '').trim().toLowerCase());
+  const findCol = (candidates: string[], exclude: string[] = []) => {
+    for (const c of candidates) {
+      const idx = headers.findIndex((h) => h === c);
+      if (idx !== -1) return idx;
+    }
+    for (const c of candidates) {
+      const idx = headers.findIndex(
+        (h) => h.includes(c) && !exclude.some((ex) => h.includes(ex))
+      );
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const colId = findCol(['id', 'uid'], ['target']);
+  const colTime = findCol(['waktu', 'timestamp', 'tanggal', 'created']);
+  const colUser = findCol(['pengguna', 'user', 'pelaku', 'nama pengguna']);
+  const colRole = findCol(['role', 'peran', 'jabatan']);
+  const colCat = findCol(['kategori', 'category']);
+  const colAction = findCol(['aksi', 'action', 'aktivitas']);
+  const colTargetType = findCol(['jenis objek', 'target type', 'jenis']);
+  const colTargetName = findCol(['nama target', 'target name']);
+  const colTargetId = findCol(['id target', 'target id']);
+  const colDetails = findCol(['detail aktivitas', 'detail', 'keterangan', 'catatan']);
+
+  const now = new Date().toISOString();
+  const parsed: ActivityLog[] = [];
+
+  for (let i = 1; i < activityRows.length; i++) {
+    const r = activityRows[i];
+    if (!r || r.every((c) => !String(c ?? '').trim())) continue;
+
+    const action = String((colAction !== -1 ? r[colAction] : r[5]) || '').trim();
+    const details = String((colDetails !== -1 ? r[colDetails] : r[9]) || '').trim();
+    if (!action && !details) continue;
+
+    const rawId = colId !== -1 ? String(r[colId] ?? '').trim() : String(r[0] ?? '').trim();
+    const timestamp =
+      String((colTime !== -1 ? r[colTime] : r[1]) || '').trim() || now;
+    const userName =
+      String((colUser !== -1 ? r[colUser] : r[2]) || '').trim() || 'Sistem';
+    const userRole = normalizeUserRole(colRole !== -1 ? r[colRole] : r[3]);
+    const category = normalizeActivityCategory(colCat !== -1 ? r[colCat] : r[4]);
+    const targetType = String((colTargetType !== -1 ? r[colTargetType] : r[6]) || '').trim();
+    const targetName = String((colTargetName !== -1 ? r[colTargetName] : r[7]) || '').trim();
+    const targetId = String((colTargetId !== -1 ? r[colTargetId] : r[8]) || '').trim();
+
+    parsed.push({
+      id: rawId || generateId('act') || `act-${i}`,
+      timestamp,
+      userId: userName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) || 'system',
+      userName,
+      userRole,
+      category,
+      action: action || 'Aktivitas Sistem',
+      targetType: targetType || undefined,
+      targetId: targetId || undefined,
+      targetName: targetName || undefined,
+      details: details || action,
+    });
+  }
+
+  return dedupeById(parsed).sort((a, b) =>
+    (b.timestamp || '').localeCompare(a.timestamp || '')
+  );
+}
+
 export function parseTableData(
   roomRows: string[][],
   itemRows: string[][],
   logRows: string[][],
   settingsRows: string[][],
   currentItems: InventoryItem[],
-  userRows: string[][] = []
+  userRows: string[][] = [],
+  activityRows: string[][] = []
 ): {
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
+  activityLogs: ActivityLog[];
 } {
   const localItemMap = new Map(currentItems.map((i) => [i.id, i]));
   const now = new Date().toISOString();
@@ -1031,8 +1167,9 @@ export function parseTableData(
   }
 
   const users = parseUsersRows(userRows);
+  const activityLogs = parseActivityLogsRows(activityRows);
 
-  return { locations, items, maintenanceLogs, settingsPatch, users };
+  return { locations, items, maintenanceLogs, settingsPatch, users, activityLogs };
 }
 
 function parseGvizResponse(text: string): string[][] {
@@ -1092,13 +1229,16 @@ export async function readPublicSpreadsheetById(
   maintenanceLogs: MaintenanceLog[];
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
+  activityLogs: ActivityLog[];
+  hasActivitiesTab: boolean;
 }> {
-  const [roomRows, asetRows, logRows, settingsRows, userRows] = await Promise.all([
+  const [roomRows, asetRows, logRows, settingsRows, userRows, activityRows] = await Promise.all([
     fetchPublicTab(spreadsheetId, TAB_NAMES.ROOMS),
     fetchPublicTab(spreadsheetId, TAB_NAMES.ITEMS),
     fetchPublicTab(spreadsheetId, TAB_NAMES.LOGS),
     fetchPublicTab(spreadsheetId, TAB_NAMES.SETTINGS),
     fetchPublicTab(spreadsheetId, TAB_NAMES.USERS),
+    fetchPublicTab(spreadsheetId, TAB_NAMES.ACTIVITIES),
   ]);
 
   let itemRows = asetRows;
@@ -1121,12 +1261,18 @@ export async function readPublicSpreadsheetById(
     );
   }
 
-  return parseTableData(
+  const parsed = parseTableData(
     roomRows,
     itemRows,
     logRows,
     settingsRows,
     currentItems,
-    resolvedUserRows
+    resolvedUserRows,
+    activityRows
   );
+
+  return {
+    ...parsed,
+    hasActivitiesTab: activityRows.length > 0,
+  };
 }

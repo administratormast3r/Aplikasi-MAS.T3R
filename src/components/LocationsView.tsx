@@ -67,6 +67,8 @@ interface LocationsViewProps {
   onBulkDeleteRooms?: (roomIds: string[]) => Promise<void>;
   onDownloadCleanlinessChecklist?: (room: LocationRoom) => void;
   onOpenCleanlinessChecklistModal?: () => void;
+  onOpenChecklistForSelected?: (roomIds: string[]) => void;
+  onOpenChecklistForAll?: () => void;
   recentRoomIds?: string[];
 }
 
@@ -97,6 +99,8 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
   onBulkDeleteRooms,
   onDownloadCleanlinessChecklist,
   onOpenCleanlinessChecklistModal,
+  onOpenChecklistForSelected,
+  onOpenChecklistForAll,
   recentRoomIds = [],
 }) => {
   const [search, setSearch] = useState('');
@@ -729,11 +733,21 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
                 Bersihkan Pilihan
               </button>
             )}
+
+            {onOpenChecklistForAll && locations.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenChecklistForAll}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 text-xs font-bold text-teal-800 hover:bg-teal-50 transition-colors"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                <span>Cetak Checklist Semua ({locations.length})</span>
+              </button>
+            )}
           </div>
 
           <p className="text-xs text-amber-950">
-            Centang ruangan di bawah untuk mengubah <strong>kategori</strong>,{' '}
-            <strong>lantai</strong>, <strong>PIC</strong>, atau <strong>hapus massal</strong> sekaligus.
+            Centang ruangan untuk mengubah <strong>kategori/lantai/PIC</strong>, <strong>cetak checklist terpilih/semua</strong>, atau <strong>hapus massal</strong>.
           </p>
         </div>
       )}
@@ -1328,6 +1342,28 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {onOpenChecklistForSelected && (
+                <button
+                  type="button"
+                  disabled={applyingBulk}
+                  onClick={() => onOpenChecklistForSelected(Array.from(selectedIds))}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 transition-colors whitespace-nowrap"
+                >
+                  <ClipboardCheck className="h-4 w-4 shrink-0" />
+                  <span>Checklist ({selectedIds.size})</span>
+                </button>
+              )}
+              {onOpenChecklistForAll && locations.length > 0 && (
+                <button
+                  type="button"
+                  disabled={applyingBulk}
+                  onClick={onOpenChecklistForAll}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 text-xs font-bold text-teal-900 hover:bg-teal-100 disabled:opacity-50 transition-colors whitespace-nowrap"
+                >
+                  <ClipboardCheck className="h-4 w-4 text-teal-700 shrink-0" />
+                  <span>Semua ({locations.length})</span>
+                </button>
+              )}
               {onBulkUpdateRooms && (
                 <button
                   type="button"

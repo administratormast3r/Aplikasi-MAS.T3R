@@ -34,23 +34,23 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   lokasi: {
-    title: 'Tangkapan Layar: Lokasi (Action ▾ 44px), Tabel Mode Gelap & Impor Excel Akurat',
+    title: 'Tangkapan Layar: Lokasi, Edit Massal Checklist Bulanan (28–31 Hari) & Auto-Prefix',
     caption:
-      'Seluruh aksi ruangan diringkas dalam 1 tombol Action ▾ (44px penuh di HP) dengan tabel penuh 1 layar berkontras jelas di Mode Terang maupun Mode Gelap. Impor ulang Excel memprioritaskan judul persis dan aman pasca penghapusan.',
+      'Seluruh aksi ruangan diringkas dalam 1 tombol Action ▾ (44px di HP). Melalui Edit Massal, Anda dapat langsung mencetak Form Checklist Kebersihan A4 untuk ruangan terpilih maupun semua ruangan sekaligus dengan pemilih Bulan agar kolom tanggal otomatis 28/29/30/31 hari serta Impor Excel auto-prefix konflik.',
     callouts: [
-      '[1] Bilah Cari (Nama, Kode, PIC) + Pindai QR, Grid 2-Tombol Mobile & Aksi Massal',
-      '[2] 1 Tombol "Action ▾" Terpadu + Tabel Mode Terang/Gelap Kontras Tinggi',
-      '[3] Penanda "Baru" di Baris Teratas, Impor Ulang Excel & Laci Bawah Mobile',
+      '[1] Bilah Cari + Pindai QR, Checklist Kebersihan Bulanan (28–31 Hari) & Edit Massal',
+      '[2] 1 Tombol "Action ▾" + Bilah Edit Massal: Cetak Checklist Terpilih / Semua Ruangan',
+      '[3] Penanda "Baru", Impor Excel Auto-Prefix Konflik & 11 Template Jenis Ruang Otomatis',
     ],
   },
   aset: {
-    title: 'Tangkapan Layar: Daftar Aset, Catat Servis (Header & Action ▾), Tabel Kontras & Kartu Servis',
+    title: 'Tangkapan Layar: Daftar Aset, Catat Servis, Kartu Servis & Impor Batch Auto-Prefix',
     caption:
-      'Menu Aset dilengkapi tombol "Catat Servis" di header serta opsi "Catat Servis / Perawatan" di dalam tombol Action ▾ tiap baris/kartu HP (kolom teknisi dikosongkan untuk pihak ke-3), tabel kontras tinggi, Input Cepat 3 Tahun, & impor Excel Rupiah.',
+      'Menu Aset dilengkapi tombol "Catat Servis" di header & Action ▾ tiap baris (kolom teknisi bebas diisi pihak ke-3), tabel kontras tinggi, Input Cepat 3 Tahun, serta Impor Batch Excel dengan deteksi konflik penomoran & pemberian prefix baru otomatis.',
     callouts: [
       '[1] Header: Edit Massal, Barcode T&J 121, Input Cepat, Catat Servis (Header) & Tambah Aset',
       '[2] Tabel Kontras Mode Gelap/Terang + Filter Tanggal, Nilai, Kondisi & Status Perawatan',
-      '[3] 1 Tombol "Action ▾" Terpadu (Detail, Catat Servis / Perawatan, Salin, Kartu Servis & QR)',
+      '[3] 1 Tombol "Action ▾" Terpadu + Impor Excel Deteksi Konflik Kode (Prefix Baru Otomatis)',
     ],
   },
   'qr-tj121': {
@@ -64,13 +64,13 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   spreadsheet: {
-    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Foto Google Drive & Apps Script v2.9',
+    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Foto Google Drive & Apps Script v3.0',
     caption:
-      'Kelola Database full layar mendukung interval auto-kirim bebas, Apps Script v2.9 (Aset 22 kolom, tab otomatis Rekap_Nama_Aset & Jadwal_Servis, uploadAssetPhoto & getDrivePhotos ke Drive Foto_Aset), tombol terpadu "Kirim ke Spreadsheet (+X Foto)" & "Tarik dari Spreadsheet" (ikut menarik foto Drive), deteksi versi di Cek Koneksi, dan Unduh Excel.',
+      'Kelola Database full layar mendukung interval auto-kirim bebas, Apps Script v3.0 (6 tab inti termasuk Log_Aktivitas 10 kolom, Aset 22 kolom, serta Rekap_Nama_Aset & Jadwal_Servis), tombol terpadu Kirim/Tarik beserta Foto Google Drive Foto_Aset, cek versi < v3.0, & ekspor Excel 6-Tab/8-Tab.',
     callouts: [
       '[1] Pengaturan Interval Auto-Kirim Bebas (Menit / Jam / 0 = Manual)',
-      '[2] Link Spreadsheet, Apps Script v2.9, Tombol Terpadu Kirim (+Foto) & Tarik (+Foto Drive)',
-      '[3] Unduh Excel Kosongan 5-Tab & Excel Database 7-Tab (Stabil di HP + Siap Restore)',
+      '[2] Link Spreadsheet, Apps Script v3.0 (6 Tab + Log_Aktivitas) & Tarik/Kirim Foto Drive',
+      '[3] Unduh Excel Kosongan 6-Tab & Excel Database 8-Tab (Stabil di HP + Siap Restore)',
     ],
   },
   pengaturan: {
@@ -94,13 +94,13 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   backup: {
-    title: 'Tangkapan Layar: Backup & Restore (.json, Excel 5-Tab) & Info Antrean Foto Drive',
+    title: 'Tangkapan Layar: Backup & Restore (.json / Excel 6-Tab) & Riwayat Aktivitas',
     caption:
-      'Menampilkan statistik data langsung, info status foto aset ("Siap dikirim X foto · N di Drive"), serta riwayat waktu backup terakhir antar sesi. Mendukung Restore .json maupun Excel 5-Tab (.xlsx/.XLSX) case-insensitive.',
+      'Menampilkan 5 kartu statistik data langsung termasuk Log_Aktivitas, status foto aset ("Siap dikirim X foto · N di Drive"), riwayat waktu backup antar sesi, Restore .json/.xlsx, serta panel Riwayat Aktivitas Aplikasi yang dapat dicari dan difilter.',
     callouts: [
-      '[1] Statistik Langsung Ruangan, Aset, Antrean Foto Drive & Riwayat Backup Antar Sesi',
-      '[2] Buat Backup Data Lengkap (.json) — Unduhan Biner Stabil di HP & Desktop',
-      '[3] Restore (.json / .xlsx / .XLSX Case-Insensitive, Tab Aset/Barang & Users) Timpa/Gabung',
+      '[1] Statistik 5 Kartu (Ruangan, Aset, Log Servis, Pengguna, Log_Aktivitas) & Antrean Foto',
+      '[2] Buat Backup JSON Lengkap (Termasuk Foto Asli, TTD & Seluruh Log_Aktivitas)',
+      '[3] Restore (.json / .xlsx 6-Tab) Timpa/Gabung + Pencarian Riwayat Aktivitas Aplikasi',
     ],
   },
   'detail-servis': {
@@ -124,13 +124,23 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   laporan: {
-    title: 'Tangkapan Layar: 9 Mode Laporan A4 PDF, Simpan Rekap ke Tab Sheet & WA HTTPS',
+    title: 'Tangkapan Layar: 9 Mode Laporan A4 PDF, Checklist Bulanan (28–31 Hari), Rekap Sheet & WA',
     caption:
-      'Menampilkan 9 Mode Laporan Terpadu dalam grid 3×3, PDF A4 Portrait (Normal / 1 Lembar) anti-tumpuk, tombol Simpan Rekap ke Tab Sheet (Rekap_Laporan via Apps Script v2.9 / OAuth dengan link #gid langsung), dialog konfirmasi laci bawah HP, serta proxy WA Gateway HTTPS.',
+      'Menampilkan 9 Mode Laporan Terpadu dalam grid 3×3, PDF A4 Portrait anti-tumpuk, Checklist Kebersihan A4 (satuan/terpilih/semua ruang + pemilih Bulan 28–31 hari & 11 template jenis ruang), Simpan Rekap ke Tab Sheet (Rekap_Laporan via Apps Script v3.0 / OAuth), & WA HTTPS.',
     callouts: [
-      '[1] Tombol Aksi + Grid 3×3 (9 Mode Laporan Terpadu: Semua Aset & Per Kategori, Servis, Rusak, Lama)',
-      '[2] Pilih Kolom, Tombol Unduh/Kirim + "Simpan Rekap ke Tab Sheet" (Rekap_Laporan + Verifikasi v2.9)',
+      '[1] Tombol Aksi (Rekap Ruang, Barcode T&J 121, Checklist Bulanan 28–31 Hari) + Grid 3×3',
+      '[2] Pilih Kolom, Unduh/Kirim + "Simpan Rekap ke Tab Sheet" (Apps Script v3.0 / OAuth)',
       '[3] Pratinjau Laporan Full Layar + Link Buka Tab Rekap_Laporan (#gid) & PDF A4 Anti-Tumpuk',
+    ],
+  },
+  aktivitas: {
+    title: 'Tangkapan Layar: Rekam Jejak Aktivitas (Log_Aktivitas) & Sinkron Dua Arah Spreadsheet',
+    caption:
+      'Seluruh aktivitas operasional pengguna terekam otomatis ke IndexedDB lokal (v3), dapat dicari dan disaring per kategori di menu Backup & Restore, serta tersinkron dua arah ke tab Log_Aktivitas (10 kolom) di Google Spreadsheet via Apps Script v3.0 maupun Excel 6-Tab.',
+    callouts: [
+      '[1] Pencatatan Otomatis: Login, Aset, Ruangan, Checklist, Perawatan, Laporan, Pengaturan & Backup',
+      '[2] Filter Kategori & Pencarian Cepat Riwayat Aktivitas di Menu Backup & Restore',
+      '[3] Sinkronisasi 2 Arah Tab Log_Aktivitas (10 Kolom, 2.500 Baris) Apps Script v3.0 & Excel',
     ],
   },
 };
@@ -364,7 +374,7 @@ export async function renderGuideChapterScreenshot(
     ctx.font = '500 10.5px Inter, system-ui, sans-serif';
     ctx.fillText(APP_EXPANSION, cardX + 42, cardY + 150);
     ctx.fillText('Mendukung label QR Tom & Jerry 121, simpan foto Drive,', cardX + 42, cardY + 168);
-    ctx.fillText('jadwal servis 3 tahun, laporan A4 & Spreadsheet v2.9.', cardX + 42, cardY + 185);
+    ctx.fillText('checklist bulanan, Log_Aktivitas & Spreadsheet v3.0.', cardX + 42, cardY + 185);
     ctx.fillStyle = '#93c5fd';
     ctx.font = '600 10.5px Inter, system-ui, sans-serif';
     ctx.fillText(`Instansi aktif: ${displaySchool}`, cardX + 42, cardY + 212);
@@ -545,6 +555,8 @@ export async function renderGuideChapterScreenshot(
       ? 'aset'
       : sectionId === 'pejabat-ttd'
       ? 'signatures'
+      : sectionId === 'aktivitas'
+      ? 'backup'
       : sectionId;
   APP_SIDEBAR_MENUS.forEach((m, idx) => {
     const my = sbY + 172 + idx * 27;
@@ -934,29 +946,29 @@ export async function renderGuideChapterScreenshot(
     drawButton(ctx, mcX + mcW - 104, tY + 216, 88, 24, 'Hal 1 / 2 ›', '#ffffff', '#d97706', '#fde68a', 10);
     drawBadge(ctx, mcX + mcW - 220, tY + 214, '3');
 
-    // Mobile HP Card + Exact Header Excel Re-Upload Highlight Strip (y = 568..656, h = 88)
+    // Mobile HP Card + Checklist Massal Bulanan Highlight Strip (y = 568..656, h = 88)
     const locFootY = tY + 258;
     const halfLocW = (mcW - 12) / 2;
     roundRect(ctx, mcX, locFootY, halfLocW, 88, 11, '#fffbeb', '#fcd34d', 1.2);
     ctx.fillStyle = '#78350f';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Tampilan HP: Grid 2-Tombol, Kartu Vertikal & Action ▾ 44px', mcX + 14, locFootY + 20);
+    ctx.fillText('Edit Massal: Checklist Terpilih / Semua Ruangan & Aksi HP', mcX + 14, locFootY + 20);
     ctx.fillStyle = '#92400e';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Tombol atas rapi 2 kolom, tiap kartu menampilkan Action ▾ penuh lebar (44px) & laci bawah.', mcX + 14, locFootY + 37);
-    drawButton(ctx, mcX + 14, locFootY + 49, 134, 28, 'Action ▾ (44px HP)', '#d97706', '#ffffff', undefined, 9.5);
-    drawButton(ctx, mcX + 156, locFootY + 49, 134, 28, 'Aksi Massal (Laci)', '#ffffff', '#78350f', '#f59e0b', 9.5);
+    ctx.fillText('Centang beberapa ruang lalu cetak Checklist Terpilih atau langsung cetak Semua Ruangan.', mcX + 14, locFootY + 37);
+    drawButton(ctx, mcX + 14, locFootY + 49, 138, 28, 'Checklist Terpilih (3)', '#0d9488', '#ffffff', undefined, 9.5);
+    drawButton(ctx, mcX + 160, locFootY + 49, 148, 28, 'Cetak Semua Ruang (18)', '#f0fdfa', '#115e59', '#5eead4', 9.5);
 
     const exLocX = mcX + halfLocW + 12;
     roundRect(ctx, exLocX, locFootY, halfLocW, 88, 11, '#eff6ff', '#bfdbfe', 1.2);
     ctx.fillStyle = '#003B73';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Impor Ulang Excel (.xlsx) Bersih & Akurat', exLocX + 14, locFootY + 20);
+    ctx.fillText('Pemilih Bulan (28–31 Hari), 11 Template & Impor Auto-Prefix', exLocX + 14, locFootY + 20);
     ctx.fillStyle = '#00529B';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Prioritas judul kolom persis ("Nama Ruangan" & "Kode Ruangan" ≠ "ID Ruangan").', exLocX + 14, locFootY + 40);
-    ctx.fillText('• Cek duplikat hanya membandingkan ke daftar ruangan aktif (aman upload ulang pasca hapus).', exLocX + 14, locFootY + 58);
-    ctx.fillText('• Counter kode otomatis mengikuti nomor tertinggi tersisa saat ruangan dihapus.', exLocX + 14, locFootY + 75);
+    ctx.fillText('• Pilih Bulan (Feb 28/29, 30, atau 31 hr): Tabel 2 otomatis menyesuaikan lebar 182 mm.', exLocX + 14, locFootY + 40);
+    ctx.fillText('• 11 Template jenis ruang (Kelas, Lab, UKS, Toilet, dll.) aktif otomatis pada cetak massal.', exLocX + 14, locFootY + 58);
+    ctx.fillText('• Impor Excel deteksi konflik kode otomatis (R -> R-IMP) & counter turun saat hapus.', exLocX + 14, locFootY + 75);
   } else if (sectionId === 'aset') {
     // Top Search Bar
     roundRect(ctx, mcX, bodyY, mcW, 58, 11, '#ffffff', '#e2e8f0', 1.1);
@@ -1115,12 +1127,12 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, exAstX, astFootY, halfAstW, 84, 11, '#ecfdf5', '#6ee7b7', 1.2);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Mode Gelap Kontras Tinggi, Kartu Servis & Excel Rupiah Presisi', exAstX + 14, astFootY + 20);
+    ctx.fillText('Impor Batch Auto-Prefix Konflik, Kartu Servis & Mode Gelap', exAstX + 14, astFootY + 20);
     ctx.fillStyle = '#047857';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Tabel Daftar Aset tampil kontras nyaman di Mode Terang & Gelap (tanpa baris putih silau).', exAstX + 14, astFootY + 40);
-    ctx.fillText('• Format "Rp 1.500.000,-" dibaca persis, kolom "Ruangan" prioritas, & Ruangan Cadangan otomatis.', exAstX + 14, astFootY + 57);
-    ctx.fillText('• Cetak Kartu Servis PDF A4 & foto aset otomatis disimpan ke Google Drive (Foto_Aset).', exAstX + 14, astFootY + 73);
+    ctx.fillText('• Konflik kode saat impor Excel otomatis diberi prefix baru (misal INV-SKL-IMP) + pratinjau.', exAstX + 14, astFootY + 40);
+    ctx.fillText('• Format "Rp 1.500.000,-" dibaca persis, kolom "Ruangan" prioritas & Ruangan Cadangan otomatis.', exAstX + 14, astFootY + 57);
+    ctx.fillText('• Tabel kontras nyaman di Mode Terang/Gelap, Kartu Servis A4 & Foto Drive (Foto_Aset).', exAstX + 14, astFootY + 73);
   } else if (sectionId === 'qr-tj121') {
     roundRect(ctx, mcX, bodyY, mcW, 474, 13, '#ffffff', '#cbd5e1', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1211,11 +1223,11 @@ export async function renderGuideChapterScreenshot(
     });
     drawBadge(ctx, mcX + 28, bodyY + 34, '1');
 
-    // Link & Apps Script v2.9 Card (Unified Drive Photo Sync + Pull)
+    // Link & Apps Script v3.0 Card (Unified Drive Photo Sync + Log_Aktivitas + Pull)
     roundRect(ctx, mcX + 18, bodyY + 140, mcW - 36, 198, 11, '#eff6ff', '#bfdbfe', 1.2);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
-    ctx.fillText('1. Link Google Spreadsheet MAS.T3R & 2. URL Apps Script Web App v2.9', mcX + 34, bodyY + 160);
+    ctx.fillText('1. Link Google Spreadsheet MAS.T3R & 2. URL Apps Script Web App v3.0', mcX + 34, bodyY + 160);
     roundRect(ctx, mcX + 34, bodyY + 168, mcW - 208, 26, 8, '#ffffff', '#cbd5e1', 1);
     ctx.fillStyle = '#475569';
     ctx.font = '500 10px monospace';
@@ -1225,7 +1237,7 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX + 34, bodyY + 201, mcW - 208, 26, 8, '#ffffff', '#93c5fd', 1);
     ctx.fillStyle = '#475569';
     ctx.font = '500 10px monospace';
-    ctx.fillText('https://script.google.com/macros/s/.../exec  (v2.9 + upload & tarik foto Drive)', mcX + 44, bodyY + 218);
+    ctx.fillText('https://script.google.com/macros/s/.../exec  (v3.0 + Log_Aktivitas & Drive)', mcX + 44, bodyY + 218);
     drawButton(ctx, mcX + mcW - 164, bodyY + 201, 128, 26, 'Simpan URL Script', '#eff6ff', '#003B73', '#bfdbfe', 10);
 
     drawButton(ctx, mcX + 34, bodyY + 236, 236, 30, 'Kirim ke Spreadsheet (+2 Foto)', '#00529B', '#ffffff', undefined, 10);
@@ -1235,20 +1247,20 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX + 34, bodyY + 275, mcW - 70, 50, 8, '#ecfdf5', '#6ee7b7', 1);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('✓ Koneksi Apps Script (v2.9) aktif! · Siap dikirim: 2 foto ke Drive (14 di Drive Foto_Aset).', mcX + 46, bodyY + 296);
+    ctx.fillText('✓ Koneksi Apps Script (v3.0) aktif! · 6 Tab Inti + Log_Aktivitas · Siap kirim 2 foto ke Drive.', mcX + 46, bodyY + 296);
     ctx.fillStyle = '#047857';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Kirim gabung data + foto Drive · Tarik juga mengunduh foto dari Drive Foto_Aset · Peringatan jika < v2.9', mcX + 46, bodyY + 314);
+    ctx.fillText('Kirim gabung data + foto Drive + Log_Aktivitas · Tarik ikut mengunduh Log_Aktivitas & foto · Peringatan < v3.0', mcX + 46, bodyY + 314);
     drawBadge(ctx, mcX + 28, bodyY + 140, '2');
 
     // Excel Kosongan & Database Card
     roundRect(ctx, mcX + 18, bodyY + 346, mcW - 36, 118, 11, '#ecfdf5', '#a7f3d0', 1.2);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Unduh File Excel Database (7-Tab) & Kosongan 5-Tab (.xlsx) — MAS.T3R', mcX + 34, bodyY + 368);
+    ctx.fillText('Unduh File Excel Database (8-Tab) & Kosongan 6-Tab (.xlsx) — MAS.T3R', mcX + 34, bodyY + 368);
     ctx.fillStyle = '#334155';
     ctx.font = '500 10px Inter, system-ui, sans-serif';
-    ctx.fillText('• Excel Database berisi 5 tab inti + Rekap_Nama_Aset & Jadwal_Servis dengan format Teks (@) menjaga angka 0 & Kode.', mcX + 34, bodyY + 390);
+    ctx.fillText('• Excel Database berisi 6 tab inti (termasuk Log_Aktivitas) + Rekap_Nama_Aset & Jadwal_Servis berformat Teks (@).', mcX + 34, bodyY + 390);
     drawButton(ctx, mcX + 34, bodyY + 410, 200, 34, 'Unduh Excel Kosongan', '#ffffff', '#065f46', '#6ee7b7', 10.5);
     drawButton(ctx, mcX + 244, bodyY + 410, 212, 34, 'Unduh Excel Database (.xlsx)', '#059669', '#ffffff', undefined, 10.5);
     drawBadge(ctx, mcX + 28, bodyY + 346, '3');
@@ -1258,7 +1270,7 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, spFootY, mcW, 58, 11, '#eff6ff', '#93c5fd', 1.2);
     ctx.fillStyle = '#003B73';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Apps Script v2.9, Sinkron Foto Drive Terpadu (Kirim & Tarik) & AppSheet Otomatis', mcX + 14, spFootY + 21);
+    ctx.fillText('Apps Script v3.0, Sinkron 2 Arah Log_Aktivitas & Foto Drive + AppSheet Otomatis', mcX + 14, spFootY + 21);
     ctx.fillStyle = '#00529B';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
     ctx.fillText('• Saat memperbarui script lama: Terapkan -> Kelola deployment -> Edit -> Versi baru. · • Trigger onSpreadsheetChangeForAppSheet.', mcX + 14, spFootY + 42);
@@ -1437,25 +1449,26 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, bodyY, mcW, 156, 13, '#f0f9ff', '#bae6fd', 1.2);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 15.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Backup & Restore Data Inventaris (.json & Pulihkan Excel 5-Tab .xlsx)', mcX + 16, bodyY + 28);
+    ctx.fillText('Backup & Restore Data (.json / Excel 6-Tab) & Riwayat Aktivitas', mcX + 16, bodyY + 28);
     drawButton(ctx, mcX + mcW - 234, bodyY + 10, 218, 28, '14 foto tersimpan di Drive', '#ecfdf5', '#065f46', '#6ee7b7', 10);
 
     const stats = [
       { label: 'Ruangan', val: '18', bg: '#fffbeb', bd: '#fde68a' },
       { label: 'Aset', val: '142', bg: '#eff6ff', bd: '#bfdbfe' },
-      { label: 'Foto Drive', val: 'Siap dikirim 2 foto', bg: '#fffbeb', bd: '#fcd34d' },
-      { label: 'Estimasi File', val: '1.2 MB', bg: '#ecfdf5', bd: '#a7f3d0' },
+      { label: 'Log Servis', val: '24', bg: '#f5f3ff', bd: '#ddd6fe' },
+      { label: 'Aktivitas', val: '128', bg: '#ecfdf5', bd: '#a7f3d0' },
+      { label: 'Estimasi File', val: '1.2 MB', bg: '#ffffff', bd: '#bae6fd' },
     ];
-    const sw = (mcW - 68) / 4;
+    const sw = (mcW - 80) / 5;
     stats.forEach((s, i) => {
       const sx = mcX + 16 + i * (sw + 12);
       roundRect(ctx, sx, bodyY + 50, sw, 82, 10, s.bg, s.bd, 1.1);
       ctx.fillStyle = '#475569';
-      ctx.font = '600 11.5px Inter, system-ui, sans-serif';
-      ctx.fillText(s.label, sx + 14, bodyY + 74);
+      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      ctx.fillText(s.label, sx + 12, bodyY + 74);
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 19px Inter, system-ui, sans-serif';
-      ctx.fillText(s.val, sx + 14, bodyY + 106);
+      ctx.font = 'bold 18px Inter, system-ui, sans-serif';
+      ctx.fillText(s.val, sx + 12, bodyY + 106);
     });
     drawBadge(ctx, mcX + 18, bodyY + 48, '1');
 
@@ -1466,9 +1479,9 @@ export async function renderGuideChapterScreenshot(
     ctx.fillText('1. Buat Backup Data Lengkap (.json)', mcX + 18, bodyY + 204);
     ctx.fillStyle = '#475569';
     ctx.font = '500 11px Inter, system-ui, sans-serif';
-    ctx.fillText('• Backup .json: ruangan, aset, foto penuh, TTD & akun (+WA)', mcX + 18, bodyY + 236);
+    ctx.fillText('• Backup .json: ruangan, aset, foto penuh, TTD, akun & Log_Aktivitas', mcX + 18, bodyY + 236);
     ctx.fillText('• Riwayat waktu backup terakhir tersimpan permanen antar sesi', mcX + 18, bodyY + 258);
-    ctx.fillText('• Ekspor Excel 5-Tab tersedia di Pengaturan → Kelola Database', mcX + 18, bodyY + 280);
+    ctx.fillText('• Ekspor Excel 6-Tab/8-Tab tersedia di Kelola Database', mcX + 18, bodyY + 280);
     roundRect(ctx, mcX + 18, bodyY + 300, cW - 36, 36, 8, '#ffffff', '#7dd3fc', 1);
     ctx.fillStyle = '#0369a1';
     ctx.font = 'bold 10px Inter, system-ui, sans-serif';
@@ -1484,22 +1497,22 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, rX + 18, bodyY + 232, cW - 36, 120, 11, '#fffbeb', '#f59e0b', 1.2);
     ctx.fillStyle = '#92400e';
     ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Pilih File Backup (.json) atau Excel 5-Tab (.xlsx/.XLSX)', rX + 42, bodyY + 294);
+    ctx.fillText('Pilih File Backup (.json) atau Excel 6-Tab (.xlsx/.XLSX)', rX + 42, bodyY + 294);
     ctx.fillStyle = '#475569';
     ctx.font = '500 11px Inter, system-ui, sans-serif';
     ctx.fillText('Pilih Mode: Timpa Semua Data atau Gabung (Merge)', rX + 18, bodyY + 398);
     drawBadge(ctx, rX + 18, bodyY + 170, '3');
 
-    // Bottom case-insensitive restore & mobile stable download strip (y = 592..656, h = 64)
+    // Bottom Log_Aktivitas & case-insensitive restore strip (y = 592..656, h = 64)
     const bkFootY = bodyY + 476;
     roundRect(ctx, mcX, bkFootY, mcW, 64, 11, '#f0f9ff', '#7dd3fc', 1.2);
     ctx.fillStyle = '#0c4a6e';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Deteksi Case-Insensitive & Simpan Cadangan Stabil di HP', mcX + 14, bkFootY + 22);
+    ctx.fillText('Riwayat Aktivitas Aplikasi (Log_Aktivitas) & Restore Aman Case-Insensitive', mcX + 14, bkFootY + 22);
     ctx.fillStyle = '#0369a1';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Restore mendeteksi ekstensi .json, .xlsx, dan .XLSX (huruf besar/kecil) serta variasi nama tab Excel ("Aset"/"Barang", "Users").', mcX + 14, bkFootY + 40);
-    ctx.fillText('• Pengunduhan file JSON & Excel berjalan stabil pada perangkat seluler maupun desktop tanpa terpotong.', mcX + 14, bkFootY + 55);
+    ctx.fillText('• Panel Riwayat Aktivitas di bawah halaman memuat pencarian & filter 10 kategori untuk jejak tindakan pengguna.', mcX + 14, bkFootY + 40);
+    ctx.fillText('• Restore mendeteksi .json/.xlsx/.XLSX termasuk tab Log_Aktivitas serta menjaga log lokal pada backup versi lama.', mcX + 14, bkFootY + 55);
   } else if (sectionId === 'laporan') {
     roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#ddd6fe', 1.2);
 
@@ -1642,19 +1655,19 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX + 26, bodyY + 414, mcW - 52, 39, 9, '#f5f3ff', '#7c3aed', 1.3);
     ctx.fillStyle = '#4c1d95';
     ctx.font = 'bold 10px Inter, system-ui, sans-serif';
-    ctx.fillText('Konfirmasi & Verifikasi: Simpan Rekap_Laporan memvalidasi Apps Script v2.9 / OAuth + tautan #gid tab.', mcX + 40, bodyY + 437);
+    ctx.fillText('Konfirmasi & Verifikasi: Simpan Rekap_Laporan memvalidasi Apps Script v3.0 / OAuth + tautan #gid tab.', mcX + 40, bodyY + 437);
     drawButton(ctx, mcX + mcW - 210, bodyY + 422, 74, 24, 'Batal', '#ffffff', '#475569', '#cbd5e1', 9.5);
     drawButton(ctx, mcX + mcW - 128, bodyY + 422, 94, 24, 'Ya, Simpan', '#00529B', '#ffffff', undefined, 9.5);
 
-    // Bottom mobile bottom-sheet confirmation & HTTPS WA proxy validation strip
+    // Bottom mobile bottom-sheet confirmation & checklist/HTTPS WA proxy strip
     const repFootY = bodyY + 482;
     roundRect(ctx, mcX, repFootY, mcW, 58, 11, '#f5f3ff', '#c4b5fd', 1.2);
     ctx.fillStyle = '#4c1d95';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('PDF A4 Anti-Tumpuk, Tab Rekap_Laporan Terverifikasi & Validasi WA Gateway HTTPS', mcX + 14, repFootY + 21);
+    ctx.fillText('PDF A4 Anti-Tumpuk, Checklist Bulanan (28–31 Hari) & Tab Rekap_Laporan', mcX + 14, repFootY + 21);
     ctx.fillStyle = '#5b21b6';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Simpan Rekap ke Tab Sheet otomatis mendeteksi skrip versi lama & memberi link #gid tab.   ·   • Kop, tabel & 3 TTD PDF anti-tumpuk.', mcX + 14, repFootY + 42);
+    ctx.fillText('• Form Checklist A4 (satuan/terpilih/semua ruang + pilih Bulan 28–31 hr) & Simpan Rekap_Laporan (#gid).   ·   • Kop, tabel & 3 TTD anti-tumpuk.', mcX + 14, repFootY + 42);
   } else if (sectionId === 'detail-servis') {
     roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#bfdbfe', 1.2);
 
@@ -1896,6 +1909,137 @@ export async function renderGuideChapterScreenshot(
     ctx.fillStyle = '#00529B';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
     ctx.fillText('• Setiap pejabat bisa memakai jenis TTD berbeda.   ·   • Barcode TTD tersimpan di Backup JSON dan ikut tampil rapi di semua 9 mode laporan PDF.', mcX + 14, ttdFootY + 42);
+  } else if (sectionId === 'aktivitas') {
+    roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#a7f3d0', 1.2);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mcX + 1, bodyY + 1, mcW - 2, 58, [12, 12, 0, 0]);
+    ctx.fillStyle = '#ecfdf5';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 14.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Riwayat Aktivitas Aplikasi (Log_Aktivitas) & Sinkron 2 Arah Spreadsheet', mcX + 16, bodyY + 24);
+    ctx.fillStyle = '#047857';
+    ctx.font = '500 10px Inter, system-ui, sans-serif';
+    ctx.fillText('Tersimpan di IndexedDB v3 lokal · Disinkronkan ke Tab Log_Aktivitas (10 Kolom) Apps Script v3.0 & Excel 6-Tab', mcX + 16, bodyY + 42);
+    drawButton(ctx, mcX + mcW - 196, bodyY + 14, 180, 28, '128 Aktivitas Tersimpan', '#059669', '#ffffff', undefined, 10);
+
+    // Search + Filter Category Chips
+    roundRect(ctx, mcX + 16, bodyY + 68, mcW - 32, 32, 8, '#f8fafc', '#cbd5e1', 1);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 10.5px Inter, system-ui, sans-serif';
+    ctx.fillText('🔍  Cari aktivitas berdasarkan pengguna, aksi, target ruangan/aset, atau detail...', mcX + 28, bodyY + 88);
+    drawBadge(ctx, mcX + 24, bodyY + 66, '1');
+
+    const cats = ['Semua', 'Akses', 'Aset', 'Ruangan', 'Checklist', 'Perawatan', 'Laporan', 'Pengguna', 'Backup', 'Sinkronisasi'];
+    cats.forEach((cat, idx) => {
+      const cx = mcX + 16 + idx * 89;
+      drawButton(
+        ctx,
+        cx,
+        bodyY + 108,
+        83,
+        24,
+        cat,
+        idx === 0 || idx === 4 ? '#00529B' : '#f1f5f9',
+        idx === 0 || idx === 4 ? '#ffffff' : '#475569',
+        idx === 0 || idx === 4 ? undefined : '#cbd5e1',
+        9.2
+      );
+    });
+    drawBadge(ctx, mcX + 16 + 4 * 89 + 41, bodyY + 108, '2');
+
+    // Activity Rows
+    const acts = [
+      {
+        cat: 'Checklist',
+        catBg: '#ccfbf1',
+        catFg: '#0f766e',
+        action: 'Cetak Checklist Kebersihan Massal',
+        target: '18 Ruangan · Desember 2026',
+        detail: 'Mengunduh PDF A4 Checklist Kebersihan (Semua Ruangan, 31 kolom tanggal) dengan template otomatis per jenis ruang.',
+        actor: 'Antonius Seno · Admin · 10:24',
+      },
+      {
+        cat: 'Aset',
+        catBg: '#e0e7ff',
+        catFg: '#3730a3',
+        action: 'Impor Batch Excel Aset (Auto-Prefix)',
+        target: '24 Aset Baru',
+        detail: '2 kode bentrok otomatis diberi prefix baru INV-SKL-IMP agar bebas tabrakan nomor di database lokal.',
+        actor: 'Sari Wijaya · WKS · 09:50',
+      },
+      {
+        cat: 'Laporan',
+        catBg: '#ede9fe',
+        catFg: '#5b21b6',
+        action: 'Simpan Rekap ke Tab Sheet',
+        target: 'Rekap_Laporan (#gid)',
+        detail: 'Menulis rekap Laporan Per Ruangan ke tab Rekap_Laporan via Apps Script v3.0.',
+        actor: 'Budi Santoso · Sarpras · 09:18',
+      },
+      {
+        cat: 'Sinkronisasi',
+        catBg: '#dcfce7',
+        catFg: '#166534',
+        action: 'Kirim ke Spreadsheet (+2 Foto Drive)',
+        target: 'MAS.T3R Cloud Sheet',
+        detail: 'Menyinkronkan 6 tab inti (termasuk Log_Aktivitas) + 2 tab rekap otomatis & mengunggah 2 foto ke Drive Foto_Aset.',
+        actor: 'Antonius Seno · Admin · 09:02',
+      },
+    ];
+
+    acts.forEach((a, idx) => {
+      const ay = bodyY + 144 + idx * 64;
+      roundRect(ctx, mcX + 16, ay, mcW - 32, 56, 9, idx % 2 === 0 ? '#ffffff' : '#f8fafc', '#e2e8f0', 1);
+      roundRect(ctx, mcX + 28, ay + 9, 76, 18, 5, a.catBg);
+      ctx.fillStyle = a.catFg;
+      ctx.font = 'bold 9px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.cat, mcX + 66, ay + 21);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+      ctx.fillText(a.action, mcX + 114, ay + 21);
+
+      roundRect(ctx, mcX + 332, ay + 9, 178, 18, 5, '#eff6ff', '#bfdbfe', 1);
+      ctx.fillStyle = '#00529B';
+      ctx.font = 'bold 9px Inter, system-ui, sans-serif';
+      ctx.fillText(a.target, mcX + 340, ay + 21);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(a.actor, mcX + mcW - 28, ay + 21);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+      ctx.fillText(a.detail, mcX + 28, ay + 43);
+    });
+
+    // Sync Architecture Diagram Strip inside Card
+    roundRect(ctx, mcX + 16, bodyY + 404, mcW - 32, 58, 10, '#eff6ff', '#93c5fd', 1.1);
+    ctx.fillStyle = '#003B73';
+    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+    ctx.fillText('Alur Sinkronisasi Dua Arah Tab Log_Aktivitas (10 Kolom · Maks. 2.500 Entri Terbaru)', mcX + 30, bodyY + 425);
+    ctx.fillStyle = '#00529B';
+    ctx.font = '500 9.8px Inter, system-ui, sans-serif';
+    ctx.fillText('IndexedDB v3 (activityLogs)  ⇄  Apps Script v3.0 / OAuth (Tab Log_Aktivitas)  ⇄  Backup JSON (.json) & Excel 6-Tab (.xlsx)', mcX + 30, bodyY + 445);
+    drawBadge(ctx, mcX + mcW - 36, bodyY + 404, '3');
+
+    const actFootY = bodyY + 482;
+    roundRect(ctx, mcX, actFootY, mcW, 58, 11, '#ecfdf5', '#6ee7b7', 1.2);
+    ctx.fillStyle = '#065f46';
+    ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Tahan Offline, Bebas Duplikasi ID & Siap Tarik Ulang Lintas Perangkat', mcX + 14, actFootY + 21);
+    ctx.fillStyle = '#047857';
+    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+    ctx.fillText('• Menarik data dari Spreadsheet menggabungkan Log_Aktivitas cloud & lokal tanpa kehilangan riwayat.   ·   • Tidak memicu loop auto-sync.', mcX + 14, actFootY + 42);
   }
 
   return canvas.toDataURL('image/png');

@@ -18,6 +18,8 @@ import {
   Unlink,
 } from 'lucide-react';
 import {
+  ActivityCategory,
+  ActivityLog,
   AppSettings,
   InventoryItem,
   LocationRoom,
@@ -58,6 +60,7 @@ interface GoogleSheetsViewProps {
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
+  activityLogs?: ActivityLog[];
   users?: StoredUserRecord[];
   onApplyDriveSyncResult: (payload: {
     spreadsheetId: string | null;
@@ -73,6 +76,8 @@ interface GoogleSheetsViewProps {
     locations: LocationRoom[];
     items: InventoryItem[];
     maintenanceLogs: MaintenanceLog[];
+    activityLogs?: ActivityLog[];
+    hasActivitiesTab?: boolean;
     settingsPatch: Partial<AppSettings>;
     users?: StoredUserRecord[];
     spreadsheetTitle: string;
@@ -80,6 +85,17 @@ interface GoogleSheetsViewProps {
   }) => Promise<void>;
   onNotify?: (msg: string, type?: 'success' | 'error') => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  onRecordActivity?: (
+    entry: {
+      category: ActivityCategory;
+      action: string;
+      targetType?: string;
+      targetId?: string;
+      targetName?: string;
+      details: string;
+    },
+    options?: { skipDirty?: boolean }
+  ) => void;
 }
 
 type PendingMutation = {
@@ -93,11 +109,13 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   locations,
   items,
   maintenanceLogs,
+  activityLogs = [],
   users = [],
   onApplyDriveSyncResult,
   onReplaceAllFromSheet,
   onNotify,
   onUpdateSettings,
+  onRecordActivity,
 }) => {
   const photoStats = useMemo(() => getPhotoSyncStats(items), [items]);
   const [editLinkInput, setEditLinkInput] = useState('');
@@ -200,6 +218,14 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       appsScriptUrl: scriptClean,
       driveFolderId: settings.driveFolderId,
     });
+    onRecordActivity?.({
+      category: 'sync',
+      action: 'Simpan Link Spreadsheet',
+      targetType: 'Spreadsheet',
+      targetId: id,
+      targetName: settings.spreadsheetTitle || id,
+      details: `Menyimpan tautan Google Spreadsheet (${id}).`,
+    });
     const msg =
       autoSyncMinutes > 0
         ? `Link Google Spreadsheet berhasil disimpan! Auto-kirim otomatis setiap ${autoSyncMinutes} menit aktif selama terhubung.`
@@ -226,6 +252,14 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       appsScriptUrl: cleaned,
       driveFolderId: settings.driveFolderId,
     });
+    onRecordActivity?.({
+      category: 'sync',
+      action: cleaned ? 'Simpan URL Apps Script' : 'Hapus URL Apps Script',
+      targetType: 'Apps Script',
+      details: cleaned
+        ? 'Menyimpan URL Google Apps Script Web App v3.0.'
+        : 'Menghapus URL Google Apps Script Web App.',
+    });
     const msg = cleaned
       ? 'URL Google Apps Script Web App berhasil disimpan!'
       : 'URL Google Apps Script dihapus.';
@@ -245,6 +279,12 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   const handleSaveAutoSyncInterval = async (mins: number) => {
     const safeMins = Math.max(0, Math.min(10080, Math.round(mins)));
     await onUpdateSettings({ autoSyncMinutes: safeMins });
+    onRecordActivity?.({
+      category: 'settings',
+      action: 'Ubah Interval Auto-Kirim',
+      targetType: 'Pengaturan Sinkron',
+      details: `Interval auto-kirim Spreadsheet diatur ke ${formatIntervalLabel(safeMins)}.`,
+    });
     const msg =
       safeMins <= 0
         ? 'Auto-kirim Google Spreadsheet dinonaktifkan (mode kirim manual).'
@@ -281,6 +321,15 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       setEditLinkInput('');
       setAppsScriptUrlInput('');
       setConfirmDisconnect(false);
+      onRecordActivity?.(
+        {
+          category: 'sync',
+          action: 'Putus Koneksi Spreadsheet',
+          targetType: 'Spreadsheet',
+          details: 'Memutuskan tautan Google Spreadsheet dan Apps Script dari perangkat.',
+        },
+        { skipDirty: true }
+      );
       const msg =
         'Koneksi Google Spreadsheet dan Apps Script berhasil diputuskan.';
       setSuccessMsg(msg);
@@ -316,18 +365,17 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           items,
           settings.spreadsheetId
         );
-        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v2.9)';
-        const isVersionOlderThan29 = (raw?: string): boolean => {
+        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v3.0)';
+        const isVersionOlderThan30 = (raw?: string): boolean => {
           if (!raw) return true;
           const parts = raw.replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
           const maj = parts[0] ?? 0;
-          const min = parts[1] ?? 0;
-          return maj < 2 || (maj === 2 && min < 9);
+          return maj < 3;
         };
-        const isOutdated = isVersionOlderThan29(res.scriptVersion);
+        const isOutdated = isVersionOlderThan30(res.scriptVersion);
         const msg = isOutdated
-          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v2.9 & pilih "Versi baru" saat Terapkan agar unggah & tarik foto otomatis Google Drive, tab Pengguna, & Simpan Rekap bekerja penuh.`
-          : `Koneksi Apps Script (${ver}) ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
+          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v3.0 & pilih "Versi baru" saat Terapkan agar tab Log_Aktivitas, foto Drive, tab Pengguna, & Simpan Rekap bekerja penuh.`
+          : `Koneksi Apps Script (${ver}) ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna, ${res.activityLogs.length} log aktivitas.`;
         if (isOutdated) {
           setShowScriptGuide(true);
         }
@@ -335,7 +383,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         onNotify?.(msg, isOutdated ? 'error' : 'success');
       } else if (settings.spreadsheetId) {
         const res = await readPublicSpreadsheetById(settings.spreadsheetId, items);
-        const msg = `Koneksi ke Google Spreadsheet aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
+        const msg = `Koneksi ke Google Spreadsheet aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna, ${res.activityLogs.length} log aktivitas.`;
         setConnectionCheckResult({ ok: true, message: msg, checkedAt });
         onNotify?.(msg, 'success');
       }
@@ -379,6 +427,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           locations,
           items,
           maintenanceLogs,
+          activityLogs,
           users,
         });
         if (res.targetMismatch) {
@@ -414,7 +463,19 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           uploadedMap.size > 0
             ? ` + ${uploadedMap.size} foto aset otomatis disimpan ke Google Drive`
             : '';
-        const msg = `Seluruh database (${res.counts?.users ?? users.length} pengguna, ${res.counts?.rooms ?? locations.length} ruangan, ${res.counts?.items ?? items.length} aset${uploadedNote}) berhasil dikirim ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+        const actCount = res.counts?.activities ?? activityLogs.length;
+        const msg = `Seluruh database (${res.counts?.users ?? users.length} pengguna, ${res.counts?.rooms ?? locations.length} ruangan, ${res.counts?.items ?? items.length} aset, ${actCount} aktivitas${uploadedNote}) berhasil dikirim ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+        onRecordActivity?.(
+          {
+            category: 'sync',
+            action: 'Kirim Database ke Spreadsheet',
+            targetType: 'Spreadsheet',
+            targetId: effectiveSpreadsheetId || res.spreadsheetId || undefined,
+            targetName: res.spreadsheetTitle || settings.spreadsheetTitle || 'MAS.T3R',
+            details: `Mengirim ${res.counts?.rooms ?? locations.length} ruangan, ${res.counts?.items ?? items.length} aset, dan ${actCount} jejak aktivitas ke Google Sheets.`,
+          },
+          { skipDirty: true }
+        );
         setSuccessMsg(msg);
         onNotify?.(msg, 'success');
         return;
@@ -433,6 +494,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         locations,
         items,
         maintenanceLogs,
+        activityLogs,
         users,
       });
       await onApplyDriveSyncResult({
@@ -444,7 +506,18 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         updatedItems: res.updatedItems,
         syncedAt: new Date().toISOString(),
       });
-      const msg = `Seluruh database (${res.userCount} pengguna, ${locations.length} ruangan, ${items.length} aset) berhasil dikirim langsung ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+      const msg = `Seluruh database (${res.userCount} pengguna, ${locations.length} ruangan, ${items.length} aset, ${activityLogs.length} aktivitas) berhasil dikirim langsung ke Google Spreadsheet (${res.spreadsheetTitle})!`;
+      onRecordActivity?.(
+        {
+          category: 'sync',
+          action: 'Kirim Database ke Spreadsheet',
+          targetType: 'Spreadsheet',
+          targetId: effectiveSpreadsheetId,
+          targetName: res.spreadsheetTitle,
+          details: `Mengirim ${locations.length} ruangan, ${items.length} aset, dan ${activityLogs.length} jejak aktivitas via Google Workspace.`,
+        },
+        { skipDirty: true }
+      );
       setSuccessMsg(msg);
       onNotify?.(msg, 'success');
     } catch (err) {
@@ -474,7 +547,15 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       locations,
       items,
       maintenanceLogs,
+      activityLogs,
       users,
+    });
+    onRecordActivity?.({
+      category: 'backup',
+      action: 'Unduh Excel Database',
+      targetType: 'File Excel',
+      targetName: filename,
+      details: `Mengunduh Excel database 6-tab (${locations.length} ruangan, ${items.length} aset, ${activityLogs.length} aktivitas).`,
     });
     setSuccessMsg(
       `File Excel database berhasil diunduh (${filename}). Unggah ke Google Drive lalu simpan sebagai Google Spreadsheet.`
@@ -485,8 +566,15 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     setErrorMsg(null);
     setSuccessMsg(null);
     const filename = downloadDatabaseSpreadsheetTemplateExcel(settings);
+    onRecordActivity?.({
+      category: 'backup',
+      action: 'Unduh Template Excel 6-Tab',
+      targetType: 'File Excel',
+      targetName: filename,
+      details: 'Mengunduh file Excel template kosongan 6-tab.',
+    });
     setSuccessMsg(
-      `File Excel database kosongan 5-tab berhasil diunduh (${filename}).`
+      `File Excel database kosongan 6-tab berhasil diunduh (${filename}).`
     );
   };
 
@@ -546,6 +634,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           locations: fetched.locations,
           items: fetched.items,
           maintenanceLogs: fetched.maintenanceLogs,
+          activityLogs: fetched.activityLogs,
+          hasActivitiesTab: fetched.hasActivitiesTab,
           settingsPatch: {
             ...fetched.settingsPatch,
             appsScriptUrl: scriptUrl,
@@ -569,6 +659,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             locations: fetched.locations,
             items: fetched.items,
             maintenanceLogs: fetched.maintenanceLogs,
+            activityLogs: fetched.activityLogs,
+            hasActivitiesTab: fetched.hasActivitiesTab,
             settingsPatch: fetched.settingsPatch,
             users: fetched.users,
             spreadsheetTitle: fetched.spreadsheetTitle || pendingConfirm.title,
@@ -584,6 +676,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             locations: fetched.locations,
             items: fetched.items,
             maintenanceLogs: fetched.maintenanceLogs,
+            activityLogs: fetched.activityLogs,
+            hasActivitiesTab: fetched.hasActivitiesTab,
             settingsPatch: fetched.settingsPatch,
             users: fetched.users,
             spreadsheetTitle: pendingConfirm.title,
@@ -601,7 +695,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           ? ` (termasuk ${downloadedPhotoCount} foto aset dari Google Drive)`
           : '';
       const msg = photoPullUnsupported
-        ? 'Data tabel berhasil ditarik, namun foto aset Google Drive belum terunduh ke lokal karena Apps Script masih versi lama. Perbarui Apps Script ke v2.9 ("Versi baru") agar Tarik dari Spreadsheet ikut mengunduh foto Drive.'
+        ? 'Data tabel berhasil ditarik, namun foto aset Google Drive belum terunduh ke lokal karena Apps Script masih versi lama. Perbarui Apps Script ke v3.0 ("Versi baru") agar Tarik dari Spreadsheet ikut mengunduh foto Drive dan Log_Aktivitas.'
         : `Data dari Google Spreadsheet${photoNote} berhasil ditarik dan diterapkan ke aplikasi.`;
       setSuccessMsg(msg);
       onNotify?.(msg, 'success');
@@ -631,7 +725,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               Kelola Google Sheet, Drive Foto &amp; Interval Auto-Kirim
             </h1>
             <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-              Atur tautan Google Spreadsheet, URL Apps Script Web App v2.9, penyimpanan otomatis foto aset ke Google Drive (<code>Foto_Aset</code>), serta interval waktu auto-sync.
+              Atur tautan Google Spreadsheet, URL Apps Script Web App v3.0 (6 tab inti + <code>Log_Aktivitas</code>), penyimpanan otomatis foto aset ke Google Drive (<code>Foto_Aset</code>), serta interval waktu auto-sync.
             </p>
           </div>
         </div>
@@ -849,7 +943,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         <div className="space-y-2 pt-3 border-t border-blue-200/70">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-800">
-              2. URL Apps Script Web App v2.9 ({autoSyncMinutes > 0 ? `Auto-Simpan ${formatIntervalLabel(autoSyncMinutes)}` : 'Mode Manual + Sinkron Foto Drive'})
+              2. URL Apps Script Web App v3.0 ({autoSyncMinutes > 0 ? `Auto-Simpan ${formatIntervalLabel(autoSyncMinutes)}` : 'Mode Manual + Sinkron Foto Drive & Log Aktivitas'})
             </label>
             <button
               type="button"
@@ -860,7 +954,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               <span>
                 {showScriptGuide
                   ? 'Sembunyikan Script & Tata Cara'
-                  : 'Tampilkan Script Google v2.9 & Tata Cara'}
+                  : 'Tampilkan Script Google v3.0 & Tata Cara'}
               </span>
             </button>
           </div>
@@ -886,7 +980,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             <div className="rounded-xl border border-blue-200 bg-white p-4 space-y-3">
               <div className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
                 <p className="font-bold text-slate-900">
-                  Tata Cara Membuat Google Apps Script v2.9 (Simpan Database &amp; Unggah/Tarik Foto Aset Google Drive):
+                  Tata Cara Membuat Google Apps Script v3.0 (Simpan Database 6-Tab, Log Aktivitas, &amp; Foto Aset Google Drive):
                 </p>
                 <ol className="list-decimal pl-4 space-y-1">
                   <li>
@@ -899,7 +993,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                     Hapus seluruh isi editor bawaan, lalu klik <strong>Salin Kode Script</strong> di bawah dan tempelkan ke editor Apps Script.
                   </li>
                   <li>
-                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar fitur unggah &amp; tarik foto Drive v2.9 aktif).
+                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar fitur <code>Log_Aktivitas</code> &amp; foto Drive v3.0 aktif).
                   </li>
                   <li>
                     Atur <em>Jalankan sebagai</em> = <strong>Saya</strong> dan <em>Yang memiliki akses</em> = <strong>Siapa saja (Anyone)</strong>, lalu klik <strong>Terapkan</strong> dan setujui izin akses Google Sheets &amp; Google Drive.
@@ -912,7 +1006,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
                 <p className="text-[11px] font-bold text-slate-800">
-                  Kode Google Apps Script v2.9 (Code.gs):
+                  Kode Google Apps Script v3.0 (Code.gs):
                 </p>
                 <button
                   type="button"
@@ -1042,7 +1136,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                 </p>
                 <p className="text-[11px] text-slate-500">
                   Siap dikirim: <strong>{users.length} akun pengguna</strong> (tab <code>Pengguna</code>),{' '}
-                  <strong>{locations.length} ruangan</strong>, <strong>{items.length} aset</strong>
+                  <strong>{locations.length} ruangan</strong>, <strong>{items.length} aset</strong>,{' '}
+                  <strong>{activityLogs.length} jejak aktivitas</strong> (tab <code>Log_Aktivitas</code>)
                   {photoStats.readyToSendCount > 0 ? (
                     <>
                       , <strong className="text-amber-700">siap dikirim {photoStats.readyToSendCount} foto ke Drive</strong>{' '}
@@ -1173,7 +1268,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           </div>
         )}
 
-        {/* Download Database Excel & Kosongan 5-Tab for Google Drive */}
+        {/* Download Database Excel & Kosongan 6-Tab for Google Drive */}
         <div className="rounded-xl border border-emerald-200 bg-white p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -1185,7 +1280,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                   Unduh File Excel Database &amp; Kosongan (.xlsx)
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Tersedia format <strong>Database Kosongan</strong> (header 5 tab inti bersih, <strong>Aset</strong> 22 kolom) maupun <strong>Database Aktif</strong> (5 tab inti + <strong>Rekap_Nama_Aset</strong> &amp; <strong>Jadwal_Servis</strong>).
+                  Tersedia format <strong>Database Kosongan</strong> (header 6 tab inti bersih termasuk <strong>Log_Aktivitas</strong>, <strong>Aset</strong> 22 kolom) maupun <strong>Database Aktif</strong> (6 tab inti + <strong>Rekap_Nama_Aset</strong> &amp; <strong>Jadwal_Servis</strong>).
                 </p>
               </div>
             </div>
@@ -1227,7 +1322,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             </h3>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Aplikasi akan membaca data <strong>Ruangan</strong>, <strong>Aset</strong>, <strong>Riwayat Perawatan</strong>, <strong>Pengaturan</strong>, <strong>Pengguna</strong>, serta mengunduh <strong>foto aset dari Google Drive (<code>Foto_Aset</code>)</strong> untuk memperbarui data lokal saat ini.
+              Aplikasi akan membaca data <strong>Ruangan</strong>, <strong>Aset</strong>, <strong>Riwayat Perawatan</strong>, <strong>Pengaturan</strong>, <strong>Pengguna</strong>, <strong>Log Aktivitas</strong>, serta mengunduh <strong>foto aset dari Google Drive (<code>Foto_Aset</code>)</strong> untuk memperbarui data lokal saat ini.
             </p>
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">

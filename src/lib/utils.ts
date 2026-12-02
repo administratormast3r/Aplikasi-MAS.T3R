@@ -235,6 +235,151 @@ export function extractHighestSequentialNumber(
   return maxSeq;
 }
 
+export interface BatchCodeConflictResolution {
+  code: string;
+  wasConflict: boolean;
+  originalCode: string;
+  originalPrefix: string;
+  newPrefix: string;
+}
+
+export function splitCodePrefixAndNumber(
+  rawCode: string,
+  fallbackPrefix: string
+): { prefix: string; seqDigits: string; seqNumber: number | null } {
+  const clean = rawCode.trim().toUpperCase().replace(/\s+/g, '');
+  const safeFallback = sanitizeCodePrefix(fallbackPrefix, 'INV');
+  if (!clean) {
+    return { prefix: safeFallback, seqDigits: '', seqNumber: null };
+  }
+
+  const hyphenMatch = clean.match(/^(.+?)-(\d+)$/);
+  if (hyphenMatch) {
+    const prefix = sanitizeCodePrefix(hyphenMatch[1], safeFallback);
+    const digits = hyphenMatch[2];
+    const num = Number.parseInt(digits, 10);
+    return {
+      prefix,
+      seqDigits: digits,
+      seqNumber: Number.isFinite(num) ? num : null,
+    };
+  }
+
+  const trailingDigitsMatch = clean.match(/^([A-Z0-9_-]*?[A-Z_])(\d+)$/);
+  if (trailingDigitsMatch) {
+    const prefix = sanitizeCodePrefix(trailingDigitsMatch[1], safeFallback);
+    const digits = trailingDigitsMatch[2];
+    const num = Number.parseInt(digits, 10);
+    return {
+      prefix,
+      seqDigits: digits,
+      seqNumber: Number.isFinite(num) ? num : null,
+    };
+  }
+
+  return {
+    prefix: sanitizeCodePrefix(clean, safeFallback),
+    seqDigits: '',
+    seqNumber: null,
+  };
+}
+
+function stripBatchSuffixFromPrefix(prefix: string): string {
+  return prefix.replace(/-(?:IMP|B)\d*$/i, '') || prefix;
+}
+
+/**
+ * Resolves numbering conflicts when an imported asset or room code already exists
+ * in the local database or earlier in the same import batch.
+ * Automatically assigns a smart, collision-free new prefix (cached per original prefix
+ * within the batch so imported items maintain consistent sequential numbering).
+ */
+export function resolveImportCodeConflict(options: {
+  explicitCode: string;
+  usedCodesLower: Set<string>;
+  defaultPrefix: string;
+  batchPrefixMap: Map<string, string>;
+  seqDigitsWidth?: number;
+}): BatchCodeConflictResolution {
+  const cleanOriginal = options.explicitCode.trim().toUpperCase();
+  const { prefix: origPrefix, seqDigits, seqNumber } = splitCodePrefixAndNumber(
+    cleanOriginal,
+    options.defaultPrefix
+  );
+
+  if (cleanOriginal && !options.usedCodesLower.has(cleanOriginal.toLowerCase())) {
+    return {
+      code: cleanOriginal,
+      wasConflict: false,
+      originalCode: cleanOriginal,
+      originalPrefix: origPrefix,
+      newPrefix: origPrefix,
+    };
+  }
+
+  const baseRoot = stripBatchSuffixFromPrefix(origPrefix);
+  const width = Math.max(options.seqDigitsWidth ?? 4, seqDigits.length || 0);
+  const existingPrefixesUpper = new Set<string>();
+  for (const existing of options.usedCodesLower) {
+    const idx = existing.lastIndexOf('-');
+    if (idx > 0) {
+      existingPrefixesUpper.add(existing.slice(0, idx).toUpperCase());
+    }
+  }
+
+  let targetPrefix = options.batchPrefixMap.get(origPrefix);
+  if (!targetPrefix) {
+    // Pick the first smart new prefix that is not yet used in the local DB
+    const candidates: string[] = [`${baseRoot}-IMP`];
+    for (let batchIdx = 2; batchIdx <= 99; batchIdx++) {
+      candidates.push(`${baseRoot}-IMP${batchIdx}`);
+    }
+
+    for (const candidate of candidates) {
+      const candidateUpper = candidate.toUpperCase();
+      const testSeq = seqNumber !== null ? seqNumber : 1;
+      const testCode = formatSequentialCode(candidateUpper, testSeq, width);
+      if (
+        !existingPrefixesUpper.has(candidateUpper) &&
+        !options.usedCodesLower.has(testCode.toLowerCase())
+      ) {
+        targetPrefix = candidateUpper;
+        break;
+      }
+    }
+
+    if (!targetPrefix) {
+      targetPrefix = `${baseRoot}-B${Date.now().toString(36).slice(-3).toUpperCase()}`;
+    }
+    options.batchPrefixMap.set(origPrefix, targetPrefix);
+  }
+
+  // Try preserving original sequential number under the new prefix first
+  let seq = seqNumber !== null && seqNumber > 0 ? seqNumber : 1;
+  let candidateCode = formatSequentialCode(targetPrefix, seq, width);
+  if (options.usedCodesLower.has(candidateCode.toLowerCase())) {
+    // Advance to next available number under this smart prefix
+    const maxUnderPrefix = extractHighestSequentialNumber(
+      Array.from(options.usedCodesLower),
+      targetPrefix
+    );
+    seq = Math.max(1, maxUnderPrefix + 1);
+    candidateCode = formatSequentialCode(targetPrefix, seq, width);
+    while (options.usedCodesLower.has(candidateCode.toLowerCase())) {
+      seq += 1;
+      candidateCode = formatSequentialCode(targetPrefix, seq, width);
+    }
+  }
+
+  return {
+    code: candidateCode,
+    wasConflict: true,
+    originalCode: cleanOriginal,
+    originalPrefix: origPrefix,
+    newPrefix: targetPrefix,
+  };
+}
+
 export const MAX_PHOTO_SIZE_MB = 5;
 
 export function validateImageFileSize(

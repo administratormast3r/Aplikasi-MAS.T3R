@@ -53,15 +53,15 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 1,
     title: 'Buat Akun Admin Pertama atau Hubungkan Database Spreadsheet',
     description:
-      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v2.9 melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
+      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.0 melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
     id: 'qs-2',
     stepNo: 2,
-    title: 'Pasang & Uji Google Apps Script v2.9 (Opsional namun Direkomendasikan)',
+    title: 'Pasang & Uji Google Apps Script v3.0 (Opsional namun Direkomendasikan)',
     description:
-      'Salin kode Apps Script v2.9 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi".',
+      'Salin kode Apps Script v3.0 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron 6 tab inti (termasuk Log_Aktivitas) dan Drive Foto_Aset.',
     menuPath: 'Pengaturan -> Kelola Database',
   },
   {
@@ -83,18 +83,18 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
   {
     id: 'qs-5',
     stepNo: 5,
-    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset (Foto Maks. 5 MB)',
+    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset (Auto-Prefix Konflik & Foto 5 MB)',
     description:
-      'Tambahkan ruangan secara manual atau lewat Impor Excel template 5-tab. Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 siap bingkai dari menu Lokasi atau Laporan. Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto otomatis ke Google Drive maks. 5 MB), atau Impor Excel massal.',
+      'Tambahkan ruangan secara manual atau lewat Impor Excel template 6-tab (jika ada kode bentrok dengan database lokal, sistem otomatis memberi prefix baru misal R-IMP / INV-SKL-IMP). Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 per ruangan, ruangan terpilih via Edit Massal, maupun seluruh ruangan sekaligus sesuai jumlah hari pada bulan pilihan (28/29/30/31 hari). Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto otomatis ke Google Drive maks. 5 MB), atau Impor Excel massal.',
     menuPath: 'Lokasi & Aset',
   },
   {
     id: 'qs-6',
     stepNo: 6,
-    title: 'Cetak Stiker Barcode QR (T&J 121), Checklist Kebersihan A4 & Laporan',
+    title: 'Cetak Stiker Barcode QR (T&J 121), Checklist Kebersihan Bulanan & Pantau Riwayat Aktivitas',
     description:
-      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Cetak Form Checklist Kebersihan A4 untuk ditaruh di bingkai dinding kelas/lab, uji pemindaian lewat "Pindai QR", dan cetak laporan PDF A4 pertama Anda.',
-    menuPath: 'Aset / Lokasi / Laporan -> Cetak Barcode (T&J 121)',
+      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Cetak Form Checklist Kebersihan A4 (satuan atau massal) dengan memilih Bulan & Tahun agar kolom tanggal otomatis menyesuaikan 28/29/30/31 hari, uji pemindaian lewat "Pindai QR", cetak laporan PDF A4 pertama Anda, dan tinjau Riwayat Aktivitas Aplikasi (Log_Aktivitas) di menu Backup & Restore.',
+    menuPath: 'Aset / Lokasi / Laporan / Pengaturan -> Backup & Restore',
   },
 ];
 
@@ -142,7 +142,7 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
     kepsek: 'Ya',
   },
   {
-    feature: 'Cetak Form Checklist Kebersihan Ruangan A4 Siap Bingkai',
+    feature: 'Cetak Form Checklist Kebersihan A4 (Satuan / Edit Massal / Semua Ruangan & Bulan Dinamis)',
     admin: 'Ya',
     wakasek: 'Ya',
     petugas: 'Ya',
@@ -156,18 +156,18 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
     kepsek: 'Tidak',
   },
   {
-    feature: 'Kelola Database Google Spreadsheet & Apps Script',
+    feature: 'Kelola Database Google Spreadsheet & Apps Script v3.0',
     admin: 'Ya',
     wakasek: 'Ya',
     petugas: 'Tidak',
     kepsek: 'Tidak',
   },
   {
-    feature: 'Backup & Restore (.json / .xlsx) & Reset / Nol-kan Data',
+    feature: 'Backup & Restore (.json / .xlsx 6-Tab), Lihat Log_Aktivitas & Reset Data',
     admin: 'Ya',
     wakasek: 'Ya',
-    petugas: 'Tidak',
-    kepsek: 'Tidak',
+    petugas: 'Tidak (Aktivitas Tetap Tercatat Otomatis)',
+    kepsek: 'Tidak (Aktivitas Tetap Tercatat Otomatis)',
   },
   {
     feature: 'Kelola Akun Pengguna (Tambah, Ubah Role, Setujui Pending, Hapus)',
@@ -267,9 +267,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'lokasi',
     chapter: 'Bab 3',
-    title: 'Manajemen Lokasi & Ruangan, Action ▾ Terpadu, Aksi Massal & Impor Excel',
+    title: 'Manajemen Lokasi, Edit Massal Checklist Kebersihan Bulanan (28–31 Hari) & Impor Auto-Prefix',
     summary:
-      'Mengelola daftar ruang kelas, laboratorium, kantor, Penanggung Jawab (PIC), tombol Action ▾ terpadu, pengurutan kolom tabel, penyalinan ruangan, aksi massal/hapus massal, serta Impor Excel (.xlsx) dengan dropdown validasi.',
+      'Mengelola daftar ruang kelas, laboratorium, kantor, Penanggung Jawab (PIC), tombol Action ▾ terpadu, pengurutan kolom, Edit Massal (ubah atribut, hapus massal, maupun cetak Checklist Kebersihan untuk ruangan terpilih / semua ruangan), Impor Excel auto-prefix konflik, serta pemilih Bulan agar kolom tanggal otomatis 28/29/30/31 hari.',
     accentColor: 'amber',
     steps: [
       {
@@ -280,7 +280,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: '1 Tombol "Action ▾" Terpadu di Tabel Desktop & Kartu Handphone',
         description:
-          'Agar tampilan tabel tetap lapang, seluruh tindakan tiap ruangan—Lihat Aset di Ruangan, Edit Ruangan, Salin/Duplikat, Cetak Label QR Ruangan, Unduh PDF Daftar Aset Ruangan, hingga Hapus Ruangan—diringkas ke dalam 1 tombol "Action ▾" di ujung baris (atau tombol penuh lebar 44px di kartu HP).',
+          'Agar tampilan tabel tetap lapang, seluruh tindakan tiap ruangan—Lihat Aset di Ruangan, Edit Ruangan, Salin/Duplikat, Cetak Label QR Ruangan, Cetak Checklist Kebersihan A4, Unduh PDF Daftar Aset Ruangan, hingga Hapus Ruangan—diringkas ke dalam 1 tombol "Action ▾" di ujung baris (atau tombol penuh lebar 44px di kartu HP).',
       },
       {
         title: 'Filter Kategori, Lantai, Pencarian PIC & Pengurutan Header Kolom',
@@ -288,23 +288,23 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Gunakan bilah pencarian adaptif di atas halaman untuk mencari berdasarkan Semua, Nama Ruangan, Kode Ruangan, atau Nama PIC, serta tombol "Pindai QR" untuk membuka ruangan langsung dari stikernya. Di tabel desktop, klik header kolom (Ruangan, Kode, Kategori, PIC, Total Aset, Nilai Aset) untuk mengurutkan naik/turun.',
       },
       {
-        title: 'Pilih / Aksi Massal (Edit Massal Lokasi & Bulk Delete) + Penyesuaian Counter',
+        title: 'Edit Massal Lokasi: Ubah Atribut, Cetak Checklist Terpilih/Semua & Hapus Massal',
         description:
-          'Klik "Pilih / Aksi Massal" untuk mencentang beberapa ruangan sekaligus. Anda dapat mengubah kategori/lantai/PIC secara massal atau menghapus beberapa ruangan sekaligus (Bulk Delete bagi Admin/WKS). Setiap kali ruangan dihapus, counter nomor urut kode ruangan otomatis menyesuaikan nomor tertinggi yang tersisa.',
+          'Klik "Edit Massal" di menu Lokasi untuk mencentang beberapa ruangan sekaligus. Pada bilah Edit Massal (di pita seleksi atas maupun bilah mengambang bawah), Anda dapat mengubah Kategori/Lantai/PIC serentak, menghapus beberapa ruangan sekaligus (Bulk Delete bagi Admin/WKS), atau langsung menekan "Checklist (N)" untuk mencetak Form Checklist Kebersihan hanya bagi ruangan yang dicentang maupun "Cetak Checklist Semua (Total)" untuk mencetak seluruh ruangan sekolah dalam satu file PDF multi-halaman. Setiap kali ruangan dihapus, counter nomor urut kode otomatis menyesuaikan angka tertinggi yang tersisa.',
       },
       {
-        title: 'Impor Excel (.xlsx) Lokasi dengan Validasi Dropdown & Aman Pasca Hapus',
+        title: 'Impor Excel (.xlsx) Lokasi dengan Validasi Dropdown & Deteksi Konflik Prefix Otomatis',
         description:
-          'Pada modal "+ Tambah Ruangan -> tab Impor Excel", unduh template Excel yang sudah dilengkapi sheet "Referensi_Input" ber-dropdown Kategori & Lantai. Pembacaan kolom memprioritaskan judul persis (sehingga "Nama Ruangan"/"Kode Ruangan" tidak tertukar "ID Ruangan"). Cek duplikat hanya membandingkan terhadap ruangan aktif sehingga aman mengunggah ulang file pasca penghapusan (atau centang "Abaikan cek duplikat").',
+          'Pada modal "+ Tambah Ruangan -> tab Impor Excel", unduh template Excel yang dilengkapi sheet "Referensi_Input" ber-dropdown Kategori & Lantai. Pembacaan kolom memprioritaskan judul persis (sehingga "Nama Ruangan"/"Kode Ruangan" tidak tertukar "ID Ruangan"). Apabila kode ruangan dari file Excel sudah terpakai di database lokal, sistem deteksi konflik penomoran otomatis langsung memberi prefix baru (misal R -> R-IMP, R-IMP2) beserta lencana "Prefix Baru" di pratinjau tanpa menggagalkan impor.',
       },
       {
-        title: 'Cetak Form Checklist Kebersihan Ruangan A4 (Siap Bingkai & Diisi Manual Setiap Hari)',
+        title: 'Cetak Checklist Kebersihan A4 per Jenis Ruang & Pemilih Bulan Dinamis (28/29/30/31 Hari)',
         description:
-          'Klik tombol "Checklist Kebersihan A4" di header menu Lokasi (atau dari tombol "Action ▾ -> Cetak Checklist Kebersihan A4" pada baris ruangan terkait, atau dari menu Laporan). Form ini dicetak dalam ukuran kertas A4 Portrait berbingkai ganda yang dirancang khusus untuk ditaruh di dalam bingkai kaca dinding ruangan. Form dilengkapi kop sekolah, nama ruangan & PIC, tabel checklist harian tanggal 1 s.d. 31 (menyapu/mengepel, kaca/pintu, meja/kursi/papan, tempat sampah, filter AC/ventilasi, kabel proyektor, dan penguncian/keamanan), catatan instruksi, serta 3 kolom tanda tangan (Petugas Piket/Kebersihan, PIC Ruangan, dan Wakasek/Kepala Sekolah) yang siap diisi paraf/centang manual setiap hari.',
+          'Modal Checklist Kebersihan A4 (terbuka dari header Lokasi, Action ▾, Edit Massal, maupun menu Laporan) mendukung 3 cakupan cetak: 1 Ruangan, Ruangan Terpilih (daftar centang dengan pencarian cepat), dan Semua Ruangan (1 halaman per ruangan dalam 1 PDF). Pilih Bulan & Tahun lewat pemilih bulan agar jumlah kolom tanggal pada Tabel 2 otomatis menyesuaikan kalender bulan tersebut: Februari 28 hari (kolom 16–28) atau kabisat 29 hari (16–29), bulan 30 hari (16–30), hingga 31 hari (16–31) dengan lebar presisi 182 mm sejajar Tabel 1 (tanggal 1–15). Pada mode massal dengan template "Deteksi Otomatis per Jenis Ruang", tiap halaman otomatis memakai salah satu dari 11 template khusus (Kelas, Lab Komputer, Lab IPA, Perpustakaan, Kantor, UKS, Toilet, Ruang Ibadah, Aula, Gudang, Umum).',
       },
     ],
     tips: [
-      'Cetak Form Checklist Kebersihan A4 setiap awal bulan, masukkan ke dalam bingkai kaca di dinding ruangan kelas atau laboratorium, dan minta petugas piket memberi centang atau paraf setiap selesai membersihkan ruangan.',
+      'Gunakan "Edit Massal -> Cetak Checklist Semua" setiap menjelang awal bulan, lalu pilih bulan berikutnya pada pemilih bulan agar seluruh kelas, lab, UKS, dan toilet mendapat jumlah kolom tanggal yang persis sesuai kalender bulan tersebut.',
       'Menghapus ruangan tidak akan langsung membuang barang inventaris di dalamnya tanpa peringatan; sistem akan menampilkan konfirmasi jumlah aset yang terdampak di ruangan tersebut.',
       'Penanda "Baru" otomatis tampil pada ruangan yang baru saja ditambahkan pada sesi atau hari terkait agar mudah ditemukan di baris teratas.',
     ],
@@ -312,9 +312,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'aset',
     chapter: 'Bab 4',
-    title: 'Manajemen Aset, Input Cepat Ruangan, Catat Servis & Edit Massal',
+    title: 'Manajemen Aset, Input Cepat, Catat Servis, Edit Massal & Impor Auto-Prefix',
     summary:
-      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal (lokasi, kondisi, harga, jadwal servis), & Impor Excel Rupiah.',
+      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal (lokasi, kondisi, harga, jadwal servis), & Impor Excel Rupiah dengan deteksi konflik kode otomatis.',
     accentColor: 'indigo',
     steps: [
       {
@@ -343,9 +343,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Saring daftar aset berdasarkan Ruangan, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Lokasi, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
       },
       {
-        title: 'Impor Excel (.xlsx) Aset dengan Parsing Rupiah Akurat & Ruangan Cadangan',
+        title: 'Impor Batch Excel (.xlsx) dengan Deteksi Konflik Penomoran & Prefix Baru Otomatis',
         description:
-          'Pada "+ Tambah Aset -> tab Impor Excel", sistem mengenali format harga Rupiah Indonesia seperti "Rp 1.500.000,-" secara akurat, memprioritaskan kolom "Ruangan" (mendukung pencocokan nama maupun kode ruangan), menyediakan pilihan "Ruangan Cadangan" jika kolom ruangan kosong/tidak ditemukan, serta menampilkan rincian pratinjau baris valid dan baris dilewati (duplikat) sebelum disimpan.',
+          'Pada "+ Tambah Aset -> tab Impor Excel", sistem mengenali format harga Rupiah Indonesia ("Rp 1.500.000,-"), memprioritaskan kolom "Ruangan" (mendukung Ruangan Cadangan otomatis), dan kini dilengkapi Deteksi Konflik Penomoran Otomatis: jika kode aset yang diimpor dari Excel sudah terpakai di database lokal (misal INV-SKL-0001), sistem otomatis menetapkan prefix baru yang aman (misal INV-SKL-IMP-0001, INV-SKL-IMP2-0001), menampilkannya di banner ringkasan & lencana "Prefix Baru" pada pratinjau sebelum disimpan.',
       },
     ],
     tips: [
@@ -422,52 +422,52 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'spreadsheet',
     chapter: 'Bab 7',
-    title: 'Kelola Database MAS.T3R, Foto Google Drive, Apps Script v2.9 & AppSheet',
+    title: 'Kelola Database MAS.T3R, Foto Google Drive, Apps Script v3.0 & AppSheet',
     summary:
-      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: koneksi Link Spreadsheet & Apps Script v2.9 (5 tab inti + Aset 22 kolom + Rekap_Nama_Aset & Jadwal_Servis), simpan & tarik foto otomatis Google Drive (Foto_Aset) terpadu di tombol "Kirim ke Spreadsheet (+X Foto)" dan "Tarik dari Spreadsheet", interval auto-kirim bebas, & ekspor Excel.',
+      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: koneksi Link Spreadsheet & Apps Script v3.0 (6 tab inti termasuk Log_Aktivitas 10 kolom, Aset 22 kolom, serta Rekap_Nama_Aset & Jadwal_Servis), simpan & tarik foto otomatis Google Drive (Foto_Aset) terpadu di tombol "Kirim ke Spreadsheet (+X Foto)" dan "Tarik dari Spreadsheet", interval auto-kirim bebas, & ekspor Excel 6-Tab/8-Tab.',
     accentColor: 'emerald',
     steps: [
       {
-        title: 'Buka Kelola Database & Pahami 2 Mode Koneksi (Apps Script vs Google OAuth)',
+        title: 'Buka Kelola Database & Pahami 2 Mode Koneksi (Apps Script v3.0 vs Google OAuth)',
         description:
-          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v2.9 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik database beserta foto aset Google Drive, tulis tab Rekap_Laporan, Email & WA). Aplikasi juga mendukung akses Drive/Sheets melalui Google OAuth.',
+          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v3.0 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik 6 tab inti termasuk Log_Aktivitas beserta foto aset Google Drive, tulis tab Rekap_Laporan, Email & WA). Aplikasi juga mendukung akses Drive/Sheets melalui Google OAuth.',
       },
       {
-        title: 'Cara Memasang atau Memperbarui Google Apps Script v2.9 di Spreadsheet Sekolah',
+        title: 'Cara Memasang atau Memperbarui Google Apps Script v3.0 di Spreadsheet Sekolah',
         description:
-          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama: wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v2.9 beserta aksi uploadAssetPhoto dan getDrivePhotos.',
+          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama (< v3.0): wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v3.0 beserta sinkronisasi Log_Aktivitas, uploadAssetPhoto, dan getDrivePhotos.',
       },
       {
         title: 'Sinkronisasi Foto Google Drive ("Foto_Aset") Terpadu di Kirim & Tarik Spreadsheet',
         description:
-          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v2.9 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
+          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v3.0 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
       },
       {
-        title: 'Struktur 7 Tab Spreadsheet (5 Tab Inti + 2 Tab Rekap Otomatis)',
+        title: 'Struktur 8 Tab Spreadsheet (6 Tab Inti + 2 Tab Rekap Otomatis)',
         description:
-          'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v2.9 menulis 5 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan, ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, dan (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), ditambah 2 tab rekap otomatis yang selalu diperbarui: (6) Rekap_Nama_Aset dan (7) Jadwal_Servis.',
+          'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v3.0 menulis 6 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan, ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), dan (6) Log_Aktivitas (10 kolom berisi rekam jejak aktivitas operasional aplikasi hingga 2.500 entri terbaru siap ditarik ulang antar perangkat), ditambah 2 tab rekap otomatis yang selalu diperbarui: (7) Rekap_Nama_Aset dan (8) Jadwal_Servis.',
       },
       {
-        title: 'Atur Interval Auto-Kirim Bebas & Uji Versi Skrip dengan "Cek Koneksi"',
+        title: 'Atur Interval Auto-Kirim Bebas & Uji Versi Skrip v3.0 dengan "Cek Koneksi"',
         description:
-          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v2.9 atau peringatan bila masih versi lama < v2.9) beserta jumlah aset, ruangan, dan pengguna.',
+          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.0 atau peringatan bila masih versi lama < v3.0 agar tab Log_Aktivitas ikut tersinkron) beserta jumlah aset, ruangan, pengguna, dan aktivitas.',
       },
       {
         title: 'Integrasi Google AppSheet dengan Trigger "onSpreadsheetChangeForAppSheet"',
         description:
-          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode/nomor WA 08, dan menghitung Jadwal Servis Berikutnya (s.d. 1095 hari).',
+          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode/nomor WA 08, menormalisasi waktu pada tab Log_Aktivitas, dan menghitung Jadwal Servis Berikutnya (s.d. 1095 hari).',
       },
       {
-        title: 'Unduh File Excel Kosongan (5-Tab) & Excel Database Lengkap (7-Tab .xlsx)',
+        title: 'Unduh File Excel Kosongan (6-Tab) & Excel Database Lengkap (8-Tab .xlsx)',
         description:
-          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 5-tab bersih siap isi offline) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 5 tab inti + Rekap_Nama_Aset + Jadwal_Servis dengan format Teks menjaga angka 0 & kode inventaris).',
+          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 6-tab inti bersih siap isi offline termasuk Log_Aktivitas) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 6 tab inti + Rekap_Nama_Aset + Jadwal_Servis = 8 tab dengan format Teks menjaga angka 0 & kode inventaris).',
       },
     ],
     tips: [
-      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v2.9 (termasuk upload & tarik foto langsung dari Google Drive).',
+      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v3.0 (mendukung Log_Aktivitas 2 arah serta upload & tarik foto Google Drive).',
     ],
     importantNote:
-      'Tombol "Tarik dari Spreadsheet" akan menimpa data lokal browser saat ini dengan isi Spreadsheet beserta foto aset dari Google Drive ("Foto_Aset"). Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
+      'Tombol "Tarik dari Spreadsheet" akan menyelaraskan data lokal browser dengan isi Spreadsheet (termasuk tab Log_Aktivitas terbaru dan foto aset dari Google Drive "Foto_Aset"). Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
   },
   {
     id: 'pengaturan',
@@ -581,30 +581,30 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'backup',
     chapter: 'Bab 11',
-    title: 'Backup & Restore Data (.json & Pulihkan Excel 5-Tab) serta Reset Data Aman',
+    title: 'Backup & Restore Data (.json / Excel 6-Tab), Riwayat Aktivitas & Reset Data Aman',
     summary:
-      'Mencadangkan seluruh database lokal beserta foto resolusi penuh ke file .json, memantau riwayat backup terakhir antar sesi, memulihkan dari .json maupun Excel (.xlsx/.XLSX), serta opsi Reset ke Data Contoh atau Kosongkan ke 0.',
+      'Mencadangkan seluruh database lokal beserta foto resolusi penuh & Log_Aktivitas ke file .json, memantau riwayat backup terakhir antar sesi, memulihkan dari .json maupun Excel (.xlsx/.XLSX), meninjau Riwayat Aktivitas Aplikasi, serta opsi Reset Data Contoh atau Kosongkan ke 0.',
     accentColor: 'sky',
     steps: [
       {
-        title: 'Pantau Statistik Data Langsung, Antrean Foto Drive & Riwayat Backup Terakhir',
+        title: 'Pantau Statistik Data Langsung (5 Kartu), Antrean Foto Drive & Riwayat Backup Terakhir',
         description:
-          'Buka "Pengaturan -> Backup & Restore" untuk melihat jumlah Ruangan, Aset, Log Perawatan, Pengguna, status sinkronisasi foto aset ("Siap dikirim X foto · N di Drive"), estimasi ukuran file, serta tanggal & jam Backup Terakhir yang tersimpan permanen antar sesi browser.',
+          'Buka "Pengaturan -> Backup & Restore" untuk melihat jumlah Ruangan, Aset, Log Perawatan, Pengguna, dan Riwayat Aktivitas (Log_Aktivitas), status sinkronisasi foto aset ("Siap dikirim X foto · N di Drive"), estimasi ukuran file, serta tanggal & jam Backup Terakhir yang tersimpan permanen antar sesi browser.',
       },
       {
-        title: 'Buat Backup Lengkap (.json) dengan Foto Resolusi Asli & Tanda Tangan',
+        title: 'Buat Backup Lengkap (.json) dengan Foto Resolusi Asli, TTD & Log_Aktivitas',
         description:
-          'Klik "Unduh Backup JSON Lengkap (.json)" untuk menyimpan arsip utuh seluruh data aplikasi—mencakup pengaturan sekolah, gambar logo & barcode TTD pejabat, foto tiap aset, log servis, hingga daftar akun pengguna. File JSON merupakan cadangan offline paling lengkap.',
+          'Klik "Unduh Backup JSON Lengkap (.json)" untuk menyimpan arsip utuh seluruh data aplikasi—mencakup pengaturan sekolah, gambar logo & barcode TTD pejabat, foto tiap aset, log servis, daftar akun pengguna, hingga seluruh riwayat aktivitas aplikasi (activityLogs). File JSON merupakan cadangan offline paling lengkap.',
       },
       {
-        title: 'Restore / Pulihkan Data dari File .json maupun Excel 5-Tab (.xlsx / .XLSX)',
+        title: 'Restore / Pulihkan Data dari File .json maupun Excel 6-Tab (.xlsx / .XLSX)',
         description:
-          'Seret atau pilih file cadangan .json maupun file Excel (.xlsx/.XLSX) yang dihasilkan oleh menu Kelola Database (mendukung pencocokan nama tab secara fleksibel dan tidak sensitif huruf besar/kecil, seperti Aset/Barang atau Pengguna/Users). Tinjau ringkasan isi file pada pratinjau sebelum menjalankan pemulihan.',
+          'Seret atau pilih file cadangan .json maupun file Excel (.xlsx/.XLSX) yang dihasilkan oleh menu Kelola Database (mendukung 6 tab inti termasuk Log_Aktivitas dengan pencocokan nama tab fleksibel dan tidak sensitif huruf besar/kecil, seperti Aset/Barang atau Pengguna/Users). Tinjau ringkasan isi file pada pratinjau sebelum menjalankan pemulihan.',
       },
       {
-        title: 'Pilih Mode "Timpa Semua Data" vs "Gabung Data (Merge)" & Opsi Reset Aman',
+        title: 'Tinjau Riwayat Aktivitas Aplikasi, Pilih Mode Restore & Opsi Reset Aman',
         description:
-          'Pilih "Timpa Semua Data" jika ingin mengembalikan kondisi persis seperti isi file cadangan, atau "Gabung Data (Merge)" untuk menambahkan entri yang belum ada tanpa menghapus data aktif. Di bagian paling bawah tersedia zona Reset dengan konfirmasi ganda: "Reset ke Data Contoh" (template demo) atau "Kosongkan Semua ke 0" (bersih total untuk mulai pendataan dari nol).',
+          'Di halaman Backup & Restore juga tersedia panel "Riwayat Aktivitas Aplikasi (Log_Aktivitas)" yang dapat dicari serta disaring per kategori (Akses, Pengguna, Aset, Ruangan, Checklist, Perawatan, Laporan, Pengaturan, Backup, Sinkronisasi) lengkap dengan nama pelaku, peran, dan waktunya. Untuk restore, pilih "Timpa Semua Data" atau "Gabung Data (Merge)" (dilengkapi deteksi konflik penomoran otomatis misal R-IMP / INV-SKL-IMP), sementara zona paling bawah menyediakan konfirmasi ganda "Reset ke Data Contoh" atau "Kosongkan Semua ke 0".',
       },
     ],
     tips: [
@@ -616,15 +616,15 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'laporan',
     chapter: 'Bab 12',
-    title: '9 Mode Laporan Resmi A4 PDF, Ekspor Excel, Simpan ke Sheet, Email & WA',
+    title: '9 Mode Laporan Resmi A4 PDF, Checklist Bulanan (28–31 Hari), Simpan ke Sheet, Email & WA',
     summary:
-      'Mencetak 9 mode laporan terpadu dalam grid 3x3 (Normal multi-halaman atau 1 Lembar Siap Bingkai anti-tumpuk), memilih kolom laporan, menyimpan rekap ke tab Rekap_Laporan Spreadsheet, serta mengirim laporan via Email & WhatsApp.',
+      'Mencetak 9 mode laporan terpadu dalam grid 3x3 (Normal multi-halaman atau 1 Lembar Siap Bingkai anti-tumpuk), Form Checklist Kebersihan A4 per jenis ruang + pemilih Bulan dinamis (28–31 hari), menyimpan rekap ke tab Rekap_Laporan Spreadsheet via Apps Script v3.0 / OAuth, serta mengirim laporan via Email & WhatsApp.',
     accentColor: 'violet',
     steps: [
       {
-        title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Filter Khusus',
+        title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Checklist Kebersihan Bulanan',
         description:
-          'Di menu "Laporan", tersedia tombol aksi cepat "Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" (untuk mengunduh form checklist kebersihan harian siap bingkai), serta 9 mode laporan: (1) Laporan Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (bisa tampilkan seluruh aset atau saring 1 kategori), (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis (filter jenis servis & rentang tanggal), (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
+          'Di menu "Laporan", tersedia tombol aksi cepat "Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" (mendukung cetak 1 ruangan, ruangan terpilih, maupun semua ruangan sekaligus dengan pemilih Bulan agar tabel otomatis 28/29/30/31 hari serta 11 template jenis ruangan + kustomisasi 7 poin checklist), serta 9 mode laporan: (1) Laporan Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (bisa tampilkan seluruh aset atau saring 1 kategori), (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis (filter jenis servis & rentang tanggal), (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
       },
       {
         title: 'Atur Pilihan Kolom Laporan (Preset Ringkas / Standar / Semua Kolom)',
@@ -639,7 +639,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Unduh PDF, Unduh Excel & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
         description:
-          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v2.9 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Setiap aksi dilengkapi dialog konfirmasi laci bawah agar tidak salah tekan.',
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v3.0 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Setiap aksi dilengkapi dialog konfirmasi laci bawah agar tidak salah tekan.',
       },
       {
         title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
@@ -648,9 +648,50 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Buku Panduan Pengguna ini juga dapat diunduh sebagai PDF A4 lengkap melalui tombol "Unduh Buku Panduan Lengkap (PDF)"—berisi Halaman Cover sampul penuh di halaman 1, Daftar Isi bernomor halaman otomatis tanpa ruang kosong di halaman 2, lalu Bagian A (Mulai Cepat), Bagian B (Matriks RBAC), Bab 1–12 bergambar, dan Bagian C (FAQ) mulai halaman 3.',
+      'Buku Panduan Pengguna ini juga dapat diunduh sebagai PDF A4 lengkap melalui tombol "Unduh Buku Panduan Lengkap (PDF)"—berisi Halaman Cover sampul penuh di halaman 1, Daftar Isi bernomor halaman otomatis tanpa ruang kosong di halaman 2, lalu Bagian A (Mulai Cepat), Bagian B (Matriks RBAC), Bab 1–13 bergambar, dan Bagian C (FAQ) mulai halaman 3.',
       'Untuk menempel daftar inventaris di dinding tiap ruang kelas/lab, gunakan Mode 1 (Laporan Per Ruangan) dengan opsi "Buat 1 Lembar (Siap Bingkai)" lalu pilih preset kolom "Ringkas Portrait".',
     ],
+  },
+  {
+    id: 'aktivitas',
+    chapter: 'Bab 13',
+    title: 'Rekam Jejak Aktivitas Aplikasi (Log_Aktivitas) & Sinkronisasi Dua Arah',
+    summary:
+      'Setiap tindakan operasional di MAS.T3R otomatis tercatat ke database lokal IndexedDB (v3), dapat ditinjau & dicari di Backup & Restore, disinkronkan dua arah ke tab Log_Aktivitas Google Spreadsheet via Apps Script v3.0 / OAuth, serta disertakan pada cadangan JSON dan Excel 6-Tab.',
+    accentColor: 'emerald',
+    steps: [
+      {
+        title: 'Pencatatan Otomatis Seluruh Aktivitas Operasional Aplikasi',
+        description:
+          'Setiap aktivitas penting pengguna—mulai dari Masuk/Keluar akun, pendaftaran & pengelolaan Pengguna, tambah/edit/hapus/salin/edit massal/impor Aset & Ruangan, cetak Checklist Kebersihan A4 (satuan, terpilih, maupun semua), catat Servis perawatan, unduh/kirim Laporan (PDF, Excel, Email, WhatsApp, Rekap_Laporan), perubahan Pengaturan/Pejabat TTD, Backup/Restore/Reset, hingga Kirim & Tarik Spreadsheet—otomatis dicatat sebagai entri kronologis lengkap dengan pelaku, peran, kategori, target objek, dan detail.',
+      },
+      {
+        title: 'Penyimpanan Lokal IndexedDB (v3) yang Tahan Offline & Muat Ulang Halaman',
+        description:
+          'Seluruh catatan aktivitas disimpan secara lokal pada store activityLogs di IndexedDB browser (versi 3). Bahkan saat perangkat sedang offline atau halaman dimuat ulang, jejak aktivitas tetap tersimpan aman dan ikut disinkronkan ke cloud begitu koneksi tersedia.',
+      },
+      {
+        title: 'Telusuri, Cari & Filter Riwayat Aktivitas di Menu Backup & Restore',
+        description:
+          'Buka "Pengaturan -> Backup & Restore" lalu gulir ke bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Gunakan kotak pencarian untuk melacak berdasarkan nama pengguna, aksi, nama barang/ruangan, atau detail aktivitas, serta klik chip filter kategori (Semua, Akses, Pengguna, Aset, Ruangan, Checklist, Perawatan, Laporan, Pengaturan, Backup, Sinkronisasi) dengan penomoran halaman yang rapi.',
+      },
+      {
+        title: 'Sinkronisasi Dua Arah dengan Tab "Log_Aktivitas" Google Spreadsheet (Apps Script v3.0)',
+        description:
+          'Saat menekan "Kirim ke Spreadsheet", hingga 2.500 entri Log_Aktivitas terbaru otomatis dikirim ke tab Log_Aktivitas (10 kolom: ID, Waktu, Pengguna, Role, Kategori, Aksi, Jenis Objek, Nama Target, ID Target, Detail Aktivitas). Sebaliknya, saat menekan "Tarik dari Spreadsheet" (atau menghubungkan Link Sheet baru di perangkat lain), MAS.T3R otomatis menarik dan menggabungkan entri Log_Aktivitas dari Spreadsheet tanpa duplikasi ID sehingga riwayat historis lintas perangkat tetap utuh.',
+      },
+      {
+        title: 'Ekspor & Pemulihan Lewat Backup JSON (.json) serta Excel Database (6-Tab / 8-Tab .xlsx)',
+        description:
+          'Cadangan Backup JSON (.json) menyertakan penuh daftar activityLogs, sementara "Unduh Excel Database" maupun "Unduh Excel Kosongan" di Kelola Database menyertakan sheet Log_Aktivitas. Saat melakukan Restore (.json maupun .xlsx), sistem meninjau tab Log_Aktivitas di pratinjau dan memulihkan atau menggabungkannya secara cerdas (cadangan versi lama tanpa tab Log_Aktivitas tetap aman karena riwayat lokal perangkat tidak hilang).',
+      },
+    ],
+    tips: [
+      'Gunakan filter kategori "Checklist" atau "Laporan" di Riwayat Aktivitas untuk menelusuri siapa yang terakhir mencetak Checklist Kebersihan bulanan atau mengirim laporan PDF ke Kepala Sekolah.',
+      'Pastikan Google Apps Script sudah diperbarui ke versi v3.0 (Terapkan -> Kelola deployment -> Edit -> Versi baru -> Terapkan) agar proses Tarik & Kirim tab Log_Aktivitas berjalan penuh.',
+    ],
+    importantNote:
+      'Aktivitas sinkronisasi latar belakang yang baru selesai tidak kembali menandai data sebagai "belum disinkron" agar tidak memicu pengulangan pengiriman otomatis secara terus-menerus.',
   },
 ];
 
@@ -676,7 +717,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Bagaimana cara agar angka 0 di depan Nomor WhatsApp (0812...) tidak hilang di Spreadsheet/Excel?',
     answer:
-      'MAS.T3R v2.9 sudah otomatis memformat kolom Nomor WhatsApp sebagai Teks Biasa ("@") dan mengirim nilai dengan mode RAW sehingga angka 0 tetap terjaga. Jika Anda mengetik langsung di Google Sheets/AppSheet, pastikan fungsi trigger "onSpreadsheetChangeForAppSheet" aktif atau format kolom D pada tab Pengguna sebagai Teks Biasa.',
+      'MAS.T3R sudah otomatis memformat kolom Nomor WhatsApp sebagai Teks Biasa ("@") dan mengirim nilai dengan mode RAW sehingga angka 0 tetap terjaga. Jika Anda mengetik langsung di Google Sheets/AppSheet, pastikan fungsi trigger "onSpreadsheetChangeForAppSheet" aktif atau format kolom D pada tab Pengguna sebagai Teks Biasa.',
   },
   {
     id: 'faq-4',
@@ -690,9 +731,9 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     id: 'faq-5',
     category: 'Aset & Impor Excel',
     question:
-      'Saya menghapus ruangan/aset lalu mengunggah ulang file Excel yang sama, apakah akan ditolak sebagai duplikat?',
+      'Bagaimana jika kode aset/ruangan di file Excel bentrok dengan database lokal, atau saat mengunggah ulang setelah data dihapus?',
     answer:
-      'Tidak. Pengecekan duplikat saat Impor Excel hanya membandingkan dengan daftar ruangan atau aset yang saat ini aktif di database, sehingga data yang sudah dihapus aman diunggah ulang. Anda juga dapat mencentang opsi "Abaikan cek duplikat" jika memang sengaja ingin menambahkan item dengan nama serupa.',
+      'Saat Impor Batch Excel maupun Restore mode Gabung (Merge), aplikasi otomatis menjalankan Deteksi Konflik Penomoran: bila kode yang diimpor sudah terpakai di database lokal, sistem langsung memberikan prefix baru yang aman (misal INV-SKL-IMP-0001 atau R-IMP-0001) dan menampilkannya jelas di pratinjau tanpa menolak impor. Sementara itu, cek duplikat nama barang/ruangan hanya membandingkan terhadap data aktif sehingga aman mengunggah ulang file pasca penghapusan (atau centang "Abaikan cek duplikat").',
   },
   {
     id: 'faq-6',
@@ -738,9 +779,9 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     id: 'faq-11',
     category: 'Spreadsheet & Apps Script',
     question:
-      'Mengapa tombol "Simpan Rekap ke Tab Sheet" menampilkan error versi lama atau tab Rekap_Laporan belum muncul di Spreadsheet?',
+      'Mengapa tombol "Simpan Rekap ke Tab Sheet" atau "Log_Aktivitas" menampilkan peringatan versi lama di Spreadsheet?',
     answer:
-      'Fitur tulis tab "Rekap_Laporan", unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v2.9 (atau koneksi Google OAuth). Jika kode di Google Apps Script masih versi lama atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v2.9 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama, atau klik tombol "Buka Google Sheet" pada pesan sukses untuk langsung membuka tab Rekap_Laporan.',
+      'Fitur tulis tab "Rekap_Laporan", sinkronisasi 2 arah tab "Log_Aktivitas", unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v3.0 (atau koneksi Google OAuth untuk tab Spreadsheet). Jika kode di Google Apps Script masih versi lama (< v3.0) atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v3.0 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama.',
   },
   {
     id: 'faq-12',
@@ -748,15 +789,15 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Bagaimana cara kerja simpan & tarik foto aset Google Drive serta arti indikator "Siap dikirim X foto"?',
     answer:
-      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v2.9 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto" (tampil di sidebar, header, Daftar Aset, Detail Aset, & Kelola Database). Setelah terhubung, cukup klik tombol terpadu "Kirim ke Spreadsheet (+X Foto)" untuk mengirim seluruh data beserta foto tertunda—dan sebaliknya saat menekan "Tarik dari Spreadsheet", foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
+      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v3.0 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto" (tampil di sidebar, header, Daftar Aset, Detail Aset, & Kelola Database). Setelah terhubung, cukup klik tombol terpadu "Kirim ke Spreadsheet (+X Foto)" untuk mengirim seluruh data beserta foto tertunda—dan sebaliknya saat menekan "Tarik dari Spreadsheet", foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
   },
   {
     id: 'faq-13',
     category: 'Kebersihan & Lokasi',
     question:
-      'Bagaimana cara mencetak dan menggunakan Form Checklist Kebersihan Ruangan A4 Siap Bingkai?',
+      'Bagaimana cara mencetak Form Checklist Kebersihan sekaligus untuk beberapa/semua ruangan dan menyesuaikan jumlah kolom tanggal tiap bulan?',
     answer:
-      'Klik tombol "Checklist Kebersihan A4" di header menu Lokasi atau Laporan (atau lewat tombol Action ▾ -> "Cetak Checklist Kebersihan A4" pada salah satu baris ruangan). Pilih ruangan dan bulan/periode pemeriksaan, lalu klik "Unduh Checklist A4 (PDF)". File PDF dirancang dengan bingkai ganda elegan ukuran A4 Portrait siap cetak untuk ditaruh di dalam bingkai kaca dinding kelas/laboratorium. Tabel mencakup 31 kolom tanggal harian untuk 7 item kebersihan utama (lantai, kaca/kusen, meja/kursi/papan, tempat sampah, filter AC & ventilasi, kerapian kabel, dan keamanan/penguncian alat) yang siap diparaf atau dicentang manual oleh petugas kebersihan/piket setiap hari, serta 3 kolom tanda tangan resmi (Petugas Kebersihan, PIC Ruangan, dan Wakasek/Kepala Sekolah).',
+      'Ada dua cara praktis: (1) Dari menu Lokasi -> klik "Edit Massal", lalu centang ruangan yang diinginkan dan tekan "Checklist (N)" atau langsung tekan "Cetak Checklist Semua (Total)"; atau (2) Klik "Checklist Kebersihan A4" di header menu Lokasi/Laporan lalu pilih cakupan "Ruangan Terpilih" atau "Semua Ruangan". Di dalam modal, pilih Bulan & Tahun melalui pemilih bulan sehingga Tabel 2 otomatis menyesuaikan jumlah hari kalender bulan tersebut (16–28, 16–29 kabisat, 16–30, atau 16–31) dengan lebar presisi 182 mm sejajar Tabel 1, sementara mode "Deteksi Otomatis" menyesuaikan 11 template jenis ruangan untuk tiap halaman dalam 1 file PDF.',
   },
   {
     id: 'faq-14',
@@ -765,5 +806,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Berapa batas ukuran foto aset yang dapat diunggah dan apa yang terjadi jika melebihi batas?',
     answer:
       'Batas maksimal ukuran foto aset yang dapat diunggah adalah 5 MB per foto (baik dari kamera langsung maupun unggah galeri pada form Tambah/Edit Aset, Input Cepat per Ruang, dan Detail Aset). Jika file foto yang Anda pilih melebihi batas 5 MB, sistem akan langsung menolak file tersebut dan memunculkan notifikasi peringatan jelas yang menampilkan ukuran file foto yang Anda pilih, lalu meminta Anda memilih foto yang berukuran maksimal 5 MB sebelum dikompresi otomatis (lebar maks. 800px) dan diunggah ke Google Drive.',
+  },
+  {
+    id: 'faq-15',
+    category: 'Aktivitas & Sinkronisasi',
+    question:
+      'Apakah seluruh aktivitas di aplikasi tercatat dan bisa ditarik kembali dari Google Spreadsheet di perangkat lain?',
+    answer:
+      'Ya. Mulai versi Apps Script v3.0, seluruh aktivitas operasional (Login/Logout, Aset, Ruangan, Checklist Kebersihan, Perawatan, Laporan, Pengguna, Pengaturan, Backup, hingga Sinkronisasi) tercatat otomatis di IndexedDB lokal perangkat serta dapat dilihat dan dicari di menu Pengaturan -> Backup & Restore pada bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Ketika Anda menekan "Kirim ke Spreadsheet", hingga 2.500 aktivitas terbaru ikut tersimpan ke tab Log_Aktivitas (10 kolom). Jika Anda membuka MAS.T3R di perangkat lain lalu menekan "Tarik dari Spreadsheet", seluruh data inventaris dan catatan Log_Aktivitas ikut tertarik dan digabungkan ke perangkat baru.',
   },
 ];

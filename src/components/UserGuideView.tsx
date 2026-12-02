@@ -328,7 +328,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               Buku Panduan Pengguna Lengkap {settings.appName}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita dari awal instalasi hingga pelaporan resmi (termasuk simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code> terpadu di Kirim/Tarik Spreadsheet, indikator &ldquo;Siap dikirim X foto&rdquo;, &amp; Apps Script v2.9): dilengkapi Halaman Cover &amp; Daftar Isi bernomor halaman (PDF), Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
+              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita dari awal instalasi hingga pelaporan resmi (mencakup deteksi konflik kode &amp; prefix baru otomatis saat impor batch Excel, cetak Form Checklist Kebersihan A4 satuan/terpilih/semua ruangan + pemilih Bulan dinamis 28–31 hari, simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code>, rekam jejak aktivitas <code>Log_Aktivitas</code> 2 arah, &amp; Apps Script v3.0): dilengkapi Halaman Cover &amp; Daftar Isi bernomor halaman (PDF), Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
             </p>
           </div>
 
@@ -423,7 +423,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan atau FAQ (misal: Foto Google Drive, Tarik Foto, Apps Script v2.9, Rekap_Laporan, Barcode TTD, Input Cepat)..."
+              placeholder="Cari topik panduan atau FAQ (misal: Checklist Bulanan, Edit Massal, Log_Aktivitas, Apps Script v3.0, Konflik Prefix Impor, Foto Drive, Barcode TTD)..."
               className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
           </div>
@@ -498,14 +498,14 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
         </div>
       </section>
 
-      {/* Daftar Isi Interaktif (15 Bagian Utama dalam 5 baris x 3 kolom penuh tanpa ruang kosong) */}
+      {/* Daftar Isi Interaktif */}
       {activeSectionId === 'ALL' && searchQuery.trim() === '' && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-[#00529B] shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Daftar Isi Buku Panduan (15 Bagian Utama)
+                Daftar Isi Buku Panduan ({USER_GUIDE_SECTIONS.length + 3} Bagian Utama)
               </h2>
             </div>
             <span className="text-[11px] font-semibold text-slate-500">

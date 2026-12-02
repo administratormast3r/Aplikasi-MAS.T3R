@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Pembahasan terstruktur mulai Login, Beranda, Lokasi, Aset (+ Simpan & Tarik Foto Google Drive terpadu dengan "Siap dikirim X foto"), Kartu Servis, QR T&J 121, Spreadsheet v2.9, Pejabat TTD, Backup, hingga 9 Mode Laporan.',
+      desc: 'Pembahasan terstruktur mulai Login, Beranda, Lokasi (+ Checklist Massal & Pemilih Bulan 28-31 Hari), Aset (+ Konflik Prefix & Foto Drive), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {
@@ -281,7 +281,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
       title: 'Pemecahan Masalah Lapangan',
-      desc: 'Solusi cepat sinkron & tarik foto Google Drive (Foto_Aset), deploy Versi baru Apps Script v2.9, tab Rekap_Laporan, angka 0 WhatsApp, stiker T&J No. 121 presisi, dan mode offline PWA.',
+      desc: 'Solusi cepat konflik kode impor Excel (auto-prefix baru), Checklist Kebersihan Massal per Bulan (28-31 hr), foto Drive (Foto_Aset), Log_Aktivitas 2 arah, Apps Script v3.0, stiker T&J No. 121, & PWA offline.',
       palette: PDF_ACCENT_PALETTE.amber,
     },
   ];
@@ -345,7 +345,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFontSize(8.0);
   doc.setTextColor(219, 234, 254);
   doc.text(
-    'Web Desktop · PWA Android · Google Drive (Foto_Aset) · Spreadsheet Apps Script v2.9 · AppSheet',
+    'Web Desktop · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.0 (Log_Aktivitas) · AppSheet',
     marginX,
     footerBandY + 23
   );
@@ -540,7 +540,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.addPage('a4', 'portrait');
   cursorY = 18;
 
-  // ==================== BAB 1 - BAB 12 ====================
+  // ==================== BAB 1 - BAB 13 ====================
   for (const section of USER_GUIDE_SECTIONS) {
     const palette = PDF_ACCENT_PALETTE[section.accentColor] ?? PDF_ACCENT_PALETTE.teal;
     const shotMeta = getGuideScreenshotMeta(section.id);

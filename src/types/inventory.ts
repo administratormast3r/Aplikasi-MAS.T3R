@@ -193,6 +193,32 @@ export interface MaintenanceStatusInfo {
   label: string;
 }
 
+export type ActivityCategory =
+  | 'auth'
+  | 'item'
+  | 'room'
+  | 'maintenance'
+  | 'checklist'
+  | 'report'
+  | 'backup'
+  | 'sync'
+  | 'settings'
+  | 'user';
+
+export interface ActivityLog {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  category: ActivityCategory;
+  action: string;
+  targetType?: string;
+  targetId?: string;
+  targetName?: string;
+  details: string;
+}
+
 export interface FullBackupData {
   version: number;
   exportedAt: string;
@@ -200,5 +226,6 @@ export interface FullBackupData {
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
+  activityLogs?: ActivityLog[];
   users?: StoredUserRecord[];
 }

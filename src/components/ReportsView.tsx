@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ActivityCategory,
   AppSettings,
   InventoryItem,
   ItemReportColumnKey,
@@ -91,6 +92,14 @@ interface ReportsViewProps {
   onOpenSheetsSettings?: () => void;
   onOpenCleanlinessChecklistModal?: () => void;
   onNotify?: (msg: string, type?: 'success' | 'error') => void;
+  onRecordActivity?: (entry: {
+    category: ActivityCategory;
+    action: string;
+    targetType?: string;
+    targetId?: string;
+    targetName?: string;
+    details: string;
+  }) => void;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
@@ -106,6 +115,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   onOpenSheetsSettings,
   onOpenCleanlinessChecklistModal,
   onNotify,
+  onRecordActivity,
 }) => {
   const REPORTS_PREFS_KEY = 'mast3r_reports_prefs_v1';
   const initialReportPrefs = useMemo(() => {
@@ -452,6 +462,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ? `Laporan PDF 1 Lembar A4 (Siap Bingkai) berhasil dibuat: ${filename}`
           : `Laporan PDF (A4 Portrait) berhasil dibuat: ${filename}`
       );
+      onRecordActivity?.({
+        category: 'report',
+        action: 'Unduh Laporan PDF',
+        targetType: 'Laporan PDF',
+        targetName: filename,
+        details: `Mencetak laporan PDF mode "${mode}" (${printLayout === 'single-page' ? '1 Lembar' : 'Standar A4'}) -> ${filename}.`,
+      });
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal membuat file PDF.');
     } finally {
@@ -477,6 +494,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ? `PDF Rekap Per Ruangan (1 Lembar Siap Bingkai) berhasil diunduh: ${filename}`
           : `PDF Rekap Per Ruangan berhasil diunduh: ${filename}`
       );
+      onRecordActivity?.({
+        category: 'report',
+        action: 'Cetak Rekap Per Ruangan PDF',
+        targetType: 'Laporan PDF',
+        targetName: filename,
+        details: `Mencetak rekap semua ruangan (${locations.length} ruangan) -> ${filename}.`,
+      });
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal membuat PDF Rekap Per Ruangan.');
     } finally {
@@ -506,6 +530,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         selectedRoomColumns: selectedRoomCols,
       });
       setLastExportMsg(`Laporan Excel berhasil dibuat: ${filename}`);
+      onRecordActivity?.({
+        category: 'report',
+        action: 'Unduh Laporan Excel',
+        targetType: 'Laporan Excel',
+        targetName: filename,
+        details: `Mengunduh laporan Excel mode "${mode}" -> ${filename}.`,
+      });
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal membuat file Excel.');
     } finally {
@@ -573,6 +604,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         const msg = `Rekap "${recap.title}" (${res.writtenRowCount} baris) berhasil ditulis ke tab "${res.sheetName}" di Spreadsheet "${res.spreadsheetTitle}"!${mismatchNote}`;
         setLastExportMsg(msg);
         onNotify?.(msg, 'success');
+        onRecordActivity?.({
+          category: 'report',
+          action: 'Simpan Rekap ke Google Sheets',
+          targetType: res.sheetName,
+          targetName: recap.title,
+          details: `Menulis ${res.writtenRowCount} baris rekap ke tab ${res.sheetName} (${res.spreadsheetTitle}).`,
+        });
       } else if (settings.spreadsheetId && oauthToken) {
         const res = await writeQuickRecapToSheet(oauthToken, settings.spreadsheetId, {
           sheetName: 'Rekap_Laporan',
@@ -583,6 +621,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         const msg = `Rekap "${recap.title}" (${res.writtenRowCount} baris) berhasil ditulis ke tab "${res.sheetName}" di Spreadsheet "${res.spreadsheetTitle}"!`;
         setLastExportMsg(msg);
         onNotify?.(msg, 'success');
+        onRecordActivity?.({
+          category: 'report',
+          action: 'Simpan Rekap ke Google Sheets',
+          targetType: res.sheetName,
+          targetName: recap.title,
+          details: `Menulis ${res.writtenRowCount} baris rekap ke tab ${res.sheetName} (${res.spreadsheetTitle}).`,
+        });
       }
     } catch (err) {
       const msg =
@@ -754,6 +799,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         setSendModalOpen(false);
         setLastExportMsg(res.message);
         onNotify?.(res.message, 'success');
+        onRecordActivity?.({
+          category: 'report',
+          action: 'Kirim Laporan via Email',
+          targetType: 'Email',
+          targetName: cleanedTarget,
+          details: `Mengirim laporan (${emailSubject.trim() || settings.appName}) ke ${cleanedTarget}${attachPdf ? ' dengan lampiran PDF' : ''}.`,
+        });
       } else {
         const normalizedTargetPhone = normalizeWhatsAppInternational(targetPhone);
         if (!normalizedTargetPhone || normalizedTargetPhone.length < 8) {
@@ -809,6 +861,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             });
             setLastExportMsg(res.message);
             onNotify?.(res.message, 'success');
+            onRecordActivity?.({
+              category: 'report',
+              action: 'Kirim Laporan via WhatsApp',
+              targetType: 'WhatsApp Gateway',
+              targetName: res.targetPhone,
+              details: `Mengirim laporan ke WhatsApp ${res.targetPhone} via Gateway.`,
+            });
             return;
           }
         }
@@ -837,6 +896,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           });
           setLastExportMsg(directRes.message);
           onNotify?.(directRes.message, 'success');
+          onRecordActivity?.({
+            category: 'report',
+            action: 'Kirim Laporan via WhatsApp',
+            targetType: 'WhatsApp Gateway',
+            targetName: directRes.targetPhone,
+            details: `Mengirim laporan ke WhatsApp ${directRes.targetPhone} via Gateway.`,
+          });
           return;
         }
 
@@ -854,6 +920,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         });
         setLastExportMsg(waFallbackMsg);
         onNotify?.(waFallbackMsg, 'success');
+        onRecordActivity?.({
+          category: 'report',
+          action: 'Kirim Laporan via WhatsApp',
+          targetType: 'WhatsApp',
+          targetName: normalizedTargetPhone,
+          details: `Membuka pengiriman laporan ke WhatsApp ${normalizedTargetPhone}.`,
+        });
 
         if (waLinkFallback && typeof document !== 'undefined') {
           const anchor = document.createElement('a');
@@ -894,6 +967,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       });
       setSigModalOpen(false);
       setLastExportMsg('Data pejabat penandatangan & tanda tangan laporan berhasil disimpan.');
+      onRecordActivity?.({
+        category: 'settings',
+        action: 'Simpan Pejabat & TTD Laporan',
+        targetType: 'Pengaturan TTD',
+        details: 'Memperbarui nama dan tanda tangan pejabat penandatangan laporan PDF.',
+      });
     } catch (err) {
       setSigError(err instanceof Error ? err.message : 'Gagal menyimpan data penandatangan.');
     } finally {

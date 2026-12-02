@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import * as XLSX from 'xlsx';
 import {
+  ActivityLog,
   AppSettings,
   InventoryItem,
   ItemCondition,
@@ -20,8 +21,25 @@ import {
   generateId,
   generateNextItemCode,
   generateNextRoomCode,
+  resolveImportCodeConflict,
   todayISO,
 } from './utils';
+
+export interface ImportCodeConflictEntry {
+  rowNumber: number;
+  sheetName: string;
+  itemName: string;
+  originalCode: string;
+  resolvedCode: string;
+  originalPrefix: string;
+  newPrefix: string;
+}
+
+export interface ImportAssignedPrefixSummary {
+  originalPrefix: string;
+  newPrefix: string;
+  count: number;
+}
 
 const VALID_CONDITIONS: ItemCondition[] = [
   'Baik',
@@ -351,6 +369,8 @@ export async function parseItemsFromExcelFile(
   unmatchedRoomCount: number;
   newCategories: string[];
   nextItemCodeCounter: number;
+  codeConflicts: ImportCodeConflictEntry[];
+  assignedPrefixes: ImportAssignedPrefixSummary[];
 }> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
@@ -433,13 +453,16 @@ export async function parseItemsFromExcelFile(
     'users',
     'riwayat_perawatan',
     'ruangan',
+    'log_aktivitas',
+    'log aktivitas',
+    'rekap_nama_aset',
+    'jadwal_servis',
   ]);
 
   const usedCodes = [...options.existingCodes];
-  const existingDbCodeSetLower = new Set(
-    options.existingCodes.map((c) => c.trim().toLowerCase())
-  );
   const usedCodesLower = new Set(usedCodes.map((c) => c.trim().toLowerCase()));
+  const batchPrefixMap = new Map<string, string>();
+  const prefixCountMap = new Map<string, { originalPrefix: string; newPrefix: string; count: number }>();
 
   // Build deduplication keys ONLY from items already saved in the database
   // (never reject distinct rows within the same uploaded Excel sheet)
@@ -458,6 +481,7 @@ export async function parseItemsFromExcelFile(
   let counter = Math.max(0, Math.floor(options.itemCodeCounter ?? 0));
   const items: InventoryItem[] = [];
   const skippedRows: { rowNumber: number; reason: string }[] = [];
+  const codeConflicts: ImportCodeConflictEntry[] = [];
   let duplicateCount = 0;
   let unmatchedRoomCount = 0;
   const newCategories: string[] = [];
@@ -571,20 +595,7 @@ export async function parseItemsFromExcelFile(
         colCode !== -1 ? String(row[colCode] ?? '').trim().toUpperCase() : '';
 
       if (!options.allowDuplicates) {
-        // Deduplication check 1: explicit code already exists in active database
-        if (
-          rawExplicitCode &&
-          existingDbCodeSetLower.has(rawExplicitCode.toLowerCase())
-        ) {
-          duplicateCount += 1;
-          skippedRows.push({
-            rowNumber,
-            reason: `[${sheetName}] Baris ${rowNumber}: Kode aset "${rawExplicitCode}" sudah terdaftar`,
-          });
-          continue;
-        }
-
-        // Deduplication check 2: same room + item name + brand already in active database
+        // Deduplication check: same room + item name + brand already in active database
         const sigFull = `${targetRoom.id.trim().toLowerCase()}::${normalizeMatchText(
           name
         )}::${normalizeMatchText(brandModel)}`;
@@ -608,10 +619,39 @@ export async function parseItemsFromExcelFile(
       }
 
       let resolvedCode = rawExplicitCode;
-      if (!resolvedCode || usedCodesLower.has(resolvedCode.toLowerCase())) {
+      if (!resolvedCode) {
         const gen = generateNextItemCode(usedCodes, options.itemCodePrefix, counter);
         resolvedCode = gen.code;
         counter = gen.nextCounter;
+      } else if (usedCodesLower.has(resolvedCode.toLowerCase())) {
+        const resolution = resolveImportCodeConflict({
+          explicitCode: resolvedCode,
+          usedCodesLower,
+          defaultPrefix: options.itemCodePrefix || 'INV-SKL',
+          batchPrefixMap,
+          seqDigitsWidth: 4,
+        });
+        resolvedCode = resolution.code;
+        codeConflicts.push({
+          rowNumber,
+          sheetName,
+          itemName: name,
+          originalCode: resolution.originalCode,
+          resolvedCode: resolution.code,
+          originalPrefix: resolution.originalPrefix,
+          newPrefix: resolution.newPrefix,
+        });
+        const mapKey = `${resolution.originalPrefix}::${resolution.newPrefix}`;
+        const existingSummary = prefixCountMap.get(mapKey);
+        if (existingSummary) {
+          existingSummary.count += 1;
+        } else {
+          prefixCountMap.set(mapKey, {
+            originalPrefix: resolution.originalPrefix,
+            newPrefix: resolution.newPrefix,
+            count: 1,
+          });
+        }
       } else {
         counter = Math.max(
           counter,
@@ -692,6 +732,8 @@ export async function parseItemsFromExcelFile(
     unmatchedRoomCount,
     newCategories,
     nextItemCodeCounter: counter,
+    codeConflicts,
+    assignedPrefixes: Array.from(prefixCountMap.values()),
   };
 }
 
@@ -789,6 +831,8 @@ export async function parseRoomsFromExcelFile(
   newCategories: string[];
   newFloors: string[];
   nextRoomCodeCounter: number;
+  codeConflicts: ImportCodeConflictEntry[];
+  assignedPrefixes: ImportAssignedPrefixSummary[];
 }> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
@@ -846,10 +890,9 @@ export async function parseRoomsFromExcelFile(
   }
 
   const usedCodes = [...options.existingCodes];
-  const existingDbCodeSetLower = new Set(
-    options.existingCodes.map((c) => c.trim().toLowerCase())
-  );
   const usedCodesLower = new Set(usedCodes.map((c) => c.trim().toLowerCase()));
+  const batchPrefixMap = new Map<string, string>();
+  const prefixCountMap = new Map<string, { originalPrefix: string; newPrefix: string; count: number }>();
 
   // Check duplicates ONLY against active rooms currently saved in the database
   const existingRoomNameFloorSet = new Set<string>();
@@ -869,6 +912,7 @@ export async function parseRoomsFromExcelFile(
   let counter = Math.max(0, Math.floor(options.roomCodeCounter ?? 0));
   const rooms: LocationRoom[] = [];
   const skippedRows: { rowNumber: number; reason: string }[] = [];
+  const codeConflicts: ImportCodeConflictEntry[] = [];
   let duplicateCount = 0;
   const newCategories: string[] = [];
   const newFloors: string[] = [];
@@ -895,18 +939,6 @@ export async function parseRoomsFromExcelFile(
       colCode !== -1 ? String(row[colCode] ?? '').trim().toUpperCase() : '';
 
     if (!options.allowDuplicates) {
-      if (
-        rawExplicitCode &&
-        existingDbCodeSetLower.has(rawExplicitCode.toLowerCase())
-      ) {
-        duplicateCount += 1;
-        skippedRows.push({
-          rowNumber,
-          reason: `Baris ${rowNumber}: Kode ruangan "${rawExplicitCode}" sudah terdaftar`,
-        });
-        continue;
-      }
-
       const nameFloorKey = `${normalizeMatchText(name)}::${normalizeMatchText(floor)}`;
       if (existingRoomNameFloorSet.has(nameFloorKey)) {
         duplicateCount += 1;
@@ -919,10 +951,39 @@ export async function parseRoomsFromExcelFile(
     }
 
     let code = rawExplicitCode;
-    if (!code || usedCodesLower.has(code.toLowerCase())) {
+    if (!code) {
       const gen = generateNextRoomCode(usedCodes, options.roomCodePrefix, counter);
       code = gen.code;
       counter = gen.nextCounter;
+    } else if (usedCodesLower.has(code.toLowerCase())) {
+      const resolution = resolveImportCodeConflict({
+        explicitCode: code,
+        usedCodesLower,
+        defaultPrefix: options.roomCodePrefix || 'R',
+        batchPrefixMap,
+        seqDigitsWidth: 4,
+      });
+      code = resolution.code;
+      codeConflicts.push({
+        rowNumber,
+        sheetName,
+        itemName: name,
+        originalCode: resolution.originalCode,
+        resolvedCode: resolution.code,
+        originalPrefix: resolution.originalPrefix,
+        newPrefix: resolution.newPrefix,
+      });
+      const mapKey = `${resolution.originalPrefix}::${resolution.newPrefix}`;
+      const existingSummary = prefixCountMap.get(mapKey);
+      if (existingSummary) {
+        existingSummary.count += 1;
+      } else {
+        prefixCountMap.set(mapKey, {
+          originalPrefix: resolution.originalPrefix,
+          newPrefix: resolution.newPrefix,
+          count: 1,
+        });
+      }
     } else {
       counter = Math.max(
         counter,
@@ -967,6 +1028,8 @@ export async function parseRoomsFromExcelFile(
     newCategories,
     newFloors,
     nextRoomCodeCounter: counter,
+    codeConflicts,
+    assignedPrefixes: Array.from(prefixCountMap.values()),
   };
 }
 
@@ -976,8 +1039,9 @@ export function exportDatabaseSpreadsheetExcel(payload: {
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
   users?: StoredUserRecord[];
+  activityLogs?: ActivityLog[];
 }): string {
-  const { roomRows, itemRows, logRows, settingsRows, userRows } =
+  const { roomRows, itemRows, logRows, settingsRows, userRows, activityRows } =
     buildSpreadsheetRows(payload);
   const { itemNameSummaryRows, serviceScheduleRows } = buildSpreadsheetSummaryTabs(payload);
 
@@ -1079,6 +1143,27 @@ export function exportDatabaseSpreadsheetExcel(payload: {
     XLSX.utils.book_append_sheet(wb, wsUsers, TAB_NAMES.USERS);
   }
 
+  const wsActivities = XLSX.utils.aoa_to_sheet(activityRows);
+  for (let r = 1; r < activityRows.length; r++) {
+    for (const c of [0, 1, 8]) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      wsActivities[addr] = { t: 's', v: String(activityRows[r]?.[c] ?? ''), z: '@' };
+    }
+  }
+  wsActivities['!cols'] = [
+    { wch: 20 },
+    { wch: 24 },
+    { wch: 22 },
+    { wch: 18 },
+    { wch: 14 },
+    { wch: 24 },
+    { wch: 14 },
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 44 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsActivities, TAB_NAMES.ACTIVITIES);
+
   const wsItemNameSummary = XLSX.utils.aoa_to_sheet(itemNameSummaryRows);
   wsItemNameSummary['!cols'] = [
     { wch: 28 },
@@ -1140,12 +1225,13 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
   };
 
   const filename = `database-kosongan-MAS.T3R-${todayISO()}.xlsx`;
-  const { roomRows, itemRows, logRows, settingsRows, userRows } = buildSpreadsheetRows({
+  const { roomRows, itemRows, logRows, settingsRows, userRows, activityRows } = buildSpreadsheetRows({
     settings: cleanSettings,
     locations: [],
     items: [],
     maintenanceLogs: [],
     users: [],
+    activityLogs: [],
   });
 
   const wb = XLSX.utils.book_new();
@@ -1154,6 +1240,7 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
   const wsLogs = XLSX.utils.aoa_to_sheet(logRows);
   const wsSettings = XLSX.utils.aoa_to_sheet(settingsRows);
   const wsUsers = XLSX.utils.aoa_to_sheet(userRows);
+  const wsActivities = XLSX.utils.aoa_to_sheet(activityRows);
 
   // Pre-format kolom Kode, Tanggal, & Nomor WhatsApp sebagai Teks ('@') agar nol di depan & ISO date terjaga
   for (let r = 1; r <= 200; r++) {
@@ -1163,6 +1250,9 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
     wsRooms[XLSX.utils.encode_cell({ r, c: 1 })] = { t: 's', v: '', z: '@' };
     wsLogs[XLSX.utils.encode_cell({ r, c: 2 })] = { t: 's', v: '', z: '@' };
     wsUsers[XLSX.utils.encode_cell({ r, c: 3 })] = { t: 's', v: '', z: '@' };
+    for (const c of [0, 1, 8]) {
+      wsActivities[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' };
+    }
   }
   const extendRef = (ws: XLSX.WorkSheet, fallbackRef: string) => {
     const range = XLSX.utils.decode_range(ws['!ref'] || fallbackRef);
@@ -1173,6 +1263,7 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
   extendRef(wsRooms, 'A1:I1');
   extendRef(wsLogs, 'A1:I1');
   extendRef(wsUsers, 'A1:I1');
+  extendRef(wsActivities, 'A1:J1');
 
   wsItems['!cols'] = [
     { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 20 },
@@ -1194,12 +1285,17 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
     { wch: 18 }, { wch: 28 }, { wch: 24 }, { wch: 20 }, { wch: 18 },
     { wch: 14 }, { wch: 30 }, { wch: 22 }, { wch: 22 },
   ];
+  wsActivities['!cols'] = [
+    { wch: 20 }, { wch: 24 }, { wch: 22 }, { wch: 18 }, { wch: 14 },
+    { wch: 24 }, { wch: 14 }, { wch: 24 }, { wch: 18 }, { wch: 44 },
+  ];
 
   XLSX.utils.book_append_sheet(wb, wsItems, TAB_NAMES.ITEMS);
   XLSX.utils.book_append_sheet(wb, wsRooms, TAB_NAMES.ROOMS);
   XLSX.utils.book_append_sheet(wb, wsLogs, TAB_NAMES.LOGS);
   XLSX.utils.book_append_sheet(wb, wsSettings, TAB_NAMES.SETTINGS);
   XLSX.utils.book_append_sheet(wb, wsUsers, TAB_NAMES.USERS);
+  XLSX.utils.book_append_sheet(wb, wsActivities, TAB_NAMES.ACTIVITIES);
 
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
   saveBytesFile(
@@ -1220,6 +1316,8 @@ export async function parseFullDatabaseFromExcelFile(
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
   users: StoredUserRecord[];
+  activityLogs: ActivityLog[];
+  hasActivitiesTab: boolean;
 }> {
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: 'array' });
@@ -1248,18 +1346,20 @@ export async function parseFullDatabaseFromExcelFile(
   const logRows = getSheetRows(TAB_NAMES.LOGS);
   const settingsRows = getSheetRows(TAB_NAMES.SETTINGS);
   const userRows = getSheetRows(TAB_NAMES.USERS, 'Users');
+  const activityRows = getSheetRows(TAB_NAMES.ACTIVITIES, 'Log Aktivitas', 'Aktivitas');
 
   if (itemRows.length === 0 && roomRows.length === 0) {
     throw new Error('File Excel tidak memiliki sheet "Aset" atau "Ruangan" yang sesuai format database.');
   }
 
-  const { locations, items, maintenanceLogs, settingsPatch, users } = parseTableData(
+  const { locations, items, maintenanceLogs, settingsPatch, users, activityLogs } = parseTableData(
     roomRows,
     itemRows,
     logRows,
     settingsRows,
     currentItems,
-    userRows
+    userRows,
+    activityRows
   );
 
   const mergedSettings: AppSettings = {
@@ -1274,5 +1374,7 @@ export async function parseFullDatabaseFromExcelFile(
     items,
     maintenanceLogs,
     users,
+    activityLogs,
+    hasActivitiesTab: activityRows.length > 0,
   };
 }

@@ -34,6 +34,8 @@ import {
 } from '../lib/utils';
 import {
   downloadItemImportTemplate,
+  ImportAssignedPrefixSummary,
+  ImportCodeConflictEntry,
   parseItemsFromExcelFile,
 } from '../lib/excelImportExport';
 import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
@@ -45,7 +47,11 @@ interface ItemFormModalProps {
   onImportItems?: (
     items: InventoryItem[],
     newCategories: string[],
-    nextCounter?: number
+    nextCounter?: number,
+    conflictSummary?: {
+      resolvedCount: number;
+      assignedPrefixes: ImportAssignedPrefixSummary[];
+    }
   ) => Promise<void>;
   initialItem?: InventoryItem | null;
   copyFromItem?: InventoryItem | null;
@@ -133,6 +139,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     unmatchedRoomCount: number;
     newCategories: string[];
     nextItemCodeCounter: number;
+    codeConflicts: ImportCodeConflictEntry[];
+    assignedPrefixes: ImportAssignedPrefixSummary[];
   } | null>(null);
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [parsingExcel, setParsingExcel] = useState(false);
@@ -491,7 +499,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       await onImportItems(
         importPreview.items,
         importPreview.newCategories,
-        importPreview.nextItemCodeCounter
+        importPreview.nextItemCodeCounter,
+        importPreview.codeConflicts.length > 0
+          ? {
+              resolvedCount: importPreview.codeConflicts.length,
+              assignedPrefixes: importPreview.assignedPrefixes,
+            }
+          : undefined
       );
       onClose();
     } catch (err) {
@@ -727,6 +741,41 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   </div>
                 )}
 
+                {importPreview.codeConflicts.length > 0 && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold text-[#003B73]">
+                        Deteksi Konflik Penomoran Otomatis ({importPreview.codeConflicts.length} kode diberi prefix baru)
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {importPreview.assignedPrefixes.map((ap) => (
+                          <span
+                            key={`${ap.originalPrefix}-${ap.newPrefix}`}
+                            className="inline-flex items-center rounded-md border border-blue-200 bg-white px-2 py-0.5 font-mono-tabular text-[10px] font-bold text-[#00529B]"
+                          >
+                            {ap.originalPrefix} -&gt; {ap.newPrefix} ({ap.count})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-700 leading-relaxed">
+                      Kode aset pada file Excel sudah terpakai di database lokal atau duplikat dalam berkas. Sistem otomatis menetapkan prefix baru agar seluruh baris tetap aman diimpor tanpa bentrok kode:
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[#003B73] max-h-24 overflow-auto font-mono-tabular">
+                      {importPreview.codeConflicts.slice(0, 10).map((cf, idx) => (
+                        <li key={`${cf.rowNumber}-${idx}`}>
+                          [{cf.sheetName} #{cf.rowNumber}] {cf.originalCode} -&gt; <strong>{cf.resolvedCode}</strong> ({cf.itemName})
+                        </li>
+                      ))}
+                      {importPreview.codeConflicts.length > 10 && (
+                        <li className="font-sans font-semibold">
+                          ...dan {importPreview.codeConflicts.length - 10} penyesuaian prefix lainnya.
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+
                 {importPreview.skippedRows.length > 0 && (
                   <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 space-y-1.5">
                     <p className="text-[11px] font-bold text-amber-900">
@@ -758,23 +807,36 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {importPreview.items.slice(0, 20).map((it) => (
-                          <tr key={it.id}>
-                            <td className="px-2.5 py-1.5 font-mono-tabular font-semibold text-[#00529B] whitespace-nowrap">
-                              {it.code}
-                            </td>
-                            <td className="px-2.5 py-1.5 font-medium text-slate-900">
-                              {it.name}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-slate-600">
-                              {locationMap.get(it.locationId)?.name ?? 'Tanpa Ruangan'}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-mono-tabular">
-                              {it.quantity} {it.unit}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-slate-700">{it.condition}</td>
-                          </tr>
-                        ))}
+                        {importPreview.items.slice(0, 20).map((it) => {
+                          const conflict = importPreview.codeConflicts.find(
+                            (c) => c.resolvedCode === it.code
+                          );
+                          return (
+                            <tr key={it.id}>
+                              <td className="px-2.5 py-1.5 font-mono-tabular font-semibold text-[#00529B] whitespace-nowrap">
+                                <span>{it.code}</span>
+                                {conflict && (
+                                  <span
+                                    title={`Asli: ${conflict.originalCode}`}
+                                    className="ml-1.5 inline-flex items-center rounded bg-blue-100 px-1.5 py-0.5 font-sans text-[9.5px] font-bold text-[#003B73]"
+                                  >
+                                    Prefix Baru
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-2.5 py-1.5 font-medium text-slate-900">
+                                {it.name}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-slate-600">
+                                {locationMap.get(it.locationId)?.name ?? 'Tanpa Ruangan'}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right font-mono-tabular">
+                                {it.quantity} {it.unit}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-slate-700">{it.condition}</td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                     {importPreview.items.length > 20 && (

@@ -1,4 +1,5 @@
 import {
+  ActivityLog,
   AppSettings,
   InventoryItem,
   LocationRoom,
@@ -13,8 +14,8 @@ import {
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v2.9
-// (Database 5-Tab + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA, Sync Foto Drive Upload & Pull)
+// MAS.T3R - Google Apps Script Web App v3.0
+// (Database 6-Tab incl. Log_Aktivitas + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA, Sync Foto Drive)
 // =========================================================================
 // Tata Cara Memasang:
 // 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
@@ -34,12 +35,13 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '2.9';
+const SCRIPT_VERSION = '3.0';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
 const TAB_SETTINGS = 'Pengaturan';
 const TAB_USERS = 'Pengguna';
+const TAB_ACTIVITIES = 'Log_Aktivitas';
 const TAB_ITEM_SUMMARY = 'Rekap_Nama_Aset';
 const TAB_SERVICE_SCHEDULE = 'Jadwal_Servis';
 const REPORT_DRIVE_FOLDER = 'MAS.T3R - Laporan Terkirim';
@@ -266,6 +268,9 @@ function writeRows_(ss, name, rows) {
     } else if (name === TAB_LOGS && maxCols >= 6) {
       sh.getRange(2, 3, fmtRows, 1).setNumberFormat('@');
       sh.getRange(2, 6, fmtRows, 1).setNumberFormat('#,##0');
+    } else if (name === TAB_ACTIVITIES && maxCols >= 9) {
+      sh.getRange(2, 1, fmtRows, 2).setNumberFormat('@');
+      sh.getRange(2, 9, fmtRows, 1).setNumberFormat('@');
     } else if (name === TAB_ITEM_SUMMARY && maxCols >= 9) {
       sh.getRange(2, 3, fmtRows, 7).setNumberFormat('#,##0');
     } else if (name === TAB_SERVICE_SCHEDULE && maxCols >= 8) {
@@ -582,7 +587,8 @@ function onSpreadsheetChangeForAppSheet(e) {
       { name: TAB_ROOMS, prefix: 'loc-', createdCol: 8, updatedCol: 9 },
       { name: TAB_ITEMS, prefix: 'itm-', createdCol: 18, updatedCol: 19, legacyCol: 21, roomNameCol: 22 },
       { name: TAB_LOGS, prefix: 'log-', createdCol: 9, updatedCol: 0 },
-      { name: TAB_USERS, prefix: 'usr-', createdCol: 8, updatedCol: 9 }
+      { name: TAB_USERS, prefix: 'usr-', createdCol: 8, updatedCol: 9 },
+      { name: TAB_ACTIVITIES, prefix: 'act-', createdCol: 2, updatedCol: 0 }
     ];
     for (var t = 0; t < targetTabs.length; t++) {
       var cfg = targetTabs[t];
@@ -690,6 +696,12 @@ function onSpreadsheetChangeForAppSheet(e) {
           if (!sh.getRange(rowNum, 6).getValue()) {
             sh.getRange(rowNum, 6).setValue('pending');
           }
+        } else if (cfg.name === TAB_ACTIVITIES) {
+          sh.getRange(rowNum, 1).setNumberFormat('@');
+          sh.getRange(rowNum, 2).setNumberFormat('@');
+          if (!sh.getRange(rowNum, 5).getValue()) {
+            sh.getRange(rowNum, 5).setValue('settings');
+          }
         }
       }
     }
@@ -739,6 +751,7 @@ function doGet(e) {
       logs: readRows_(ss, TAB_LOGS),
       settings: readRows_(ss, TAB_SETTINGS),
       users: readRows_(ss, TAB_USERS),
+      activities: readRows_(ss, TAB_ACTIVITIES),
       pulledAt: new Date().toISOString()
     };
     return jsonResponse_(payload);
@@ -1071,6 +1084,7 @@ function doPost(e) {
         items: processedItemRows.length > 0 ? writeRows_(ss, TAB_ITEMS, processedItemRows) : 0,
         logs: Array.isArray(body.logRows) ? writeRows_(ss, TAB_LOGS, body.logRows) : 0,
         settings: Array.isArray(body.settingsRows) ? writeRows_(ss, TAB_SETTINGS, body.settingsRows) : 0,
+        activities: Array.isArray(body.activityRows) ? writeRows_(ss, TAB_ACTIVITIES, body.activityRows) : 0,
         itemNameSummary: Array.isArray(body.itemNameSummaryRows)
           ? writeRows_(ss, TAB_ITEM_SUMMARY, body.itemNameSummaryRows)
           : 0,
@@ -1247,6 +1261,8 @@ export async function pullDatabaseViaAppsScript(
   maintenanceLogs: MaintenanceLog[];
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
+  activityLogs: ActivityLog[];
+  hasActivitiesTab: boolean;
   downloadedPhotoCount: number;
   photoPullUnsupported?: boolean;
 }> {
@@ -1280,6 +1296,7 @@ export async function pullDatabaseViaAppsScript(
     logs?: string[][];
     settings?: string[][];
     users?: string[][];
+    activities?: string[][];
   }>(res);
 
   if (data.ok === false) {
@@ -1292,7 +1309,8 @@ export async function pullDatabaseViaAppsScript(
     data.logs ?? [],
     data.settings ?? [],
     currentItems,
-    data.users ?? []
+    data.users ?? [],
+    data.activities ?? []
   );
 
   let downloadedPhotoCount = 0;
@@ -1339,6 +1357,7 @@ export async function pullDatabaseViaAppsScript(
     spreadsheetId: data.spreadsheetId,
     spreadsheetTitle: normalizeLegacyBrandTitle(data.title, 'MAS.T3R'),
     ...parsed,
+    hasActivitiesTab: Array.isArray(data.activities),
     downloadedPhotoCount,
     photoPullUnsupported,
   };
@@ -1352,6 +1371,7 @@ export async function pushDatabaseViaAppsScript(
     items: InventoryItem[];
     maintenanceLogs: MaintenanceLog[];
     users: StoredUserRecord[];
+    activityLogs?: ActivityLog[];
   }
 ): Promise<{
   spreadsheetTitle: string;
@@ -1363,6 +1383,7 @@ export async function pushDatabaseViaAppsScript(
     logs?: number;
     settings?: number;
     users?: number;
+    activities?: number;
     itemNameSummary?: number;
     serviceSchedule?: number;
   };
@@ -1442,7 +1463,7 @@ export async function pushDatabaseViaAppsScript(
     lastSyncedAt: new Date().toISOString(),
   };
 
-  const { roomRows, itemRows, logRows, settingsRows, userRows } =
+  const { roomRows, itemRows, logRows, settingsRows, userRows, activityRows } =
     buildSpreadsheetRows({
       ...payload,
       items: itemsForPush,
@@ -1468,6 +1489,7 @@ export async function pushDatabaseViaAppsScript(
       logRows,
       settingsRows,
       userRows,
+      activityRows,
       itemNameSummaryRows,
       serviceScheduleRows,
       pendingPhotos: remainingPendingPhotos,
@@ -1491,6 +1513,7 @@ export async function pushDatabaseViaAppsScript(
       logs?: number;
       settings?: number;
       users?: number;
+      activities?: number;
       itemNameSummary?: number;
       serviceSchedule?: number;
     };
@@ -1520,7 +1543,7 @@ export async function pushDatabaseViaAppsScript(
   if (looksLikePullFallback || !data.counts) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.9 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database & tab Pengguna tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v2.9 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v3.0 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database, tab Pengguna, & Log Aktivitas tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v3.0 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 
@@ -1544,7 +1567,7 @@ export async function pushDatabaseViaAppsScript(
           ? ` | Daftar tab: ${data.sheetNames.join(', ')}`
           : '';
       throw new Error(
-        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v2.9 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
+        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v3.0 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
       );
     }
   }
@@ -1641,7 +1664,7 @@ export async function uploadAssetPhotoViaAppsScript(
   if (data.action !== 'uploadAssetPhoto' || !data.driveFileId) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script Anda (${detectedVer}) belum mendukung unggah foto langsung (memerlukan Script v2.9).`
+      `Apps Script Anda (${detectedVer}) belum mendukung unggah foto langsung (memerlukan Script v3.0).`
     );
   }
 
@@ -1864,7 +1887,7 @@ export async function writeQuickRecapViaAppsScript(
   if (!confirmedWrite) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.9 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v2.9 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v3.0 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v3.0 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 

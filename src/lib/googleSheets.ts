@@ -1,4 +1,5 @@
 import {
+  ActivityLog,
   AppSettings,
   InventoryItem,
   LocationRoom,
@@ -25,6 +26,7 @@ export const TAB_NAMES = {
   LOGS: 'Riwayat_Perawatan',
   SETTINGS: 'Pengaturan',
   USERS: 'Pengguna',
+  ACTIVITIES: 'Log_Aktivitas',
 } as const;
 
 export const SUMMARY_TAB_NAMES = {
@@ -122,6 +124,7 @@ async function ensureRequiredTabs(
     TAB_NAMES.LOGS,
     TAB_NAMES.SETTINGS,
     TAB_NAMES.USERS,
+    TAB_NAMES.ACTIVITIES,
     SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY,
     SUMMARY_TAB_NAMES.SERVICE_SCHEDULE,
   ];
@@ -167,6 +170,7 @@ export async function writeDatabaseToSheet(
     items: InventoryItem[];
     maintenanceLogs: MaintenanceLog[];
     users?: StoredUserRecord[];
+    activityLogs?: ActivityLog[];
   }
 ): Promise<{
   spreadsheetTitle: string;
@@ -250,13 +254,14 @@ export async function writeDatabaseToSheet(
     driveLogoFileId,
     lastSyncedAt: syncTimestamp,
   };
-  const { roomRows, itemRows, logRows, settingsRows, userRows } =
+  const { roomRows, itemRows, logRows, settingsRows, userRows, activityRows } =
     buildSpreadsheetRows({
       settings: syncedSettings,
       locations: payload.locations,
       items: updatedItems,
       maintenanceLogs: payload.maintenanceLogs,
       users: payload.users,
+      activityLogs: payload.activityLogs,
     });
   const { itemNameSummaryRows, serviceScheduleRows } = buildSpreadsheetSummaryTabs({
     settings: syncedSettings,
@@ -276,6 +281,7 @@ export async function writeDatabaseToSheet(
           `'${TAB_NAMES.LOGS}'!A1:Z5000`,
           `'${TAB_NAMES.SETTINGS}'!A1:Z100`,
           `'${TAB_NAMES.USERS}'!A1:Z1000`,
+          `'${TAB_NAMES.ACTIVITIES}'!A1:J5000`,
           `'${SUMMARY_TAB_NAMES.ITEM_NAME_SUMMARY}'!A1:Z5000`,
           `'${SUMMARY_TAB_NAMES.SERVICE_SCHEDULE}'!A1:Z5000`,
         ],
@@ -317,6 +323,8 @@ export async function writeDatabaseToSheet(
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 9, 10); // Tanggal Perolehan
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 12, 14); // Servis Terakhir & Jadwal Berikutnya
     addTextRange(TAB_NAMES.LOGS, logRows.length, 2, 3); // Tanggal Servis
+    addTextRange(TAB_NAMES.ACTIVITIES, activityRows.length, 0, 2); // ID & Waktu Aktivitas
+    addTextRange(TAB_NAMES.ACTIVITIES, activityRows.length, 8, 9); // ID Target Aktivitas
     addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 0, 1); // Kode Aset
     addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 6, 8); // Tanggal Servis
 
@@ -361,6 +369,7 @@ export async function writeDatabaseToSheet(
           { range: `'${TAB_NAMES.ITEMS}'!A1`, values: itemRows },
           { range: `'${TAB_NAMES.LOGS}'!A1`, values: logRows },
           { range: `'${TAB_NAMES.USERS}'!A1`, values: userRows },
+          { range: `'${TAB_NAMES.ACTIVITIES}'!A1`, values: activityRows },
           { range: `'${SUMMARY_TAB_NAMES.SERVICE_SCHEDULE}'!A1`, values: serviceScheduleRows },
         ],
       }),
@@ -389,6 +398,8 @@ export async function readDatabaseFromSheet(
   maintenanceLogs: MaintenanceLog[];
   settingsPatch: Partial<AppSettings>;
   users: StoredUserRecord[];
+  activityLogs: ActivityLog[];
+  hasActivitiesTab: boolean;
   downloadedPhotoCount: number;
 }> {
   const meta = await getSpreadsheetMeta(accessToken, spreadsheetId);
@@ -408,6 +419,7 @@ export async function readDatabaseFromSheet(
   const logsTab = findTab(TAB_NAMES.LOGS);
   const settingsTab = findTab(TAB_NAMES.SETTINGS);
   const usersTab = findTab(TAB_NAMES.USERS, 'Users');
+  const activitiesTab = findTab(TAB_NAMES.ACTIVITIES, 'Log Aktivitas', 'Aktivitas');
 
   const rangesToRead: string[] = [];
   if (roomsTab) rangesToRead.push(`'${roomsTab}'!A1:J5000`);
@@ -415,6 +427,7 @@ export async function readDatabaseFromSheet(
   if (logsTab) rangesToRead.push(`'${logsTab}'!A1:I5000`);
   if (settingsTab) rangesToRead.push(`'${settingsTab}'!A1:B100`);
   if (usersTab) rangesToRead.push(`'${usersTab}'!A1:I1000`);
+  if (activitiesTab) rangesToRead.push(`'${activitiesTab}'!A1:J5000`);
 
   if (rangesToRead.length === 0) {
     throw new Error(
@@ -438,6 +451,7 @@ export async function readDatabaseFromSheet(
   let logRows: string[][] = [];
   let settingsRows: string[][] = [];
   let userRows: string[][] = [];
+  let activityRows: string[][] = [];
 
   for (const vr of res.valueRanges ?? []) {
     const rows = vr.values ?? [];
@@ -456,6 +470,8 @@ export async function readDatabaseFromSheet(
       settingsRows = rows;
     } else if (usersTab && rangeTabLower === usersTab.trim().toLowerCase()) {
       userRows = rows;
+    } else if (activitiesTab && rangeTabLower === activitiesTab.trim().toLowerCase()) {
+      activityRows = rows;
     }
   }
 
@@ -465,7 +481,8 @@ export async function readDatabaseFromSheet(
     logRows,
     settingsRows,
     currentItems,
-    userRows
+    userRows,
+    activityRows
   );
 
   const locations = dedupeById(parsed.locations);
@@ -473,6 +490,7 @@ export async function readDatabaseFromSheet(
   const maintenanceLogs = dedupeById(parsed.maintenanceLogs);
   const settingsPatch = parsed.settingsPatch;
   const users = parsed.users;
+  const activityLogs = dedupeById(parsed.activityLogs);
 
   if (settingsPatch.driveLogoFileId && !settingsPatch.customLogo && !currentLogoDataUrl) {
     try {
@@ -520,6 +538,8 @@ export async function readDatabaseFromSheet(
     maintenanceLogs,
     settingsPatch,
     users,
+    activityLogs,
+    hasActivitiesTab: Boolean(activitiesTab),
     downloadedPhotoCount,
   };
 }

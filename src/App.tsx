@@ -34,6 +34,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ActivityCategory,
+  ActivityLog,
   AppSettings,
   AssignedRole,
   FullBackupData,
@@ -60,6 +62,7 @@ import {
   loadAllData,
   resetToTemplateDB,
   restoreFullBackupDB,
+  saveActivityLogDB,
   saveItemDB,
   saveItemsBatchDB,
   saveLocationDB,
@@ -78,16 +81,21 @@ import {
   generateId,
   getMaintenanceStatus,
   normalizeLegacyBrandTitle,
+  resolveImportCodeConflict,
   todayISO,
   triggerScheduledMaintenancePushReminders,
 } from './lib/utils';
+import type { ImportAssignedPrefixSummary } from './lib/excelImportExport';
 import { exportReportToPDF } from './lib/reports';
 import { exportAssetMonitoringCardPDF } from './lib/maintenanceCard';
 import { exportRoomCleanlinessChecklistPDF } from './lib/cleanlinessChecklist';
 import { saveTextFile } from './lib/fileDownload';
 import { BrandLogo } from './components/BrandLogo';
 import { DashboardView } from './components/DashboardView';
-import { RoomCleanlinessChecklistModal } from './components/RoomCleanlinessChecklistModal';
+import {
+  ChecklistPrintScope,
+  RoomCleanlinessChecklistModal,
+} from './components/RoomCleanlinessChecklistModal';
 import { ConditionFilter, InventoryView, MaintenanceFilter } from './components/InventoryView';
 import { LocationsView } from './components/LocationsView';
 import { ReportsView } from './components/ReportsView';
@@ -247,6 +255,33 @@ function mergeStartupUsers(
   }
 
   return { users: dedupeUsersByUid(merged), hasUnsyncedLocal };
+}
+
+function mergeActivityLogsList(
+  localLogs: ActivityLog[],
+  pulledLogs: ActivityLog[],
+  hasActivitiesTab?: boolean
+): { logs: ActivityLog[]; hasUnsyncedLocal: boolean } {
+  const sortDesc = (arr: ActivityLog[]) =>
+    [...arr]
+      .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+      .slice(0, 2500);
+
+  if (!hasActivitiesTab && pulledLogs.length === 0) {
+    const dedupedLocal = sortDesc(dedupeById(localLogs));
+    return {
+      logs: dedupedLocal,
+      hasUnsyncedLocal: dedupedLocal.length > 0,
+    };
+  }
+
+  const pulledIds = new Set(pulledLogs.map((a) => a.id));
+  const localOnly = localLogs.filter((a) => !pulledIds.has(a.id));
+  const merged = sortDesc(dedupeById([...localOnly, ...pulledLogs]));
+  return {
+    logs: merged,
+    hasUnsyncedLocal: localOnly.length > 0,
+  };
 }
 
 function mergePulledSettings(
@@ -430,6 +465,7 @@ export default function App() {
   const [recentItemIds, setRecentItemIds] = useState<string[]>([]);
   const [recentRoomIds, setRecentRoomIds] = useState<string[]>([]);
   const [maintenanceLogs, setMaintenanceLogs] = useState<MaintenanceLog[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [users, setUsers] = useState<StoredUserRecord[]>([]);
   const [sessionUid, setSessionUid] = useState<string | null>(() => {
     return getStoredSession()?.uid ?? null;
@@ -454,7 +490,11 @@ export default function App() {
     scope: LabelTargetScope;
     roomId: string;
   }>({ open: false, scope: 'items', roomId: 'ALL' });
-  const [cleanlinessChecklistOpen, setCleanlinessChecklistOpen] = useState(false);
+  const [checklistModalState, setChecklistModalState] = useState<{
+    open: boolean;
+    scope: ChecklistPrintScope;
+    roomIds: string[];
+  }>({ open: false, scope: 'single', roomIds: [] });
   const [notifOpen, setNotifOpen] = useState(false);
   const [confirmPullSheets, setConfirmPullSheets] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState | null>(null);
@@ -599,11 +639,26 @@ export default function App() {
           appsScriptUrl: mergedSettings.appsScriptUrl ?? null,
         });
 
+        const dedupedMaintLogs = dedupeById(data.maintenanceLogs);
+        const dedupedActivities = dedupeById(data.activityLogs ?? [])
+          .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+          .slice(0, 2500);
+
         setSettings(mergedSettings);
         setLocations(dedupedLocs);
         setItems(dedupedItems);
-        setMaintenanceLogs(dedupeById(data.maintenanceLogs));
+        setMaintenanceLogs(dedupedMaintLogs);
+        setActivityLogs(dedupedActivities);
         setUsers(dedupeUsersByUid(data.users));
+        latestSyncRef.current = {
+          settings: mergedSettings,
+          locations: dedupedLocs,
+          items: dedupedItems,
+          maintenanceLogs: dedupedMaintLogs,
+          activityLogs: dedupedActivities,
+          users: dedupeUsersByUid(data.users),
+          hasPendingSync: false,
+        };
 
         // Silent startup refresh from linked Spreadsheet if available
         if (mergedSettings.spreadsheetId || isValidAppsScriptUrl(mergedSettings.appsScriptUrl || '')) {
@@ -617,7 +672,11 @@ export default function App() {
               if (!mounted) return;
               const pulledHasUsers = pulled.users.length > 0;
               const pulledHasData =
-                pulled.locations.length > 0 || pulled.items.length > 0 || pulledHasUsers;
+                pulled.locations.length > 0 ||
+                pulled.items.length > 0 ||
+                pulledHasUsers ||
+                pulled.hasActivitiesTab ||
+                pulled.activityLogs.length > 0;
               if (pulledHasData) {
                 const nextLocs = dedupeById(
                   pulled.locations.length > 0 ? pulled.locations : dedupedLocs
@@ -628,7 +687,12 @@ export default function App() {
                 const nextLogs = dedupeById(
                   pulled.maintenanceLogs.length > 0
                     ? pulled.maintenanceLogs
-                    : data.maintenanceLogs
+                    : dedupedMaintLogs
+                );
+                const actMerge = mergeActivityLogsList(
+                  dedupedActivities,
+                  pulled.activityLogs,
+                  pulled.hasActivitiesTab
                 );
                 const userMerge = mergeStartupUsers(
                   data.users,
@@ -656,23 +720,28 @@ export default function App() {
                   locations: nextLocs,
                   items: nextItems,
                   maintenanceLogs: nextLogs,
+                  activityLogs: actMerge.logs,
                   users: nextUsers,
                 });
                 if (!mounted) return;
+                const needsStartupPush =
+                  userMerge.hasUnsyncedLocal || actMerge.hasUnsyncedLocal;
                 latestSyncRef.current = {
                   settings: nextSettings,
                   locations: nextLocs,
                   items: nextItems,
                   maintenanceLogs: nextLogs,
+                  activityLogs: actMerge.logs,
                   users: nextUsers,
-                  hasPendingSync: userMerge.hasUnsyncedLocal,
+                  hasPendingSync: needsStartupPush,
                 };
                 setSettings(nextSettings);
                 setLocations(nextLocs);
                 setItems(nextItems);
                 setMaintenanceLogs(nextLogs);
+                setActivityLogs(actMerge.logs);
                 setUsers(nextUsers);
-                if (userMerge.hasUnsyncedLocal) {
+                if (needsStartupPush) {
                   setHasPendingSync(true);
                   if (isValidAppsScriptUrl(nextSettings.appsScriptUrl || '')) {
                     pushDatabaseViaAppsScript(nextSettings.appsScriptUrl!, {
@@ -680,6 +749,7 @@ export default function App() {
                       locations: nextLocs,
                       items: nextItems,
                       maintenanceLogs: nextLogs,
+                      activityLogs: actMerge.logs,
                       users: nextUsers,
                     })
                       .then((pushRes) => {
@@ -860,12 +930,13 @@ export default function App() {
     [locations]
   );
 
-  // Keep latest state ref for 5-minute background auto-sync
+  // Keep latest state ref for configurable background auto-sync
   const latestSyncRef = useRef({
     settings,
     locations,
     items,
     maintenanceLogs,
+    activityLogs,
     users,
     hasPendingSync,
   });
@@ -876,10 +947,11 @@ export default function App() {
       locations,
       items,
       maintenanceLogs,
+      activityLogs,
       users,
       hasPendingSync,
     };
-  }, [settings, locations, items, maintenanceLogs, users, hasPendingSync]);
+  }, [settings, locations, items, maintenanceLogs, activityLogs, users, hasPendingSync]);
 
   const [syncingPhotos, setSyncingPhotos] = useState(false);
 
@@ -1012,6 +1084,7 @@ export default function App() {
         locations: LocationRoom[];
         items: InventoryItem[];
         maintenanceLogs: MaintenanceLog[];
+        activityLogs?: ActivityLog[];
         users: StoredUserRecord[];
       },
       options?: { silent?: boolean }
@@ -1182,6 +1255,7 @@ export default function App() {
             locations: snap.locations,
             items: latestSyncRef.current.items,
             maintenanceLogs: snap.maintenanceLogs,
+            activityLogs: snap.activityLogs,
             users: snap.users,
           });
           return;
@@ -1263,6 +1337,7 @@ export default function App() {
             locations: snap.locations,
             items: snap.items,
             maintenanceLogs: snap.maintenanceLogs,
+            activityLogs: snap.activityLogs,
             users: snap.users,
           },
           { silent: true }
@@ -1289,6 +1364,54 @@ export default function App() {
       setHasPendingSync(true);
     }
   }, []);
+
+  const recordActivity = useCallback(
+    (
+      entry: {
+        category: ActivityCategory;
+        action: string;
+        targetType?: string;
+        targetId?: string;
+        targetName?: string;
+        details: string;
+      },
+      options?: {
+        actor?: { uid: string; displayName: string; role: UserRole };
+        skipDirty?: boolean;
+      }
+    ) => {
+      const actor = options?.actor ?? userProfile;
+      if (!actor) return;
+      const logEntry: ActivityLog = {
+        id: generateId('act'),
+        timestamp: new Date().toISOString(),
+        userId: actor.uid,
+        userName: actor.displayName || 'Pengguna',
+        userRole: actor.role,
+        category: entry.category,
+        action: entry.action,
+        targetType: entry.targetType,
+        targetId: entry.targetId,
+        targetName: entry.targetName,
+        details: entry.details,
+      };
+      const nextLogs = [
+        logEntry,
+        ...latestSyncRef.current.activityLogs.filter((a) => a.id !== logEntry.id),
+      ].slice(0, 2500);
+      latestSyncRef.current.activityLogs = nextLogs;
+      setActivityLogs(nextLogs);
+      saveActivityLogDB(logEntry).catch(() => {});
+      if (!options?.skipDirty) {
+        const s = latestSyncRef.current.settings;
+        if (s.spreadsheetId || isValidAppsScriptUrl(s.appsScriptUrl || '')) {
+          latestSyncRef.current.hasPendingSync = true;
+          setHasPendingSync(true);
+        }
+      }
+    },
+    [userProfile]
+  );
 
   const handleNavigate = (tab: TabView, targetRoomId?: string) => {
     if (!perms.allowedTabs.includes(tab)) {
@@ -1336,6 +1459,7 @@ export default function App() {
             locations: latestSyncRef.current.locations,
             items: latestSyncRef.current.items,
             maintenanceLogs: latestSyncRef.current.maintenanceLogs,
+            activityLogs: latestSyncRef.current.activityLogs,
             users: nextUsers,
           },
           { silent: true }
@@ -1347,6 +1471,17 @@ export default function App() {
     setStoredSession(targetUser);
     setSessionUid(targetUser.uid);
     if (targetUser.status === 'active' && targetUser.role !== 'pending') {
+      recordActivity(
+        {
+          category: 'auth',
+          action: 'Masuk Aplikasi',
+          targetType: 'Akun',
+          targetId: targetUser.uid,
+          targetName: targetUser.displayName,
+          details: `${targetUser.displayName} (${targetUser.email}) masuk ke aplikasi.`,
+        },
+        { actor: targetUser }
+      );
       showToast(`Selamat datang kembali, ${targetUser.displayName}.`);
     }
   };
@@ -1375,6 +1510,17 @@ export default function App() {
     setUsers(nextUsers);
     setStoredSession(adminRecord);
     setSessionUid(adminRecord.uid);
+    recordActivity(
+      {
+        category: 'auth',
+        action: 'Buat Admin Utama',
+        targetType: 'Akun',
+        targetId: adminRecord.uid,
+        targetName: adminRecord.displayName,
+        details: `Akun Admin utama ${adminRecord.displayName} (${adminRecord.email}) dibuat.`,
+      },
+      { actor: adminRecord }
+    );
     const hasSheetConfig = Boolean(
       latestSyncRef.current.settings.spreadsheetId ||
         isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || '')
@@ -1387,6 +1533,7 @@ export default function App() {
           locations: latestSyncRef.current.locations,
           items: latestSyncRef.current.items,
           maintenanceLogs: latestSyncRef.current.maintenanceLogs,
+          activityLogs: latestSyncRef.current.activityLogs,
           users: nextUsers,
         },
         { silent: true }
@@ -1437,6 +1584,17 @@ export default function App() {
     setUsers(nextUsers);
     setStoredSession(newUser);
     setSessionUid(newUser.uid);
+    recordActivity(
+      {
+        category: 'auth',
+        action: 'Daftar Akun Baru',
+        targetType: 'Akun',
+        targetId: newUser.uid,
+        targetName: newUser.displayName,
+        details: `Pendaftaran akun baru ${newUser.displayName} (${newUser.email}) menunggu aktivasi.`,
+      },
+      { actor: newUser }
+    );
 
     const hasSheetConfig = Boolean(
       latestSyncRef.current.settings.spreadsheetId ||
@@ -1450,6 +1608,7 @@ export default function App() {
           locations: latestSyncRef.current.locations,
           items: latestSyncRef.current.items,
           maintenanceLogs: latestSyncRef.current.maintenanceLogs,
+          activityLogs: latestSyncRef.current.activityLogs,
           users: nextUsers,
         },
         { silent: true }
@@ -1476,6 +1635,8 @@ export default function App() {
     let pulledLocations = locations;
     let pulledItems = items;
     let pulledLogs = maintenanceLogs;
+    let pulledActivities: ActivityLog[] = [];
+    let hasPulledActivitiesTab = false;
     let pulledUsers = users;
     let pulledSettingsPatch: Partial<AppSettings> = {};
     let resolvedId = payload.spreadsheetId;
@@ -1493,6 +1654,8 @@ export default function App() {
       pulledLocations = dedupeById(pulled.locations);
       pulledItems = dedupeById(pulled.items);
       pulledLogs = dedupeById(pulled.maintenanceLogs);
+      pulledActivities = pulled.activityLogs;
+      hasPulledActivitiesTab = pulled.hasActivitiesTab;
       pulledUsers = dedupeUsersByUid(pulled.users);
       pulledSettingsPatch = pulled.settingsPatch;
     } else if (resolvedId) {
@@ -1508,6 +1671,8 @@ export default function App() {
         pulledLocations = dedupeById(pulled.locations);
         pulledItems = dedupeById(pulled.items);
         pulledLogs = dedupeById(pulled.maintenanceLogs);
+        pulledActivities = pulled.activityLogs;
+        hasPulledActivitiesTab = pulled.hasActivitiesTab;
         pulledUsers = dedupeUsersByUid(pulled.users);
         pulledSettingsPatch = pulled.settingsPatch;
       } else {
@@ -1516,6 +1681,8 @@ export default function App() {
         pulledLocations = dedupeById(pulled.locations);
         pulledItems = dedupeById(pulled.items);
         pulledLogs = dedupeById(pulled.maintenanceLogs);
+        pulledActivities = pulled.activityLogs;
+        hasPulledActivitiesTab = pulled.hasActivitiesTab;
         pulledUsers = dedupeUsersByUid(pulled.users);
         pulledSettingsPatch = pulled.settingsPatch;
       }
@@ -1528,6 +1695,11 @@ export default function App() {
     );
     const hasUnsyncedUsers = localOnlyUsers.length > 0;
     const finalUsers = dedupeUsersByUid([...pulledUsers, ...localOnlyUsers]);
+    const actMerge = mergeActivityLogsList(
+      activityLogs,
+      pulledActivities,
+      hasPulledActivitiesTab
+    );
 
     const merged = mergePulledSettings(settings, pulledSettingsPatch);
     const nextSettings = syncCountersWithData(
@@ -1552,6 +1724,7 @@ export default function App() {
       locations: pulledLocations,
       items: pulledItems,
       maintenanceLogs: pulledLogs,
+      activityLogs: actMerge.logs,
       users: finalUsers,
     };
 
@@ -1567,15 +1740,17 @@ export default function App() {
       locations: pulledLocations,
       items: pulledItems,
       maintenanceLogs: pulledLogs,
+      activityLogs: actMerge.logs,
       users: finalUsers,
-      hasPendingSync: hasUnsyncedUsers,
+      hasPendingSync: hasUnsyncedUsers || actMerge.hasUnsyncedLocal,
     };
     setSettings(nextSettings);
     setLocations(pulledLocations);
     setItems(pulledItems);
     setMaintenanceLogs(pulledLogs);
+    setActivityLogs(actMerge.logs);
     setUsers(finalUsers);
-    setHasPendingSync(hasUnsyncedUsers);
+    setHasPendingSync(hasUnsyncedUsers || actMerge.hasUnsyncedLocal);
 
     if (hasUnsyncedUsers && isValidAppsScriptUrl(nextSettings.appsScriptUrl || '')) {
       try {
@@ -1585,6 +1760,7 @@ export default function App() {
             locations: pulledLocations,
             items: pulledItems,
             maintenanceLogs: pulledLogs,
+            activityLogs: actMerge.logs,
             users: finalUsers,
           },
           { silent: true }
@@ -1661,6 +1837,19 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (userProfile) {
+      recordActivity(
+        {
+          category: 'auth',
+          action: 'Keluar Aplikasi',
+          targetType: 'Akun',
+          targetId: userProfile.uid,
+          targetName: userProfile.displayName,
+          details: `${userProfile.displayName} (${userProfile.email}) keluar dari sesi aplikasi.`,
+        },
+        { actor: userProfile }
+      );
+    }
     clearStoredSession();
     clearWorkspaceAccessToken();
     setSessionUid(null);
@@ -1697,6 +1886,7 @@ export default function App() {
           locations: snap.locations,
           items: snap.items,
           maintenanceLogs: snap.maintenanceLogs,
+          activityLogs: snap.activityLogs,
           users: nextUsers,
         },
         { silent: true }
@@ -1745,6 +1935,14 @@ export default function App() {
     const nextUsers = dedupeUsersByUid([...users, newUser]);
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
+    recordActivity({
+      category: 'user',
+      action: 'Tambah Pengguna Baru',
+      targetType: 'Akun',
+      targetId: newUser.uid,
+      targetName: newUser.displayName,
+      details: `Membuat akun ${newUser.displayName} (${newUser.email}) dengan role ${ROLE_META[newUser.role].label}.`,
+    });
     return await syncUpdatedUsersToSheet(nextUsers);
   };
 
@@ -1803,6 +2001,14 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
+    recordActivity({
+      category: 'user',
+      action: 'Perbarui Data Pengguna',
+      targetType: 'Akun',
+      targetId: updatedUser.uid,
+      targetName: updatedUser.displayName,
+      details: `Memperbarui pengguna ${updatedUser.displayName} (${ROLE_META[updatedUser.role].label}, status: ${updatedUser.status}).`,
+    });
     return await syncUpdatedUsersToSheet(nextUsers);
   };
 
@@ -1847,6 +2053,14 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
+    recordActivity({
+      category: 'user',
+      action: 'Ubah Profil Sendiri',
+      targetType: 'Akun',
+      targetId: updatedUser.uid,
+      targetName: updatedUser.displayName,
+      details: `Memperbarui profil akun pribadi (${updatedUser.displayName}, ${updatedUser.email}).`,
+    });
     const syncRes = await syncUpdatedUsersToSheet(nextUsers);
     if (syncRes.syncError) {
       showToast(`Profil disimpan lokal, namun gagal kirim ke Sheets: ${syncRes.syncError}`, 'error');
@@ -1880,6 +2094,14 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
+    recordActivity({
+      category: 'user',
+      action: 'Reset Password Pengguna',
+      targetType: 'Akun',
+      targetId: target.uid,
+      targetName: target.displayName,
+      details: `Mereset kata sandi untuk akun ${target.displayName} (${target.email}).`,
+    });
     return await syncUpdatedUsersToSheet(nextUsers);
   };
 
@@ -1890,10 +2112,19 @@ export default function App() {
     if (uid === userProfile?.uid) {
       throw new Error('Anda tidak dapat menghapus akun Anda sendiri.');
     }
+    const target = users.find((u) => u.uid === uid);
     await deleteUserDB(uid);
     const nextUsers = users.filter((u) => u.uid !== uid);
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
+    recordActivity({
+      category: 'user',
+      action: 'Hapus Akun Pengguna',
+      targetType: 'Akun',
+      targetId: uid,
+      targetName: target?.displayName || uid,
+      details: `Menghapus akun pengguna ${target ? `${target.displayName} (${target.email})` : uid}.`,
+    });
 
     void syncUpdatedUsersToSheet(nextUsers).then((res) => {
       if (res.syncError) {
@@ -1926,6 +2157,14 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
+    recordActivity({
+      category: 'user',
+      action: 'Ubah Password Sendiri',
+      targetType: 'Akun',
+      targetId: userProfile.uid,
+      targetName: userProfile.displayName,
+      details: `${userProfile.displayName} mengubah kata sandi pribadinya.`,
+    });
     const syncRes = await syncUpdatedUsersToSheet(nextUsers);
     if (syncRes.syncError) {
       showToast(`Password diubah di perangkat, namun gagal kirim ke Sheets: ${syncRes.syncError}`, 'error');
@@ -1947,6 +2186,7 @@ export default function App() {
         locations: snap.locations,
         items: snap.items,
         maintenanceLogs: snap.maintenanceLogs,
+        activityLogs: snap.activityLogs,
         users: snap.users,
       },
       { silent: true }
@@ -1956,6 +2196,15 @@ export default function App() {
         'Untuk menulis ke Spreadsheet, isi URL Google Apps Script Web App atau hubungkan izin Google Sheets di menu Kelola Database.'
       );
     }
+    recordActivity(
+      {
+        category: 'sync',
+        action: 'Sinkron Tab Pengguna ke Sheets',
+        targetType: 'Pengguna',
+        details: `Mengirim ${snap.users.length} akun pengguna ke tab Pengguna Google Sheets.`,
+      },
+      { skipDirty: true }
+    );
     return { userCount: snap.users.length };
   };
 
@@ -1969,6 +2218,13 @@ export default function App() {
       spreadsheetId: updated.spreadsheetId ?? null,
       spreadsheetTitle: updated.spreadsheetTitle ?? null,
       appsScriptUrl: updated.appsScriptUrl ?? null,
+    });
+    recordActivity({
+      category: 'settings',
+      action: 'Simpan Pengaturan Aplikasi',
+      targetType: 'Pengaturan',
+      targetName: updated.schoolName,
+      details: `Memperbarui pengaturan aplikasi & identitas sekolah (${updated.appName} — ${updated.schoolName}).`,
     });
     markDirtyOrPush(updated);
     showToast('Pengaturan aplikasi berhasil diperbarui.');
@@ -2028,6 +2284,14 @@ export default function App() {
       setDetailItem(item);
     }
     await persistItemCodeCounterIfHigher(nextCounter);
+    recordActivity({
+      category: 'item',
+      action: isNew ? 'Tambah Aset Baru' : 'Ubah Data Aset',
+      targetType: 'Aset',
+      targetId: item.id,
+      targetName: `${item.name} (${item.code})`,
+      details: `${isNew ? 'Menambahkan' : 'Memperbarui'} aset "${item.name}" kode ${item.code} (${item.quantity} ${item.unit}, kondisi: ${item.condition}).`,
+    });
     markDirtyOrPush();
     showToast(`Aset "${item.name}" berhasil disimpan.`);
     if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
@@ -2046,6 +2310,14 @@ export default function App() {
     setItems(nextList);
     setRecentItemIds((prev) => [item.id, ...prev.filter((id) => id !== item.id)].slice(0, 50));
     await persistItemCodeCounterIfHigher(nextCounter);
+    recordActivity({
+      category: 'item',
+      action: 'Input Cepat Aset Ruangan',
+      targetType: 'Aset',
+      targetId: item.id,
+      targetName: `${item.name} (${item.code})`,
+      details: `Input cepat aset "${item.name}" kode ${item.code} (${item.quantity} ${item.unit}) di ${locationMap.get(item.locationId)?.name ?? 'Tanpa Ruangan'}.`,
+    });
     markDirtyOrPush();
     if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
       void syncSingleAssetPhotoToDrive(item);
@@ -2141,6 +2413,13 @@ export default function App() {
           : 'jadwal servis → Tanpa Jadwal'
       );
     }
+    recordActivity({
+      category: 'item',
+      action: 'Edit Massal Aset',
+      targetType: 'Aset',
+      targetName: `${updatedList.length} aset`,
+      details: `Memperbarui ${updatedList.length} aset secara massal (${changedParts.join(', ')}).`,
+    });
     showToast(
       `${updatedList.length} aset berhasil diperbarui (${changedParts.join(', ')}).`
     );
@@ -2165,6 +2444,13 @@ export default function App() {
       latestSyncRef.current.settings = nextSettings;
       setSettings(nextSettings);
     }
+    recordActivity({
+      category: 'item',
+      action: 'Hapus Massal Aset',
+      targetType: 'Aset',
+      targetName: `${itemIds.length} aset`,
+      details: `Menghapus ${itemIds.length} aset secara massal dari database.`,
+    });
     markDirtyOrPush(nextSettings);
     showToast(`${itemIds.length} aset berhasil dihapus.`);
   };
@@ -2178,6 +2464,14 @@ export default function App() {
         itemLogs,
         settings
       );
+      recordActivity({
+        category: 'report',
+        action: 'Cetak Kartu Monitoring Servis',
+        targetType: 'Aset',
+        targetId: item.id,
+        targetName: `${item.name} (${item.code})`,
+        details: `Mencetak kartu monitoring servis aset ${item.name} -> ${filename}.`,
+      });
       showToast(`Kartu monitoring servis dibuat: ${filename}`);
     } catch (err) {
       showToast(
@@ -2209,6 +2503,16 @@ export default function App() {
     if (detailItem?.id === updatedItem.id) {
       setDetailItem(updatedItem);
     }
+    recordActivity({
+      category: 'item',
+      action: photoDataUrl ? 'Unggah Foto Aset' : 'Hapus Foto Aset',
+      targetType: 'Aset',
+      targetId: item.id,
+      targetName: `${item.name} (${item.code})`,
+      details: photoDataUrl
+        ? `Memperbarui foto dokumentasi aset "${item.name}".`
+        : `Menghapus foto aset "${item.name}".`,
+    });
     markDirtyOrPush();
     showToast(photoDataUrl ? 'Foto aset berhasil disimpan.' : 'Foto aset dihapus.');
     if (photoDataUrl && photoDataUrl.startsWith('data:image/')) {
@@ -2231,6 +2535,13 @@ export default function App() {
     await saveSettingsDB(updated);
     latestSyncRef.current.settings = updated;
     setSettings(updated);
+    recordActivity({
+      category: 'settings',
+      action: 'Tambah Kategori Ruangan',
+      targetType: 'Kategori Ruangan',
+      targetName: trimmed,
+      details: `Menambahkan kategori ruangan "${trimmed}".`,
+    });
     markDirtyOrPush(updated);
     showToast(`Kategori ruangan "${trimmed}" ditambahkan.`);
   };
@@ -2250,6 +2561,13 @@ export default function App() {
     await saveSettingsDB(updated);
     latestSyncRef.current.settings = updated;
     setSettings(updated);
+    recordActivity({
+      category: 'settings',
+      action: 'Tambah Lantai Ruangan',
+      targetType: 'Lantai',
+      targetName: trimmed,
+      details: `Menambahkan daftar lantai "${trimmed}".`,
+    });
     markDirtyOrPush(updated);
     showToast(`Lantai "${trimmed}" ditambahkan.`);
   };
@@ -2269,6 +2587,13 @@ export default function App() {
     await saveSettingsDB(updated);
     latestSyncRef.current.settings = updated;
     setSettings(updated);
+    recordActivity({
+      category: 'settings',
+      action: 'Tambah Kategori Aset',
+      targetType: 'Kategori Aset',
+      targetName: trimmed,
+      details: `Menambahkan kategori aset "${trimmed}".`,
+    });
     markDirtyOrPush(updated);
     showToast(`Kategori aset "${trimmed}" ditambahkan.`);
   };
@@ -2296,6 +2621,14 @@ export default function App() {
       setRecentRoomIds((prev) => [room.id, ...prev.filter((id) => id !== room.id)].slice(0, 50));
     }
     await persistRoomCodeCounterIfHigher(nextCounter);
+    recordActivity({
+      category: 'room',
+      action: isNew ? 'Tambah Ruangan Baru' : 'Ubah Data Ruangan',
+      targetType: 'Ruangan',
+      targetId: room.id,
+      targetName: `${room.name} (${room.code})`,
+      details: `${isNew ? 'Menambahkan' : 'Memperbarui'} ruangan "${room.name}" (${room.code}, ${room.category}, ${room.floor}).`,
+    });
     markDirtyOrPush();
     showToast(`Ruangan "${room.name}" berhasil disimpan.`);
   };
@@ -2340,6 +2673,13 @@ export default function App() {
     if (updates.picName !== undefined) {
       changedParts.push(`PIC → ${updates.picName || '(kosong)'}`);
     }
+    recordActivity({
+      category: 'room',
+      action: 'Edit Massal Ruangan',
+      targetType: 'Ruangan',
+      targetName: `${updatedList.length} ruangan`,
+      details: `Memperbarui ${updatedList.length} ruangan secara massal (${changedParts.join(', ')}).`,
+    });
     showToast(
       `${updatedList.length} ruangan berhasil diperbarui (${changedParts.join(', ')}).`
     );
@@ -2348,7 +2688,11 @@ export default function App() {
   const handleImportItemsBatch = async (
     importedItems: InventoryItem[],
     newCategories: string[],
-    nextCounter?: number
+    nextCounter?: number,
+    conflictSummary?: {
+      resolvedCount: number;
+      assignedPrefixes: ImportAssignedPrefixSummary[];
+    }
   ) => {
     if (!userProfile || importedItems.length === 0) return;
     await saveItemsBatchDB(importedItems);
@@ -2387,15 +2731,39 @@ export default function App() {
       setSettings(updatedSettings);
     }
 
+    recordActivity({
+      category: 'item',
+      action: 'Impor Batch Aset',
+      targetType: 'Aset',
+      targetName: `${importedItems.length} aset`,
+      details:
+        conflictSummary && conflictSummary.resolvedCount > 0
+          ? `Mengimpor ${importedItems.length} aset (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru).`
+          : `Mengimpor ${importedItems.length} aset baru dari file Excel/Template.`,
+    });
     markDirtyOrPush();
-    showToast(`${importedItems.length} aset berhasil diimpor ke aplikasi.`);
+    if (conflictSummary && conflictSummary.resolvedCount > 0) {
+      const prefixNotes = conflictSummary.assignedPrefixes
+        .map((p) => `${p.originalPrefix}->${p.newPrefix}`)
+        .slice(0, 3)
+        .join(', ');
+      showToast(
+        `${importedItems.length} aset diimpor (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru: ${prefixNotes}).`
+      );
+    } else {
+      showToast(`${importedItems.length} aset berhasil diimpor ke aplikasi.`);
+    }
   };
 
   const handleImportRoomsBatch = async (
     importedRooms: LocationRoom[],
     newCategories: string[],
     newFloors: string[],
-    nextCounter?: number
+    nextCounter?: number,
+    conflictSummary?: {
+      resolvedCount: number;
+      assignedPrefixes: ImportAssignedPrefixSummary[];
+    }
   ) => {
     if (!userProfile || importedRooms.length === 0) return;
     await saveLocationsBatchDB(importedRooms);
@@ -2446,8 +2814,28 @@ export default function App() {
       setSettings(updatedSettings);
     }
 
+    recordActivity({
+      category: 'room',
+      action: 'Impor Batch Ruangan',
+      targetType: 'Ruangan',
+      targetName: `${importedRooms.length} ruangan`,
+      details:
+        conflictSummary && conflictSummary.resolvedCount > 0
+          ? `Mengimpor ${importedRooms.length} ruangan (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru).`
+          : `Mengimpor ${importedRooms.length} ruangan baru dari file Excel/Template.`,
+    });
     markDirtyOrPush();
-    showToast(`${importedRooms.length} ruangan berhasil diimpor ke aplikasi.`);
+    if (conflictSummary && conflictSummary.resolvedCount > 0) {
+      const prefixNotes = conflictSummary.assignedPrefixes
+        .map((p) => `${p.originalPrefix}->${p.newPrefix}`)
+        .slice(0, 3)
+        .join(', ');
+      showToast(
+        `${importedRooms.length} ruangan diimpor (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru: ${prefixNotes}).`
+      );
+    } else {
+      showToast(`${importedRooms.length} ruangan berhasil diimpor ke aplikasi.`);
+    }
   };
 
   const handleBulkDeleteRooms = async (roomIds: string[]) => {
@@ -2484,6 +2872,13 @@ export default function App() {
       setSettings(nextSettings);
     }
 
+    recordActivity({
+      category: 'room',
+      action: 'Hapus Massal Ruangan',
+      targetType: 'Ruangan',
+      targetName: `${roomIds.length} ruangan`,
+      details: `Menghapus ${roomIds.length} ruangan secara massal dari database.`,
+    });
     markDirtyOrPush(nextSettings);
     showToast(`${roomIds.length} ruangan berhasil dihapus.`);
   };
@@ -2507,6 +2902,7 @@ export default function App() {
     try {
       let nextSettings = latestSyncRef.current.settings;
       if (confirmDelete.type === 'item') {
+        const targetItem = items.find((i) => i.id === confirmDelete.id);
         await deleteItemDB(confirmDelete.id);
         const remainingItems = items.filter((i) => i.id !== confirmDelete.id);
         setItems(remainingItems);
@@ -2523,9 +2919,18 @@ export default function App() {
           latestSyncRef.current.settings = nextSettings;
           setSettings(nextSettings);
         }
+        recordActivity({
+          category: 'item',
+          action: 'Hapus Aset',
+          targetType: 'Aset',
+          targetId: confirmDelete.id,
+          targetName: targetItem ? `${targetItem.name} (${targetItem.code})` : confirmDelete.title,
+          details: `Menghapus aset ${targetItem ? `${targetItem.name} (${targetItem.code})` : confirmDelete.id}.`,
+        });
         showToast('Aset berhasil dihapus.');
       } else {
         const deletedRoomId = confirmDelete.id;
+        const targetRoom = locations.find((l) => l.id === deletedRoomId);
         await deleteLocationDB(deletedRoomId);
         const remainingLocations = locations.filter((l) => l.id !== deletedRoomId);
         setLocations(remainingLocations);
@@ -2555,6 +2960,14 @@ export default function App() {
           latestSyncRef.current.settings = nextSettings;
           setSettings(nextSettings);
         }
+        recordActivity({
+          category: 'room',
+          action: 'Hapus Ruangan',
+          targetType: 'Ruangan',
+          targetId: deletedRoomId,
+          targetName: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : confirmDelete.title,
+          details: `Menghapus ruangan ${targetRoom ? `${targetRoom.name} (${targetRoom.code})` : deletedRoomId}.`,
+        });
         showToast('Ruangan berhasil dihapus.');
       }
       markDirtyOrPush(nextSettings);
@@ -2577,6 +2990,14 @@ export default function App() {
       dedupeById(prev.map((i) => (i.id === updatedItem.id ? updatedItem : i)))
     );
     setDetailItem((prev) => (prev && prev.id === updatedItem.id ? updatedItem : prev));
+    recordActivity({
+      category: 'maintenance',
+      action: `Catat Servis (${log.type})`,
+      targetType: 'Aset',
+      targetId: updatedItem.id,
+      targetName: `${updatedItem.name} (${updatedItem.code})`,
+      details: `Perawatan ${log.type} oleh ${log.technician || '-'} (hasil: ${log.resultCondition}, biaya: ${formatRupiah(log.cost || 0)}).`,
+    });
     markDirtyOrPush();
     showToast(`Perawatan "${updatedItem.name}" dicatat & jadwal diperbarui.`);
   };
@@ -2610,6 +3031,7 @@ export default function App() {
 
   const handleExportBackup = () => {
     const exportedAt = new Date().toISOString();
+    const filename = `cadangan-inventaris-${todayISO()}.json`;
     const payload: FullBackupData = {
       version: 1,
       exportedAt,
@@ -2617,11 +3039,12 @@ export default function App() {
       locations,
       items,
       maintenanceLogs,
+      activityLogs,
       users,
     };
     saveTextFile(
       JSON.stringify(payload, null, 2),
-      `cadangan-inventaris-${todayISO()}.json`,
+      filename,
       'application/json'
     );
     setLastBackupAt(exportedAt);
@@ -2630,6 +3053,13 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
+    recordActivity({
+      category: 'backup',
+      action: 'Ekspor Backup JSON',
+      targetType: 'File Backup',
+      targetName: filename,
+      details: `Mengunduh cadangan penuh (${locations.length} ruangan, ${items.length} aset, ${activityLogs.length} aktivitas) -> ${filename}.`,
+    });
     showToast('File cadangan JSON berhasil disimpan.');
   };
 
@@ -2642,25 +3072,68 @@ export default function App() {
 
     if (mode === 'merge') {
       const existingLocIds = new Set(locations.map((l) => l.id));
-      const existingLocCodes = new Set(locations.map((l) => l.code.toLowerCase()));
-      const incomingLocs = (data.locations ?? []).filter(
-        (l) => !existingLocIds.has(l.id) && !existingLocCodes.has(l.code.toLowerCase())
-      );
+      const usedLocCodesLower = new Set(locations.map((l) => l.code.trim().toLowerCase()));
+      const locBatchPrefixMap = new Map<string, string>();
+      let mergeCodeConflicts = 0;
+
+      const incomingLocs: LocationRoom[] = [];
+      for (const l of data.locations ?? []) {
+        if (existingLocIds.has(l.id)) continue;
+        let finalCode = l.code;
+        if (usedLocCodesLower.has(finalCode.trim().toLowerCase())) {
+          const res = resolveImportCodeConflict({
+            explicitCode: finalCode,
+            usedCodesLower: usedLocCodesLower,
+            defaultPrefix: settings.roomCodePrefix || 'R',
+            batchPrefixMap: locBatchPrefixMap,
+            seqDigitsWidth: 4,
+          });
+          finalCode = res.code;
+          mergeCodeConflicts += 1;
+        }
+        usedLocCodesLower.add(finalCode.trim().toLowerCase());
+        incomingLocs.push(finalCode === l.code ? l : { ...l, code: finalCode });
+      }
 
       const existingItemIds = new Set(items.map((i) => i.id));
-      const existingItemCodes = new Set(items.map((i) => i.code.toLowerCase()));
-      const incomingItems = (data.items ?? []).filter(
-        (i) => !existingItemIds.has(i.id) && !existingItemCodes.has(i.code.toLowerCase())
-      );
+      const usedItemCodesLower = new Set(items.map((i) => i.code.trim().toLowerCase()));
+      const itemBatchPrefixMap = new Map<string, string>();
+
+      const incomingItems: InventoryItem[] = [];
+      for (const it of data.items ?? []) {
+        if (existingItemIds.has(it.id)) continue;
+        let finalCode = it.code;
+        if (usedItemCodesLower.has(finalCode.trim().toLowerCase())) {
+          const res = resolveImportCodeConflict({
+            explicitCode: finalCode,
+            usedCodesLower: usedItemCodesLower,
+            defaultPrefix: settings.itemCodePrefix || 'INV-SKL',
+            batchPrefixMap: itemBatchPrefixMap,
+            seqDigitsWidth: 4,
+          });
+          finalCode = res.code;
+          mergeCodeConflicts += 1;
+        }
+        usedItemCodesLower.add(finalCode.trim().toLowerCase());
+        incomingItems.push(finalCode === it.code ? it : { ...it, code: finalCode });
+      }
 
       const existingLogIds = new Set(maintenanceLogs.map((m) => m.id));
       const incomingLogs = (data.maintenanceLogs ?? []).filter(
         (m) => !existingLogIds.has(m.id)
       );
 
+      const existingActIds = new Set(activityLogs.map((a) => a.id));
+      const incomingActs = (data.activityLogs ?? []).filter(
+        (a) => !existingActIds.has(a.id)
+      );
+
       const mergedLocations = dedupeById([...locations, ...incomingLocs]);
       const mergedItems = dedupeById([...incomingItems, ...items]);
       const mergedLogs = dedupeById([...incomingLogs, ...maintenanceLogs]);
+      const mergedActivities = dedupeById([...incomingActs, ...activityLogs])
+        .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+        .slice(0, 2500);
       const syncedMergedSettings = syncCountersWithData(
         settings,
         mergedLocations,
@@ -2673,17 +3146,35 @@ export default function App() {
         locations: mergedLocations,
         items: mergedItems,
         maintenanceLogs: mergedLogs,
+        activityLogs: mergedActivities,
         users,
       };
 
       await restoreFullBackupDB(payload);
+      latestSyncRef.current = {
+        ...latestSyncRef.current,
+        settings: syncedMergedSettings,
+        locations: mergedLocations,
+        items: mergedItems,
+        maintenanceLogs: mergedLogs,
+        activityLogs: mergedActivities,
+      };
       setSettings(syncedMergedSettings);
       setLocations(mergedLocations);
       setItems(mergedItems);
       setMaintenanceLogs(mergedLogs);
+      setActivityLogs(mergedActivities);
+      recordActivity({
+        category: 'backup',
+        action: 'Restore Backup (Gabung)',
+        targetType: 'Backup',
+        details: `Menggabungkan data backup (+${incomingLocs.length} ruangan, +${incomingItems.length} aset, +${incomingActs.length} aktivitas).`,
+      });
       markDirtyOrPush(syncedMergedSettings);
       showToast(
-        `Gabung data selesai: +${incomingLocs.length} ruangan, +${incomingItems.length} aset.`
+        mergeCodeConflicts > 0
+          ? `Gabung data selesai: +${incomingLocs.length} ruangan, +${incomingItems.length} aset (${mergeCodeConflicts} kode bentrok diberi prefix baru).`
+          : `Gabung data selesai: +${incomingLocs.length} ruangan, +${incomingItems.length} aset.`
       );
       return;
     }
@@ -2691,6 +3182,11 @@ export default function App() {
     const nextLocs = dedupeById(data.locations ?? []);
     const nextItems = dedupeById(data.items ?? []);
     const nextLogs = dedupeById(data.maintenanceLogs ?? []);
+    const nextActivities = Array.isArray(data.activityLogs)
+      ? dedupeById(data.activityLogs)
+          .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))
+          .slice(0, 2500)
+      : activityLogs;
     const nextUsers =
       Array.isArray(data.users) && data.users.length > 0
         ? dedupeUsersByUid(data.users)
@@ -2727,6 +3223,7 @@ export default function App() {
       locations: nextLocs,
       items: nextItems,
       maintenanceLogs: nextLogs,
+      activityLogs: nextActivities,
       users: nextUsers,
     };
     await restoreFullBackupDB(payload);
@@ -2735,6 +3232,7 @@ export default function App() {
       locations: nextLocs,
       items: nextItems,
       maintenanceLogs: nextLogs,
+      activityLogs: nextActivities,
       users: nextUsers,
       hasPendingSync: true,
     };
@@ -2742,7 +3240,14 @@ export default function App() {
     setLocations(nextLocs);
     setItems(nextItems);
     setMaintenanceLogs(nextLogs);
+    setActivityLogs(nextActivities);
     setUsers(nextUsers);
+    recordActivity({
+      category: 'backup',
+      action: 'Restore Backup Penuh',
+      targetType: 'Backup',
+      details: `Memulihkan data penuh (${nextLocs.length} ruangan, ${nextItems.length} aset, ${nextActivities.length} aktivitas).`,
+    });
     markDirtyOrPush(restoredSettings);
     showToast('Seluruh data dari file cadangan berhasil dipulihkan.');
   };
@@ -2757,10 +3262,25 @@ export default function App() {
       appsScriptUrl: settings.appsScriptUrl ?? null,
     };
     await saveSettingsDB(preservedSettings);
+    latestSyncRef.current = {
+      ...latestSyncRef.current,
+      settings: preservedSettings,
+      locations: data.locations,
+      items: data.items,
+      maintenanceLogs: data.maintenanceLogs,
+      activityLogs: [],
+    };
     setSettings(preservedSettings);
     setLocations(data.locations);
     setItems(data.items);
     setMaintenanceLogs(data.maintenanceLogs);
+    setActivityLogs([]);
+    recordActivity({
+      category: 'backup',
+      action: 'Kosongkan Database ke 0',
+      targetType: 'Database',
+      details: 'Mengosongkan seluruh ruangan, aset, dan riwayat perawatan menjadi 0.',
+    });
     markDirtyOrPush(preservedSettings);
     showToast('Seluruh data inventaris berhasil dikosongkan ke 0.');
   };
@@ -2775,22 +3295,49 @@ export default function App() {
       appsScriptUrl: settings.appsScriptUrl ?? null,
     };
     await saveSettingsDB(preservedSettings);
+    const tplLocs = dedupeById(data.locations);
+    const tplItems = dedupeById(data.items);
+    const tplLogs = dedupeById(data.maintenanceLogs);
+    latestSyncRef.current = {
+      ...latestSyncRef.current,
+      settings: preservedSettings,
+      locations: tplLocs,
+      items: tplItems,
+      maintenanceLogs: tplLogs,
+      activityLogs: [],
+    };
     setSettings(preservedSettings);
-    setLocations(dedupeById(data.locations));
-    setItems(dedupeById(data.items));
-    setMaintenanceLogs(dedupeById(data.maintenanceLogs));
+    setLocations(tplLocs);
+    setItems(tplItems);
+    setMaintenanceLogs(tplLogs);
+    setActivityLogs([]);
+    recordActivity({
+      category: 'backup',
+      action: 'Muat Contoh Data Awal',
+      targetType: 'Database',
+      details: `Memuat ulang contoh data sekolah (${tplLocs.length} ruangan, ${tplItems.length} aset).`,
+    });
     markDirtyOrPush(preservedSettings);
     showToast('Contoh data awal sekolah berhasil dimuat.');
   };
 
   const handleDownloadRoomPDF = async (roomId: string) => {
     try {
+      const targetRoom = locationMap.get(roomId);
       const filename = await exportReportToPDF({
         mode: 'by-room',
         settings,
         locations,
         items,
         selectedLocationId: roomId,
+      });
+      recordActivity({
+        category: 'report',
+        action: 'Unduh PDF Inventaris Ruangan',
+        targetType: 'Ruangan',
+        targetId: roomId,
+        targetName: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : roomId,
+        details: `Mencetak laporan PDF inventaris ruangan ${targetRoom?.name || roomId} -> ${filename}.`,
       });
       showToast(`Laporan PDF ruangan dibuat: ${filename}`);
     } catch (err) {
@@ -2801,6 +3348,14 @@ export default function App() {
   const handleDownloadCleanlinessChecklist = async (room: LocationRoom) => {
     try {
       const filename = await exportRoomCleanlinessChecklistPDF(room, settings);
+      recordActivity({
+        category: 'checklist',
+        action: 'Unduh Checklist Kebersihan Ruangan',
+        targetType: 'Ruangan',
+        targetId: room.id,
+        targetName: `${room.name} (${room.code})`,
+        details: `Mencetak form checklist kebersihan 1 ruangan (${room.name}) -> ${filename}.`,
+      });
       showToast(`Form Checklist Kebersihan PDF berhasil diunduh: ${filename}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal membuat PDF checklist kebersihan.', 'error');
@@ -2861,6 +3416,8 @@ export default function App() {
     locations: LocationRoom[];
     items: InventoryItem[];
     maintenanceLogs: MaintenanceLog[];
+    activityLogs?: ActivityLog[];
+    hasActivitiesTab?: boolean;
     settingsPatch: Partial<AppSettings>;
     users?: StoredUserRecord[];
     spreadsheetTitle: string;
@@ -2872,6 +3429,11 @@ export default function App() {
     const nextLocations = dedupeById(data.locations);
     const nextItems = dedupeById(data.items);
     const nextLogs = dedupeById(data.maintenanceLogs);
+    const actMerge = mergeActivityLogsList(
+      latestSyncRef.current.activityLogs,
+      data.activityLogs ?? [],
+      data.hasActivitiesTab
+    );
     let nextUsers =
       data.users && data.users.length > 0 ? dedupeUsersByUid(data.users) : users;
     const activeMissingFromPulled = Boolean(
@@ -2906,6 +3468,7 @@ export default function App() {
       locations: nextLocations,
       items: nextItems,
       maintenanceLogs: nextLogs,
+      activityLogs: actMerge.logs,
       users: nextUsers,
     };
 
@@ -2921,6 +3484,7 @@ export default function App() {
       locations: nextLocations,
       items: nextItems,
       maintenanceLogs: nextLogs,
+      activityLogs: actMerge.logs,
       users: nextUsers,
       hasPendingSync: activeMissingFromPulled,
     };
@@ -2928,8 +3492,20 @@ export default function App() {
     setLocations(nextLocations);
     setItems(nextItems);
     setMaintenanceLogs(nextLogs);
+    setActivityLogs(actMerge.logs);
     setUsers(nextUsers);
     setHasPendingSync(activeMissingFromPulled);
+    recordActivity(
+      {
+        category: 'sync',
+        action: 'Tarik Database dari Spreadsheet',
+        targetType: 'Spreadsheet',
+        targetId: data.spreadsheetId,
+        targetName: data.spreadsheetTitle,
+        details: `Menarik ${nextLocations.length} ruangan, ${nextItems.length} aset, dan ${actMerge.logs.length} aktivitas dari Google Sheets.`,
+      },
+      { skipDirty: !activeMissingFromPulled }
+    );
     if (activeMissingFromPulled) {
       showToast(
         'Data aset/ruangan ditarik dari Spreadsheet. Akun Anda dipertahankan secara lokal karena belum ada di tab Pengguna — klik "Kirim ke Sheets" untuk menyimpannya.',
@@ -2937,7 +3513,7 @@ export default function App() {
       );
     } else if (data.photoPullUnsupported) {
       showToast(
-        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v2.9 (Kelola deployment -> Versi baru).',
+        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v3.0 (Kelola deployment -> Versi baru).',
         'info'
       );
     } else {
@@ -2975,13 +3551,27 @@ export default function App() {
           return;
         }
       }
-      await pushSnapshotToSpreadsheet({
+      const ok = await pushSnapshotToSpreadsheet({
         settings: snap.settings,
         locations: snap.locations,
         items: snap.items,
         maintenanceLogs: snap.maintenanceLogs,
+        activityLogs: snap.activityLogs,
         users: snap.users,
       });
+      if (ok) {
+        recordActivity(
+          {
+            category: 'sync',
+            action: 'Kirim Database ke Spreadsheet',
+            targetType: 'Spreadsheet',
+            targetId: snap.settings.spreadsheetId || undefined,
+            targetName: snap.settings.spreadsheetTitle || 'MAS.T3R',
+            details: `Mengirim ${snap.locations.length} ruangan, ${snap.items.length} aset, dan ${snap.activityLogs.length} jejak aktivitas ke Google Sheets.`,
+          },
+          { skipDirty: true }
+        );
+      }
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Gagal mengirim data ke Spreadsheet.',
@@ -3025,6 +3615,8 @@ export default function App() {
           locations: pulled.locations,
           items: pulled.items,
           maintenanceLogs: pulled.maintenanceLogs,
+          activityLogs: pulled.activityLogs,
+          hasActivitiesTab: pulled.hasActivitiesTab,
           settingsPatch: pulled.settingsPatch,
           users: pulled.users,
           spreadsheetTitle:
@@ -3047,6 +3639,8 @@ export default function App() {
             locations: pulled.locations,
             items: pulled.items,
             maintenanceLogs: pulled.maintenanceLogs,
+            activityLogs: pulled.activityLogs,
+            hasActivitiesTab: pulled.hasActivitiesTab,
             settingsPatch: pulled.settingsPatch,
             users: pulled.users,
             spreadsheetTitle: pulled.spreadsheetTitle,
@@ -3060,6 +3654,8 @@ export default function App() {
             locations: pulled.locations,
             items: pulled.items,
             maintenanceLogs: pulled.maintenanceLogs,
+            activityLogs: pulled.activityLogs,
+            hasActivitiesTab: pulled.hasActivitiesTab,
             settingsPatch: pulled.settingsPatch,
             users: pulled.users,
             spreadsheetTitle:
@@ -3300,6 +3896,7 @@ export default function App() {
     Boolean(qrModal) ||
     qrScannerOpen ||
     batchQrState.open ||
+    checklistModalState.open ||
     notifOpen ||
     activeTab === 'sheets' ||
     confirmPullSheets ||
@@ -4310,7 +4907,15 @@ export default function App() {
                   onBulkUpdateRooms={handleBulkUpdateRooms}
                   onBulkDeleteRooms={handleBulkDeleteRooms}
                   onDownloadCleanlinessChecklist={handleDownloadCleanlinessChecklist}
-                  onOpenCleanlinessChecklistModal={() => setCleanlinessChecklistOpen(true)}
+                  onOpenCleanlinessChecklistModal={() =>
+                    setChecklistModalState({ open: true, scope: 'single', roomIds: [] })
+                  }
+                  onOpenChecklistForSelected={(roomIds) =>
+                    setChecklistModalState({ open: true, scope: 'selected', roomIds })
+                  }
+                  onOpenChecklistForAll={() =>
+                    setChecklistModalState({ open: true, scope: 'all', roomIds: [] })
+                  }
                   recentRoomIds={recentRoomIds}
                 />
               )}
@@ -4337,8 +4942,11 @@ export default function App() {
                       ? () => handleNavigate('sheets')
                       : undefined
                   }
-                  onOpenCleanlinessChecklistModal={() => setCleanlinessChecklistOpen(true)}
+                  onOpenCleanlinessChecklistModal={() =>
+                    setChecklistModalState({ open: true, scope: 'single', roomIds: [] })
+                  }
                   onNotify={(msg, type) => showToast(msg, type ?? 'success')}
+                  onRecordActivity={(entry) => recordActivity(entry)}
                 />
               )}
 
@@ -4348,6 +4956,7 @@ export default function App() {
                   locations={locations}
                   items={items}
                   maintenanceLogs={maintenanceLogs}
+                  activityLogs={activityLogs}
                   users={users}
                   onApplyDriveSyncResult={handleApplyDriveSyncResult}
                   onReplaceAllFromSheet={handleReplaceAllFromSheet}
@@ -4359,6 +4968,7 @@ export default function App() {
                       updatedAt: new Date().toISOString(),
                     });
                   }}
+                  onRecordActivity={(entry, opts) => recordActivity(entry, opts)}
                 />
               )}
 
@@ -4368,6 +4978,7 @@ export default function App() {
                   locations={locations}
                   items={items}
                   maintenanceLogs={maintenanceLogs}
+                  activityLogs={activityLogs}
                   users={users}
                   lastBackupAt={lastBackupAt}
                   onExportBackup={handleExportBackup}
@@ -4696,11 +5307,31 @@ export default function App() {
         />
 
         <RoomCleanlinessChecklistModal
-          isOpen={cleanlinessChecklistOpen}
-          onClose={() => setCleanlinessChecklistOpen(false)}
+          isOpen={checklistModalState.open}
+          onClose={() =>
+            setChecklistModalState((prev) => ({ ...prev, open: false }))
+          }
           locations={locations}
           settings={settings}
+          initialScope={checklistModalState.scope}
+          initialSelectedRoomIds={checklistModalState.roomIds}
           onNotify={(msg, type) => showToast(msg, type ?? 'success')}
+          onPrinted={(info) => {
+            recordActivity({
+              category: 'checklist',
+              action:
+                info.rooms.length > 1
+                  ? 'Cetak Checklist Kebersihan Massal'
+                  : 'Cetak Checklist Kebersihan Ruangan',
+              targetType: 'Checklist A4',
+              targetId: info.rooms.length === 1 ? info.rooms[0].id : undefined,
+              targetName:
+                info.rooms.length === 1
+                  ? `${info.rooms[0].name} (${info.rooms[0].code})`
+                  : `${info.rooms.length} Ruangan`,
+              details: `Mencetak ${info.rooms.length} lembar checklist kebersihan (${info.templateLabel}) periode ${info.monthTitle} (${info.daysInMonth} hari) -> ${info.filename}.`,
+            });
+          }}
         />
 
         <NotificationDrawer

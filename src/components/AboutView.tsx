@@ -29,14 +29,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset, Batas Foto 5 MB, Catat Servis Cepat, Rekap Nama Sama & Edit Massal',
-      desc: 'Tersedia tombol cepat "Catat Servis" di header maupun menu "Catat Servis / Perawatan" di dalam tombol Action ▾ tiap baris aset (kolom teknisi dikosongkan untuk pihak ke-3/internal). Dilengkapi proteksi batas upload foto maksimal 5 MB dengan notifikasi peringatan jelas, Rekap Nama Sama, Edit Massal (harga & jadwal servis), Input Cepat 3 tahun, & impor Excel Rupiah.',
+      title: 'Daftar Aset, Impor Batch Auto-Prefix Konflik, Batas Foto 5 MB & Catat Servis',
+      desc: 'Dilengkapi Deteksi Konflik Penomoran Otomatis pada impor batch Excel maupun Backup Merge yang cerdas memberi prefix baru (misal INV-SKL-IMP) bila kode bentrok dengan database lokal. Tersedia juga tombol cepat "Catat Servis" (header & Action ▾), proteksi upload foto maks. 5 MB, Rekap Nama Sama, Edit Massal, & Input Cepat 3 tahun.',
       badgeClass: 'bg-blue-100 text-[#00529B] border-blue-200',
     },
     {
       icon: Building2,
-      title: 'Lokasi & Ruangan, Checklist Kebersihan A4 Siap Bingkai & Impor Valid',
-      desc: 'Seluruh tombol aksi ruangan terintegrasi rapi dalam 1 tombol Action ▾. Dilengkapi Form Checklist Kebersihan Ruangan A4 siap cetak & bingkai untuk diisi manual setiap hari oleh petugas piket, Aksi Massal, serta impor ulang Excel ruangan akurat dengan opsi abaikan cek duplikat.',
+      title: 'Lokasi, Edit Massal Checklist Bulanan (28–31 Hari) & 11 Template Jenis Ruang',
+      desc: 'Seluruh aksi ruangan terpadu dalam 1 tombol Action ▾. Dari Edit Massal maupun modal Checklist Kebersihan A4, cetak checklist satuan, ruangan terpilih, atau semua ruangan sekaligus dengan pemilih Bulan/Tahun agar kolom tanggal otomatis menyesuaikan 28/29/30/31 hari di lebar 182 mm (11 template jenis ruang + edit poin inline + impor auto-prefix).',
       badgeClass: 'bg-amber-100 text-amber-700 border-amber-200',
     },
     {
@@ -59,20 +59,20 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: Search,
-      title: 'Login Auto-Hide Tab, WA Gateway HTTPS Aman & Hapus Akun 1 Klik',
-      desc: 'Tab Link Sheet & WA Gateway di layar Login otomatis menutup saat terhubung/aktif (bisa dibuka ulang dari Status), dilengkapi tata cara, validasi proxy server HTTPS WA Gateway, dan hapus akun 1 klik.',
+      title: 'Login Auto-Hide Tab, WA Gateway HTTPS Aman & Rekam Jejak Aktivitas (Log_Aktivitas)',
+      desc: 'Tab Link Sheet & WA Gateway otomatis menutup saat aktif (bisa dibuka ulang dari Status), hapus akun 1 klik, serta rekam jejak seluruh aktivitas aplikasi di IndexedDB (v3) yang dapat dicari dan difilter per kategori di menu Backup & Restore.',
       badgeClass: 'bg-sky-100 text-sky-700 border-sky-200',
     },
     {
       icon: FileSpreadsheet,
       title: 'Ekspor PDF & Excel Rapi (9 Mode + Aset Rusak, Aset Lama, Riwayat Servis & Simpan ke Tab Sheet)',
-      desc: 'Menyediakan 9 mode laporan terpadu (Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan via Apps Script v2.9 / OAuth dengan verifikasi ketat & tautan #gid), Barcode TTD, serta kirim Email/WA.',
+      desc: 'Menyediakan 9 mode laporan terpadu (Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan via Apps Script v3.0 / OAuth dengan verifikasi ketat & tautan #gid), Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet Apps Script v2.9, Sinkron Foto Drive Terpadu (Kirim & Tarik) & "Siap dikirim X foto"',
-      desc: 'Sinkronisasi Google Spreadsheet via Apps Script v2.9 (atau Google OAuth) mencakup 5 tab inti (Aset 22 kolom) + tab rekap otomatis, deteksi versi (< v2.9), trigger AppSheet, serta penyimpanan foto aset ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" terpadu dalam 1 tombol "Kirim ke Spreadsheet (+X Foto)" beserta penghitung "Siap dikirim X foto"—dan "Tarik dari Spreadsheet" ikut mengunduh foto aset dari Drive.',
+      title: 'Spreadsheet Apps Script v3.0 (6 Tab Inti + Log_Aktivitas) & Foto Drive Terpadu',
+      desc: 'Sinkronisasi dua arah Google Spreadsheet via Apps Script v3.0 (atau Google OAuth) mencakup 6 tab inti (Ruangan, Aset 22 kolom, Riwayat_Perawatan, Pengaturan, Pengguna, Log_Aktivitas 10 kolom) + 2 tab rekap otomatis, Excel 6-Tab/8-Tab, deteksi versi (< v3.0), trigger AppSheet, serta penyimpanan & penarikan foto Drive Foto_Aset dalam 1 tombol terpadu.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
@@ -107,7 +107,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berbasis Web &amp; PWA Android ergonomis (navigasi bawah 5-tombol &amp; laci bawah), simpan &amp; tarik foto aset Google Drive (<code>Foto_Aset</code>) terpadu dalam Kirim/Tarik Spreadsheet disertai indikator &ldquo;Siap dikirim X foto&rdquo;, input cepat perawatan, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v2.9.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berbasis Web &amp; PWA Android ergonomis (navigasi bawah 5-tombol &amp; laci bawah), deteksi konflik kode &amp; prefix baru otomatis saat impor batch Excel, Form Checklist Kebersihan A4 presisi untuk 11 jenis ruangan (satuan/terpilih/semua + pemilih Bulan 28–31 hari), simpan &amp; tarik foto aset Google Drive (<code>Foto_Aset</code>), rekam jejak aktivitas <code>Log_Aktivitas</code> 2 arah, input cepat perawatan, Upload Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan 13 bab ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v3.0.
             </p>
           </div>
         </div>
@@ -128,7 +128,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4 (termasuk tema Biru Tarakanita, Form Checklist Kebersihan Ruangan A4 siap bingkai, proteksi batas foto maks. 5 MB, simpan &amp; tarik foto aset Google Drive <code>Foto_Aset</code> terpadu di Kirim/Tarik Spreadsheet, serta indikator &ldquo;Siap dikirim X foto&rdquo;), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web, Checklist Mulai Cepat, Matriks Hak Akses RBAC, 14 Tanya Jawab (FAQ) termasuk Apps Script v2.9 &amp; Rekap_Laporan, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
+              Panduan 13 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR, Laporan Resmi A4 &amp; Rekam Jejak Aktivitas (<code>Log_Aktivitas</code>) (termasuk tema Biru Tarakanita, deteksi konflik penomoran &amp; prefix baru saat impor batch Excel, cetak Checklist Kebersihan A4 satuan/Edit Massal/Semua Ruangan + pemilih Bulan dinamis 28–31 hari, batas foto maks. 5 MB, serta simpan &amp; tarik foto Drive <code>Foto_Aset</code>), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web (16 bagian utama), Checklist Mulai Cepat, Matriks Hak Akses RBAC, 15 Tanya Jawab (FAQ) termasuk Apps Script v3.0, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">
@@ -231,7 +231,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi (kompatibel penuh dengan server Node/Express maupun Vercel Serverless `/api/*`), &amp; notifikasi push jadwal perawatan. Seluruh data, foto aset Google Drive (`Foto_Aset` kirim &amp; tarik), log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset`, `Jadwal_Servis`, &amp; `Rekap_Laporan`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.9.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi IndexedDB v3 (termasuk store <code>activityLogs</code>), Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi (kompatibel penuh dengan server Node/Express maupun Vercel Serverless `/api/*`), &amp; notifikasi push jadwal perawatan. Seluruh 6 tab inti (termasuk <code>Log_Aktivitas</code> 2 arah), foto aset Google Drive (`Foto_Aset` kirim &amp; tarik), log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset`, `Jadwal_Servis`, &amp; `Rekap_Laporan`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v3.0.
           </p>
         </div>
       </section>

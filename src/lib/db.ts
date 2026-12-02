@@ -1,4 +1,5 @@
 import {
+  ActivityLog,
   AppSettings,
   FullBackupData,
   InventoryItem,
@@ -14,13 +15,14 @@ import {
 import { dedupeById } from './utils';
 
 const DB_NAME = 'mast3r_school_inventory_v1';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = {
   SETTINGS: 'settings',
   LOCATIONS: 'locations',
   ITEMS: 'items',
   LOGS: 'maintenanceLogs',
+  ACTIVITIES: 'activityLogs',
   USERS: 'users',
 } as const;
 
@@ -46,6 +48,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORES.LOGS)) {
         db.createObjectStore(STORES.LOGS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORES.ACTIVITIES)) {
+        db.createObjectStore(STORES.ACTIVITIES, { keyPath: 'id' });
       }
       if (!db.objectStoreNames.contains(STORES.USERS)) {
         db.createObjectStore(STORES.USERS, { keyPath: 'uid' });
@@ -93,19 +98,24 @@ async function seedDatabase(
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
+  activityLogs: ActivityLog[];
   users: StoredUserRecord[];
 }> {
   const seed = useSampleTemplate ? createSeedData() : createEmptyInitialData();
   const existingUsers = await getAllFromStore<StoredUserRecord>(db, STORES.USERS);
+  const storeNames: string[] = [STORES.SETTINGS, STORES.LOCATIONS, STORES.ITEMS, STORES.LOGS];
+  if (db.objectStoreNames.contains(STORES.ACTIVITIES)) {
+    storeNames.push(STORES.ACTIVITIES);
+  }
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(
-      [STORES.SETTINGS, STORES.LOCATIONS, STORES.ITEMS, STORES.LOGS],
-      'readwrite'
-    );
+    const tx = db.transaction(storeNames, 'readwrite');
     tx.objectStore(STORES.SETTINGS).clear();
     tx.objectStore(STORES.LOCATIONS).clear();
     tx.objectStore(STORES.ITEMS).clear();
     tx.objectStore(STORES.LOGS).clear();
+    if (db.objectStoreNames.contains(STORES.ACTIVITIES)) {
+      tx.objectStore(STORES.ACTIVITIES).clear();
+    }
 
     tx.objectStore(STORES.SETTINGS).put(seed.settings);
     for (const loc of seed.locations) tx.objectStore(STORES.LOCATIONS).put(loc);
@@ -115,7 +125,7 @@ async function seedDatabase(
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
-  return { ...seed, users: existingUsers };
+  return { ...seed, activityLogs: [], users: existingUsers };
 }
 
 export async function loadAllData(): Promise<{
@@ -123,14 +133,18 @@ export async function loadAllData(): Promise<{
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
+  activityLogs: ActivityLog[];
   users: StoredUserRecord[];
 }> {
   const db = await openDatabase();
-  const [settingsList, rawLocations, rawItems, rawLogs, users] = await Promise.all([
+  const [settingsList, rawLocations, rawItems, rawLogs, rawActivities, users] = await Promise.all([
     getAllFromStore<AppSettings>(db, STORES.SETTINGS),
     getAllFromStore<LocationRoom>(db, STORES.LOCATIONS),
     getAllFromStore<InventoryItem>(db, STORES.ITEMS),
     getAllFromStore<MaintenanceLog>(db, STORES.LOGS),
+    db.objectStoreNames.contains(STORES.ACTIVITIES)
+      ? getAllFromStore<ActivityLog>(db, STORES.ACTIVITIES)
+      : Promise.resolve<ActivityLog[]>([]),
     getAllFromStore<StoredUserRecord>(db, STORES.USERS),
   ]);
 
@@ -141,6 +155,9 @@ export async function loadAllData(): Promise<{
   const locations = dedupeById(rawLocations);
   const items = dedupeById(rawItems);
   const maintenanceLogs = dedupeById(rawLogs);
+  const activityLogs = dedupeById(rawActivities).sort((a, b) =>
+    (b.timestamp || '').localeCompare(a.timestamp || '')
+  );
 
   const defaultSettings = createDefaultSettings();
   const storedSettings = settingsList[0];
@@ -214,6 +231,7 @@ export async function loadAllData(): Promise<{
     locations,
     items,
     maintenanceLogs,
+    activityLogs,
     users,
   };
 }
@@ -304,6 +322,30 @@ export async function saveMaintenanceLogDB(log: MaintenanceLog): Promise<void> {
   await putToStore(db, STORES.LOGS, log);
 }
 
+export async function saveActivityLogDB(log: ActivityLog): Promise<void> {
+  const db = await openDatabase();
+  if (!db.objectStoreNames.contains(STORES.ACTIVITIES)) return;
+  await putToStore(db, STORES.ACTIVITIES, log);
+}
+
+export async function saveActivityLogsBatchDB(
+  logs: ActivityLog[],
+  replaceAll = false
+): Promise<void> {
+  const db = await openDatabase();
+  if (!db.objectStoreNames.contains(STORES.ACTIVITIES)) return;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORES.ACTIVITIES, 'readwrite');
+    const store = tx.objectStore(STORES.ACTIVITIES);
+    if (replaceAll) store.clear();
+    for (const log of dedupeById(logs)) {
+      store.put(log);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function saveUserDB(user: StoredUserRecord): Promise<void> {
   const db = await openDatabase();
   await putToStore(db, STORES.USERS, user);
@@ -339,6 +381,7 @@ export async function clearAllToZeroDB(): Promise<{
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
+  activityLogs: ActivityLog[];
 }> {
   const db = await openDatabase();
   const res = await seedDatabase(db, false);
@@ -347,6 +390,7 @@ export async function clearAllToZeroDB(): Promise<{
     locations: res.locations,
     items: res.items,
     maintenanceLogs: res.maintenanceLogs,
+    activityLogs: res.activityLogs,
   };
 }
 
@@ -355,6 +399,7 @@ export async function resetToTemplateDB(): Promise<{
   locations: LocationRoom[];
   items: InventoryItem[];
   maintenanceLogs: MaintenanceLog[];
+  activityLogs: ActivityLog[];
 }> {
   const db = await openDatabase();
   const res = await seedDatabase(db, true);
@@ -363,6 +408,7 @@ export async function resetToTemplateDB(): Promise<{
     locations: res.locations,
     items: res.items,
     maintenanceLogs: res.maintenanceLogs,
+    activityLogs: res.activityLogs,
   };
 }
 
@@ -374,6 +420,9 @@ export async function restoreFullBackupDB(backup: FullBackupData): Promise<void>
     STORES.ITEMS,
     STORES.LOGS,
   ];
+  const hasActivities =
+    Array.isArray(backup.activityLogs) && db.objectStoreNames.contains(STORES.ACTIVITIES);
+  if (hasActivities) storesToWrite.push(STORES.ACTIVITIES);
   const hasUsers = Array.isArray(backup.users);
   if (hasUsers) storesToWrite.push(STORES.USERS);
 
@@ -393,6 +442,13 @@ export async function restoreFullBackupDB(backup: FullBackupData): Promise<void>
     }
     for (const log of dedupeById(backup.maintenanceLogs ?? [])) {
       tx.objectStore(STORES.LOGS).put(log);
+    }
+    if (hasActivities && backup.activityLogs) {
+      const actStore = tx.objectStore(STORES.ACTIVITIES);
+      actStore.clear();
+      for (const act of dedupeById(backup.activityLogs)) {
+        actStore.put(act);
+      }
     }
     if (hasUsers && backup.users) {
       const userStore = tx.objectStore(STORES.USERS);

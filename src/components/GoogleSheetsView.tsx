@@ -310,9 +310,13 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           items,
           settings.spreadsheetId
         );
-        const msg = `Koneksi Apps Script ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
-        setConnectionCheckResult({ ok: true, message: msg, checkedAt });
-        onNotify?.(msg, 'success');
+        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v2.4)';
+        const isOutdated = !res.scriptVersion || res.scriptVersion < '2.4';
+        const msg = isOutdated
+          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v2.4 & pilih "Versi baru" saat Terapkan agar Simpan Rekap ke Tab Sheet berfungsi.`
+          : `Koneksi Apps Script (${ver}) ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
+        setConnectionCheckResult({ ok: !isOutdated, message: msg, checkedAt });
+        onNotify?.(msg, isOutdated ? 'error' : 'success');
       } else if (settings.spreadsheetId) {
         const res = await readPublicSpreadsheetById(settings.spreadsheetId, items);
         const msg = `Koneksi ke Google Spreadsheet aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna.`;
@@ -829,7 +833,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                     Hapus seluruh isi editor bawaan, lalu klik <strong>Salin Kode Script</strong> di bawah dan tempelkan ke editor Apps Script.
                   </li>
                   <li>
-                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>.
+                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar perubahan aktif).
                   </li>
                   <li>
                     Atur <em>Jalankan sebagai</em> = <strong>Saya</strong> dan <em>Yang memiliki akses</em> = <strong>Siapa saja (Anyone)</strong>, lalu klik <strong>Terapkan</strong> dan setujui izin akses Google.

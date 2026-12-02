@@ -64,12 +64,12 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   spreadsheet: {
-    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Apps Script v2.4 & AppSheet Trigger',
+    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Apps Script v2.4 & Cek Versi Skrip',
     caption:
-      'Kelola Database full layar mendukung interval auto-kirim bebas, Apps Script v2.4 (Aset 22 kolom, tab otomatis Rekap_Nama_Aset & Jadwal_Servis, format teks "@" Kode/Tanggal/WA 08 + onSpreadsheetChangeForAppSheet untuk AppSheet), hasil Cek Koneksi di bawah tombol, serta Unduh Excel.',
+      'Kelola Database full layar mendukung interval auto-kirim bebas, Apps Script v2.4 (Aset 22 kolom, tab otomatis Rekap_Nama_Aset & Jadwal_Servis, format teks "@" Kode/Tanggal/WA 08 + onSpreadsheetChangeForAppSheet), deteksi versi skrip di Cek Koneksi + panduan deploy Versi baru, serta Unduh Excel.',
     callouts: [
       '[1] Pengaturan Interval Auto-Kirim Bebas (Menit / Jam / 0 = Manual) + Preset Cepat',
-      '[2] Link Spreadsheet MAS.T3R, Apps Script v2.4 (22 Kolom + Rekap Otomatis) & Cek Koneksi',
+      '[2] Link Spreadsheet MAS.T3R, Apps Script v2.4 (Deploy Versi Baru) & Cek Koneksi + Cek Versi',
       '[3] Unduh Excel Kosongan 5-Tab & Excel Database 7-Tab (Stabil di HP + Siap Restore)',
     ],
   },
@@ -124,13 +124,13 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   laporan: {
-    title: 'Tangkapan Layar: 9 Mode Laporan A4 PDF Anti-Tumpuk, Konfirmasi Laci Bawah & WA HTTPS',
+    title: 'Tangkapan Layar: 9 Mode Laporan A4 PDF, Simpan Rekap ke Tab Sheet & WA HTTPS',
     caption:
-      'Menampilkan 9 Mode Laporan Terpadu dalam grid 3×3 (menggabungkan Semua Aset & Per Kategori), PDF A4 Portrait (Normal / 1 Lembar) anti-tumpuk, dialog konfirmasi laci bawah HP, simpan ke tab Rekap_Laporan Sheet, serta proxy WA Gateway HTTPS.',
+      'Menampilkan 9 Mode Laporan Terpadu dalam grid 3×3, PDF A4 Portrait (Normal / 1 Lembar) anti-tumpuk, tombol Simpan Rekap ke Tab Sheet (Rekap_Laporan via Apps Script v2.4 / OAuth dengan link #gid langsung), dialog konfirmasi laci bawah HP, serta proxy WA Gateway HTTPS.',
     callouts: [
       '[1] Tombol Aksi + Grid 3×3 (9 Mode Laporan Terpadu: Semua Aset & Per Kategori, Servis, Rusak, Lama)',
-      '[2] Pilih Kolom & 2 Baris Tombol Kanan + Dialog Konfirmasi Laci Bawah Sebelum Cetak / Kirim',
-      '[3] Pratinjau Laporan Full Layar + 3 TTD Pejabat & PDF A4 Anti-Tumpuk',
+      '[2] Pilih Kolom, Tombol Unduh/Kirim + "Simpan Rekap ke Tab Sheet" (Rekap_Laporan + Verifikasi v2.4)',
+      '[3] Pratinjau Laporan Full Layar + Link Buka Tab Rekap_Laporan (#gid) & PDF A4 Anti-Tumpuk',
     ],
   },
 };
@@ -1237,10 +1237,10 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX + 34, bodyY + 275, mcW - 70, 50, 8, '#ecfdf5', '#6ee7b7', 1);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('✓ Koneksi Apps Script v2.4 ke "MAS.T3R" aktif! Ditemukan 142 aset, 18 ruangan, 6 pengguna.', mcX + 46, bodyY + 296);
+    ctx.fillText('✓ Koneksi Apps Script (v2.4) ke "MAS.T3R" aktif! Ditemukan 142 aset, 18 ruangan, 6 pengguna.', mcX + 46, bodyY + 296);
     ctx.fillStyle = '#047857';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Hasil Cek Koneksi tampil tepat di bawah tombol · Tab Rekap_Nama_Aset & Jadwal_Servis tersinkron', mcX + 46, bodyY + 314);
+    ctx.fillText('Cek Koneksi otomatis mendeteksi versi Apps Script · Peringatan tampil jika script < v2.4 & perlu deploy Versi baru', mcX + 46, bodyY + 314);
     drawBadge(ctx, mcX + 28, bodyY + 140, '2');
 
     // Excel Kosongan & Database Card
@@ -1260,10 +1260,10 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, spFootY, mcW, 58, 11, '#f0fdfa', '#5eead4', 1.2);
     ctx.fillStyle = '#134e4a';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Apps Script v2.4, Sinkron Nama Ruangan Otomatis AppSheet & Ekspor Excel Stabil', mcX + 14, spFootY + 21);
+    ctx.fillText('Apps Script v2.4, Wajib Deploy "Versi Baru" & Sinkron AppSheet Otomatis', mcX + 14, spFootY + 21);
     ctx.fillStyle = '#0f766e';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Trigger onSpreadsheetChangeForAppSheet sync ID/Nama Ruangan, hitung jadwal servis 1095 hari & format teks (@). · • Restore fleksibel.', mcX + 14, spFootY + 42);
+    ctx.fillText('• Saat memperbarui script lama: Terapkan -> Kelola deployment -> Edit -> Versi baru. · • Trigger onSpreadsheetChangeForAppSheet sync 22 kolom.', mcX + 14, spFootY + 42);
   } else if (sectionId === 'pengaturan') {
     roundRect(ctx, mcX, bodyY, mcW, 136, 12, '#fff1f2', '#fecdd3', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1570,53 +1570,54 @@ export async function renderGuideChapterScreenshot(
     });
     drawBadge(ctx, mcX + 24, bodyY + 150, '2');
 
-    roundRect(ctx, mcX + 16, bodyY + 223, 456, 62, 10, '#f5f3ff', '#ddd6fe', 1);
+    roundRect(ctx, mcX + 16, bodyY + 221, 456, 71, 10, '#f5f3ff', '#ddd6fe', 1);
     ctx.fillStyle = '#5b21b6';
     ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('FORMAT PDF HALAMAN:', mcX + 28, bodyY + 240);
-    drawButton(ctx, mcX + 28, bodyY + 248, 182, 27, 'Cetak Normal (Multi)', '#ffffff', '#334155', '#cbd5e1', 9.5);
-    drawButton(ctx, mcX + 218, bodyY + 248, 240, 27, 'Buat 1 Lembar (Siap Bingkai)', '#7c3aed', '#ffffff', undefined, 9.5);
+    ctx.fillText('FORMAT PDF HALAMAN (A4 PORTRAIT):', mcX + 28, bodyY + 240);
+    drawButton(ctx, mcX + 28, bodyY + 250, 182, 29, 'Cetak Normal (Multi)', '#ffffff', '#334155', '#cbd5e1', 9.5);
+    drawButton(ctx, mcX + 218, bodyY + 250, 240, 29, 'Buat 1 Lembar (Siap Bingkai)', '#7c3aed', '#ffffff', undefined, 9.5);
 
-    // 2 rows × 2 columns right-aligned action buttons (no text truncation)
+    // 2 rows × 2 columns right-aligned action buttons + full-width Simpan Rekap ke Tab Sheet
     const rColW = (mcW - 498) / 2;
     const rColX1 = mcX + 482;
     const rColX2 = rColX1 + rColW + 8;
-    drawButton(ctx, rColX1, bodyY + 223, rColW, 28, 'Unduh PDF (1 Lbr)', '#7c3aed', '#ffffff', undefined, 10);
-    drawButton(ctx, rColX2, bodyY + 223, rColW, 28, 'Unduh Excel (.xlsx)', '#ecfdf5', '#065f46', '#059669', 10);
-    drawButton(ctx, rColX1, bodyY + 257, rColW, 28, 'Kirim Email', '#0d9488', '#ffffff', undefined, 10);
-    drawButton(ctx, rColX2, bodyY + 257, rColW, 28, 'Kirim WhatsApp', '#16a34a', '#ffffff', undefined, 10);
-    drawBadge(ctx, rColX2 + rColW - 10, bodyY + 223, '2');
+    drawButton(ctx, rColX1, bodyY + 221, rColW, 22, 'Unduh PDF (1 Lbr)', '#7c3aed', '#ffffff', undefined, 9.5);
+    drawButton(ctx, rColX2, bodyY + 221, rColW, 22, 'Unduh Excel (.xlsx)', '#ecfdf5', '#065f46', '#059669', 9.5);
+    drawButton(ctx, rColX1, bodyY + 246, rColW, 22, 'Kirim Email', '#0d9488', '#ffffff', undefined, 9.5);
+    drawButton(ctx, rColX2, bodyY + 246, rColW, 22, 'Kirim WhatsApp', '#16a34a', '#ffffff', undefined, 9.5);
+    drawButton(ctx, rColX1, bodyY + 271, rColW * 2 + 8, 21, 'Simpan Rekap ke Tab Sheet (Rekap_Laporan)', '#f0fdfa', '#0f766e', '#0d9488', 9.5);
+    drawBadge(ctx, rColX2 + rColW - 10, bodyY + 221, '2');
 
-    roundRect(ctx, mcX + 16, bodyY + 294, mcW - 32, 166, 11, '#ffffff', '#cbd5e1', 1.1);
+    roundRect(ctx, mcX + 16, bodyY + 298, mcW - 32, 166, 11, '#ffffff', '#cbd5e1', 1.1);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(mcX + 17, bodyY + 295, mcW - 34, 30);
+    ctx.fillRect(mcX + 17, bodyY + 299, mcW - 34, 28);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Pratinjau Laporan — Lab Komputer 1', mcX + 30, bodyY + 314);
-    drawButton(ctx, mcX + 358, bodyY + 299, 96, 21, 'Total: 28 unit', '#f1f5f9', '#334155', '#cbd5e1', 9);
-    drawButton(ctx, mcX + 462, bodyY + 299, 84, 21, 'Baik: 26', '#ecfdf5', '#065f46', '#a7f3d0', 9);
-    drawButton(ctx, mcX + 554, bodyY + 299, 106, 21, 'Perhatian: 2', '#fffbeb', '#92400e', '#fde68a', 9);
-    drawButton(ctx, mcX + 668, bodyY + 299, 174, 21, 'TTD: Barcode Upload', '#eef2ff', '#3730a3', '#c7d2fe', 9);
-    drawBadge(ctx, mcX + 26, bodyY + 292, '3');
+    ctx.fillText('Pratinjau Laporan — Lab Komputer 1', mcX + 30, bodyY + 317);
+    drawButton(ctx, mcX + 358, bodyY + 302, 96, 21, 'Total: 28 unit', '#f1f5f9', '#334155', '#cbd5e1', 9);
+    drawButton(ctx, mcX + 462, bodyY + 302, 84, 21, 'Baik: 26', '#ecfdf5', '#065f46', '#a7f3d0', 9);
+    drawButton(ctx, mcX + 554, bodyY + 302, 106, 21, 'Perhatian: 2', '#fffbeb', '#92400e', '#fde68a', 9);
+    drawButton(ctx, mcX + 668, bodyY + 302, 174, 21, 'Buka Sheet (#gid Rekap)', '#0d9488', '#ffffff', undefined, 9);
+    drawBadge(ctx, mcX + 26, bodyY + 296, '3');
 
     ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(mcX + 17, bodyY + 325, mcW - 34, 22);
+    ctx.fillRect(mcX + 17, bodyY + 327, mcW - 34, 21);
     ctx.fillStyle = '#334155';
     ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('No', mcX + 32, bodyY + 339);
-    ctx.fillText('Kode Aset', mcX + 64, bodyY + 339);
-    ctx.fillText('Nama Barang', mcX + 180, bodyY + 339);
-    ctx.fillText('Merek / Tipe', mcX + 356, bodyY + 339);
-    ctx.fillText('Jumlah', mcX + 480, bodyY + 339);
-    ctx.fillText('Kondisi', mcX + 554, bodyY + 339);
-    ctx.fillText('Total Nilai', mcX + 704, bodyY + 339);
+    ctx.fillText('No', mcX + 32, bodyY + 341);
+    ctx.fillText('Kode Aset', mcX + 64, bodyY + 341);
+    ctx.fillText('Nama Barang', mcX + 180, bodyY + 341);
+    ctx.fillText('Merek / Tipe', mcX + 356, bodyY + 341);
+    ctx.fillText('Jumlah', mcX + 480, bodyY + 341);
+    ctx.fillText('Kondisi', mcX + 554, bodyY + 341);
+    ctx.fillText('Total Nilai', mcX + 704, bodyY + 341);
 
     const repRows = [
       { no: '1', code: 'INV-SKL-0002', name: 'Komputer All-in-One', brand: 'Lenovo ThinkCentre', qty: '24 unit', cond: 'Baik', val: 'Rp 120.000.000' },
       { no: '2', code: 'INV-SKL-0008', name: 'Switch Gigabit 24P', brand: 'TP-Link TL-SG1024', qty: '2 unit', cond: 'Baik', val: 'Rp 8.500.000' },
     ];
     repRows.forEach((rw, idx) => {
-      const ry = bodyY + 352 + idx * 28;
+      const ry = bodyY + 353 + idx * 27;
       ctx.fillStyle = '#475569';
       ctx.font = '600 10px Inter, system-ui, sans-serif';
       ctx.fillText(rw.no, mcX + 32, ry + 14);
@@ -1640,22 +1641,22 @@ export async function renderGuideChapterScreenshot(
     });
 
     // Confirmation prompt preview strip at bottom of reports card
-    roundRect(ctx, mcX + 26, bodyY + 412, mcW - 52, 40, 9, '#f5f3ff', '#7c3aed', 1.3);
+    roundRect(ctx, mcX + 26, bodyY + 414, mcW - 52, 39, 9, '#f5f3ff', '#7c3aed', 1.3);
     ctx.fillStyle = '#4c1d95';
     ctx.font = 'bold 10px Inter, system-ui, sans-serif';
-    ctx.fillText('Konfirmasi Sebelum Cetak/Unduh/Kirim: "Apakah Anda yakin ingin mencetak laporan ini?"', mcX + 40, bodyY + 436);
-    drawButton(ctx, mcX + mcW - 210, bodyY + 420, 74, 24, 'Batal', '#ffffff', '#475569', '#cbd5e1', 9.5);
-    drawButton(ctx, mcX + mcW - 128, bodyY + 420, 94, 24, 'Ya, Lanjutkan', '#7c3aed', '#ffffff', undefined, 9.5);
+    ctx.fillText('Konfirmasi & Verifikasi: Simpan Rekap_Laporan memvalidasi Apps Script v2.4 / OAuth + tautan #gid tab.', mcX + 40, bodyY + 437);
+    drawButton(ctx, mcX + mcW - 210, bodyY + 422, 74, 24, 'Batal', '#ffffff', '#475569', '#cbd5e1', 9.5);
+    drawButton(ctx, mcX + mcW - 128, bodyY + 422, 94, 24, 'Ya, Simpan', '#0d9488', '#ffffff', undefined, 9.5);
 
     // Bottom mobile bottom-sheet confirmation & HTTPS WA proxy validation strip (y = 598..656, h = 58)
     const repFootY = bodyY + 482;
     roundRect(ctx, mcX, repFootY, mcW, 58, 11, '#f5f3ff', '#c4b5fd', 1.2);
     ctx.fillStyle = '#4c1d95';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('PDF A4 Anti-Tumpuk, Laci Bawah HP (44px) & Validasi WA Gateway HTTPS', mcX + 14, repFootY + 21);
+    ctx.fillText('PDF A4 Anti-Tumpuk, Tab Rekap_Laporan Terverifikasi & Validasi WA Gateway HTTPS', mcX + 14, repFootY + 21);
     ctx.fillStyle = '#5b21b6';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Kop, tabel, ringkasan & 3 TTD PDF diukur dinamis tanpa teks menumpuk.   ·   • Dialog konfirmasi bottom-sheet HP & proxy WA Gateway HTTPS domain publik.', mcX + 14, repFootY + 42);
+    ctx.fillText('• Simpan Rekap ke Tab Sheet otomatis mendeteksi skrip versi lama & memberi link #gid tab.   ·   • Kop, tabel & 3 TTD PDF anti-tumpuk.', mcX + 14, repFootY + 42);
   } else if (sectionId === 'detail-servis') {
     roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#99f6e4', 1.2);
 

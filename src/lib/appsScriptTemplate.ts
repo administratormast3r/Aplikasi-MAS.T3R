@@ -644,6 +644,13 @@ function doPost(e) {
       var reportRows = Array.isArray(body.rows) ? body.rows : [];
       var writeMode = body.writeMode === 'append' ? 'append' : 'replace';
       var shReport = ensureSheet_(ss, targetTab);
+      try {
+        if (typeof shReport.isSheetHidden === 'function' && shReport.isSheetHidden()) {
+          shReport.showSheet();
+        }
+      } catch (showErr) {
+        // Abaikan jika gagal menampilkan tab
+      }
       if (writeMode === 'append' && shReport.getLastRow() > 0) {
         var maxReportCols = 0;
         for (var rr = 0; rr < reportRows.length; rr++) {
@@ -667,13 +674,24 @@ function doPost(e) {
         writeRows_(ss, targetTab, reportRows);
       }
       SpreadsheetApp.flush();
+      var reportSheetId = null;
+      try {
+        reportSheetId = shReport.getSheetId();
+      } catch (gidErr) {
+        reportSheetId = null;
+      }
+      var baseSheetUrl = ss.getUrl();
       return jsonResponse_({
         ok: true,
+        action: 'writeReportSheet',
+        written: true,
         version: SCRIPT_VERSION,
         title: ss.getName(),
         spreadsheetId: ss.getId(),
+        requestedSpreadsheetId: body.spreadsheetId ? String(body.spreadsheetId).trim() : '',
         sheetName: targetTab,
-        spreadsheetUrl: ss.getUrl(),
+        sheetId: reportSheetId,
+        spreadsheetUrl: reportSheetId !== null ? baseSheetUrl + '#gid=' + reportSheetId : baseSheetUrl,
         writtenRowCount: reportRows.length,
         syncedAt: new Date().toISOString()
       });
@@ -715,11 +733,19 @@ function doPost(e) {
       });
     }
 
-    return doGet({
-      parameter: {
-        action: body.action || 'pull',
-        spreadsheetId: body.spreadsheetId || ''
-      }
+    if (!body.action || body.action === 'pull' || body.action === 'ping' || body.action === 'health') {
+      return doGet({
+        parameter: {
+          action: body.action || 'pull',
+          spreadsheetId: body.spreadsheetId || ''
+        }
+      });
+    }
+
+    return jsonResponse_({
+      ok: false,
+      version: SCRIPT_VERSION,
+      error: 'Aksi "' + String(body.action) + '" tidak dikenali oleh Apps Script v' + SCRIPT_VERSION + '.'
     });
   } catch (err) {
     return jsonResponse_({
@@ -775,6 +801,7 @@ export async function pullDatabaseViaAppsScript(
   currentItems: InventoryItem[],
   spreadsheetId?: string | null
 ): Promise<{
+  scriptVersion?: string;
   spreadsheetId?: string;
   spreadsheetTitle: string;
   locations: LocationRoom[];
@@ -805,6 +832,7 @@ export async function pullDatabaseViaAppsScript(
   const data = await parseAppsScriptJsonResponse<{
     ok?: boolean;
     error?: string;
+    version?: string;
     title?: string;
     spreadsheetId?: string;
     rooms?: string[][];
@@ -828,6 +856,7 @@ export async function pullDatabaseViaAppsScript(
   );
 
   return {
+    scriptVersion: data.version,
     spreadsheetId: data.spreadsheetId,
     spreadsheetTitle: normalizeLegacyBrandTitle(data.title, 'MAS.T3R'),
     ...parsed,
@@ -1060,9 +1089,11 @@ export async function writeQuickRecapViaAppsScript(
   }
 ): Promise<{
   spreadsheetTitle: string;
+  spreadsheetId?: string;
   sheetName: string;
   writtenRowCount: number;
   spreadsheetUrl: string;
+  targetMismatch?: boolean;
 }> {
   if (!isValidAppsScriptUrl(appsScriptUrl)) {
     throw new Error('URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...');
@@ -1089,24 +1120,60 @@ export async function writeQuickRecapViaAppsScript(
   const data = await parseAppsScriptJsonResponse<{
     ok?: boolean;
     error?: string;
+    action?: string;
+    written?: boolean;
+    version?: string;
     title?: string;
     spreadsheetId?: string;
     sheetName?: string;
+    sheetId?: number | null;
     spreadsheetUrl?: string;
     writtenRowCount?: number;
+    rooms?: unknown;
+    items?: unknown;
+    pulledAt?: string;
   }>(res);
 
   if (data.ok === false) {
     throw new Error(data.error || 'Apps Script gagal menulis tab rekap laporan.');
   }
 
+  const looksLikePullFallback =
+    Array.isArray(data.rooms) ||
+    Array.isArray(data.items) ||
+    typeof data.pulledAt === 'string';
+  const confirmedWrite =
+    data.action === 'writeReportSheet' ||
+    data.written === true ||
+    (!looksLikePullFallback &&
+      typeof data.writtenRowCount === 'number' &&
+      typeof data.sheetName === 'string');
+
+  if (!confirmedWrite) {
+    const detectedVer = data.version ? `v${data.version}` : 'versi lama';
+    throw new Error(
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v2.4 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v2.4 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+    );
+  }
+
   const resolvedId = data.spreadsheetId || payload.spreadsheetId || '';
+  const requestedId = (payload.spreadsheetId || '').trim();
+  const targetMismatch = Boolean(
+    requestedId && data.spreadsheetId && data.spreadsheetId !== requestedId
+  );
+
   return {
     spreadsheetTitle: normalizeLegacyBrandTitle(data.title, 'MAS.T3R'),
+    spreadsheetId: resolvedId || undefined,
     sheetName: data.sheetName || payload.sheetName,
     writtenRowCount: data.writtenRowCount ?? payload.rows.length,
     spreadsheetUrl:
       data.spreadsheetUrl ||
-      (resolvedId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(resolvedId)}/edit` : ''),
+      (resolvedId
+        ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(resolvedId)}/edit${
+            typeof data.sheetId === 'number' ? `#gid=${data.sheetId}` : ''
+          }`
+        : ''),
+    targetMismatch,
   };
 }

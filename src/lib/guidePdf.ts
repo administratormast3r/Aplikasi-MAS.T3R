@@ -14,7 +14,7 @@ import {
   getGuideScreenshotMeta,
   renderGuideChapterScreenshot,
 } from './guideScreenshots';
-import { sanitizePdfText } from './pdfText';
+import { fitPdfSingleLine, sanitizePdfText, wrapPdfMaxLines } from './pdfText';
 
 type RGB = [number, number, number];
 
@@ -33,6 +33,14 @@ const PDF_ACCENT_PALETTE: Record<
   fuchsia: { fill: [253, 244, 255], border: [245, 208, 254], text: [162, 28, 175] },
   cyan: { fill: [236, 254, 255], border: [165, 243, 252], text: [14, 116, 144] },
 };
+
+interface TocRecord {
+  badge: string;
+  title: string;
+  subtitle: string;
+  pageNumber: number;
+  palette: { fill: RGB; border: RGB; text: RGB };
+}
 
 async function loadLogoPng(src: string): Promise<{
   dataUrl: string;
@@ -91,130 +99,278 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
   const safeAppName = sanitizePdfText(settings.appName || 'MAS.T3R');
   const safeSchoolName = sanitizePdfText(settings.schoolName || 'Sekolah');
-  const textStartX = logoInfo ? marginX + 25 : marginX;
-  const headerMaxW = pageWidth - marginX - textStartX;
+  const safeSubtitle = sanitizePdfText(settings.schoolSubtitle || '');
+  const editionDate = formatDateID(todayISO());
+  const totalStepsCount = USER_GUIDE_SECTIONS.reduce((acc, s) => acc + s.steps.length, 0);
 
+  // =========================================================================
+  // HALAMAN 1: HALAMAN COVER / SAMPUL PENUH A4
+  // =========================================================================
+  // Clean off-white canvas background
+  doc.setFillColor(248, 250, 252);
+  doc.rect(0, 0, pageWidth, pageHeight, 'F');
+
+  // Subtle decorative border frame
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(8, 8, pageWidth - 16, pageHeight - 16, 4, 4, 'S');
+
+  // Top hero cover band (Deep Cyan -> Teal strip -> Amber accent)
+  doc.setFillColor(14, 116, 144);
+  doc.rect(0, 0, pageWidth, 72, 'F');
+  doc.setFillColor(13, 148, 136);
+  doc.rect(0, 72, pageWidth, 5, 'F');
+  doc.setFillColor(245, 158, 11);
+  doc.rect(0, 77, pageWidth, 1.8, 'F');
+
+  // Top pill label
+  doc.setFillColor(8, 51, 68);
+  doc.roundedRect(pageWidth / 2 - 48, 14, 96, 7.5, 3.5, 3.5, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  const coverTitleLines = doc.splitTextToSize(
-    `BUKU PANDUAN PENGGUNA LENGKAP ${safeAppName.toUpperCase()}`,
-    headerMaxW
-  ) as string[];
+  doc.setFontSize(7.6);
+  doc.setTextColor(165, 243, 252);
+  doc.text('DOKUMEN RESMI PANDUAN PENGGUNA  |  VERSI 1.0 (2026)', pageWidth / 2, 19.1, {
+    align: 'center',
+  });
+
+  // Big brand title in cover header
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor(255, 255, 255);
+  doc.text(safeAppName.toUpperCase(), pageWidth / 2, 36, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.6);
-  const expLines = doc.splitTextToSize(sanitizePdfText(APP_EXPANSION), headerMaxW) as string[];
+  doc.setFontSize(9.2);
+  doc.setTextColor(204, 251, 241);
+  doc.text('SISTEM MANAJEMEN INVENTARIS & PERAWATAN ASET SEKOLAH', pageWidth / 2, 44.5, {
+    align: 'center',
+  });
 
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(8.1);
-  const tagLines = doc.splitTextToSize(sanitizePdfText(`"${APP_TAGLINE}"`), headerMaxW) as string[];
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.1);
-  const editionLines = doc.splitTextToSize(
-    sanitizePdfText(
-      `${safeSchoolName} - ${USER_GUIDE_SECTIONS.length} Bab Lengkap + Mulai Cepat + Matriks Hak Akses + FAQ - Edisi ${formatDateID(todayISO())}`
-    ),
-    headerMaxW
-  ) as string[];
-
-  const coverTitleEnd = 13 + (coverTitleLines.length - 1) * 5.4;
-  const expStartY = coverTitleEnd + 5.2;
-  const expEndY = expStartY + (expLines.length - 1) * 3.8;
-  const tagStartY = expEndY + 4.4;
-  const tagEndY = tagStartY + (tagLines.length - 1) * 3.6;
-  const editionStartY = tagEndY + 4.8;
-  const editionEndY = editionStartY + (editionLines.length - 1) * 3.6;
-  const bannerHeight = Math.max(38, editionEndY + 6);
-
-  // Header Banner (Cyan)
-  doc.setFillColor(8, 145, 178);
-  doc.rect(0, 0, pageWidth, bannerHeight, 'F');
+  // Centered overlapping white Logo Card
+  const coverLogoBox = 42;
+  const coverLogoX = pageWidth / 2 - coverLogoBox / 2;
+  const coverLogoY = 49;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(153, 246, 228);
+  doc.setLineWidth(0.8);
+  doc.roundedRect(coverLogoX, coverLogoY, coverLogoBox, coverLogoBox, 5, 5, 'FD');
 
   if (logoInfo) {
-    const boxSize = 20;
-    const logoTop = Math.max(8, (bannerHeight - boxSize) / 2);
-    const ratio = Math.min(boxSize / logoInfo.width, boxSize / logoInfo.height);
-    const w = logoInfo.width * ratio;
-    const h = logoInfo.height * ratio;
-    doc.setFillColor(255, 255, 255);
-    doc.roundedRect(marginX, logoTop, boxSize, boxSize, 2.5, 2.5, 'F');
+    const innerPad = 5;
+    const avail = coverLogoBox - innerPad * 2;
+    const ratio = Math.min(avail / logoInfo.width, avail / logoInfo.height);
+    const lw = logoInfo.width * ratio;
+    const lh = logoInfo.height * ratio;
     doc.addImage(
       logoInfo.dataUrl,
       'PNG',
-      marginX + (boxSize - w) / 2,
-      logoTop + (boxSize - h) / 2,
-      w,
-      h
+      coverLogoX + (coverLogoBox - lw) / 2,
+      coverLogoY + (coverLogoBox - lh) / 2,
+      lw,
+      lh
     );
   }
 
-  doc.setTextColor(255, 255, 255);
+  // Main Cover Title & Tagline below logo
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.text(coverTitleLines, textStartX, 13);
+  doc.setFontSize(19.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('BUKU PANDUAN PENGGUNA LENGKAP', pageWidth / 2, 104, { align: 'center' });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.6);
-  doc.text(expLines, textStartX, expStartY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 118, 110);
+  const coverExpLines = doc.splitTextToSize(
+    sanitizePdfText(APP_EXPANSION),
+    contentW - 12
+  ) as string[];
+  doc.text(coverExpLines, pageWidth / 2, 112, { align: 'center' });
 
+  const afterExpY = 112 + (coverExpLines.length - 1) * 4.8 + 6;
   doc.setFont('helvetica', 'italic');
-  doc.setFontSize(8.1);
-  doc.text(tagLines, textStartX, tagStartY);
+  doc.setFontSize(9.6);
+  doc.setTextColor(71, 85, 105);
+  const coverTagLines = doc.splitTextToSize(
+    sanitizePdfText(`"${APP_TAGLINE}"`),
+    contentW - 16
+  ) as string[];
+  doc.text(coverTagLines, pageWidth / 2, afterExpY, { align: 'center' });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.1);
-  doc.text(editionLines, textStartX, editionStartY);
+  // Divider line
+  const dividerY = afterExpY + (coverTagLines.length - 1) * 4.4 + 5.5;
+  doc.setDrawColor(13, 148, 136);
+  doc.setLineWidth(0.7);
+  doc.line(pageWidth / 2 - 28, dividerY, pageWidth / 2 + 28, dividerY);
 
-  let cursorY = bannerHeight + 7;
+  // School Identity Card
+  const schoolCardY = dividerY + 6;
+  const schoolCardH = safeSubtitle ? 26 : 21;
+  doc.setFillColor(240, 253, 250);
+  doc.setDrawColor(94, 234, 212);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(marginX, schoolCardY, contentW, schoolCardH, 3, 3, 'FD');
 
-  // Quick Table of Contents Box (Cover Page)
-  const tocEntries = [
-    'Bagian A. Panduan Mulai Cepat (6 Langkah Setup Awal Sekolah)',
-    'Bagian B. Matriks Hak Akses Peran (RBAC: Admin, Wakasek, Sarpras & Kepsek)',
-    ...USER_GUIDE_SECTIONS.map((sec) => `${sec.chapter}. ${sec.title}`),
-    `Bagian C. Tanya Jawab (FAQ) & Pemecahan Masalah (${GUIDE_FAQ_ITEMS.length} Topik)`,
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.4);
+  doc.setTextColor(15, 118, 110);
+  doc.text('INSTANSI PENGGUNA & EDISI PANDUAN', pageWidth / 2, schoolCardY + 6, {
+    align: 'center',
+  });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    fitPdfSingleLine(doc, safeSchoolName, contentW - 14),
+    pageWidth / 2,
+    schoolCardY + 12.6,
+    { align: 'center' }
+  );
+
+  if (safeSubtitle) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      fitPdfSingleLine(doc, `${safeSubtitle}  |  Edisi ${editionDate}`, contentW - 14),
+      pageWidth / 2,
+      schoolCardY + 19.6,
+      { align: 'center' }
+    );
+  } else {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.2);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Edisi Pembaruan: ${editionDate}`, pageWidth / 2, schoolCardY + 18, {
+      align: 'center',
+    });
+  }
+
+  // 2x2 Highlights Grid filling middle-lower cover area cleanly
+  const gridTopY = schoolCardY + schoolCardH + 7;
+  const cardGap = 6;
+  const halfCardW = (contentW - cardGap) / 2;
+  const footerBandY = pageHeight - 40;
+  const availGridH = footerBandY - 8 - gridTopY;
+  const halfCardH = Math.max(28, (availGridH - cardGap) / 2);
+
+  const coverHighlights: Array<{
+    badge: string;
+    title: string;
+    desc: string;
+    palette: { fill: RGB; border: RGB; text: RGB };
+  }> = [
+    {
+      badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
+      title: `${totalStepsCount} Langkah Operasional Rinci`,
+      desc: 'Pembahasan terstruktur mulai Login, Beranda, Lokasi, Aset, Kartu Servis, QR T&J 121, Spreadsheet v2.4, Pejabat TTD, Pengguna, Backup, hingga 9 Mode Laporan & Tab Sheet.',
+      palette: PDF_ACCENT_PALETTE.cyan,
+    },
+    {
+      badge: 'VISUAL BERANOTASI',
+      title: 'Tangkapan Layar Setiap Bab',
+      desc: 'Setiap bab disertai ilustrasi antarmuka Desktop & Handphone dengan penanda bernomor [1] [2] [3] agar mudah dipraktikkan oleh petugas baru.',
+      palette: PDF_ACCENT_PALETTE.indigo,
+    },
+    {
+      badge: 'SETUP & KEWENANGAN',
+      title: 'Mulai Cepat & Matriks RBAC',
+      desc: 'Dilengkapi 6 langkah Checklist Setup Awal sekolah baru serta tabel pembagian hak akses Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah.',
+      palette: PDF_ACCENT_PALETTE.teal,
+    },
+    {
+      badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
+      title: 'Pemecahan Masalah Lapangan',
+      desc: 'Solusi cepat deploy Versi baru Apps Script, tab Rekap_Laporan, angka 0 WhatsApp, stiker Tom & Jerry No. 121 presisi, Aset Lama Rp 0, dan mode offline PWA.',
+      palette: PDF_ACCENT_PALETTE.amber,
+    },
   ];
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.1);
+  coverHighlights.forEach((hl, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const cx = marginX + col * (halfCardW + cardGap);
+    const cy = gridTopY + row * (halfCardH + cardGap);
 
-  const tocWrapped = tocEntries.map(
-    (entry) => doc.splitTextToSize(sanitizePdfText(entry), contentW - 12) as string[]
-  );
-  const lineStep = 3.9;
-  const itemGap = 1.6;
-  let totalTocH = 0;
-  tocWrapped.forEach((lines) => {
-    totalTocH += lines.length * lineStep + itemGap;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...hl.palette.border);
+    doc.setLineWidth(0.5);
+    doc.roundedRect(cx, cy, halfCardW, halfCardH, 2.5, 2.5, 'FD');
+
+    // Left accent strip inside card
+    doc.setFillColor(...hl.palette.text);
+    doc.roundedRect(cx, cy, 2.5, halfCardH, 1, 1, 'F');
+
+    // Badge (measured width so text always sits neatly inside)
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    const badgeW = Math.min(halfCardW - 12, doc.getTextWidth(hl.badge) + 5.5);
+    doc.setFillColor(...hl.palette.fill);
+    doc.roundedRect(cx + 6, cy + 4, badgeW, 5.2, 1.2, 1.2, 'F');
+    doc.setTextColor(...hl.palette.text);
+    doc.text(hl.badge, cx + 6 + badgeW / 2, cy + 7.6, { align: 'center' });
+
+    // Card title
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.2);
+    doc.setTextColor(15, 23, 42);
+    doc.text(fitPdfSingleLine(doc, hl.title, halfCardW - 10), cx + 6, cy + 13.8);
+
+    // Card desc (bounded to fit safely inside halfCardH)
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105);
+    const maxDescLines = Math.max(2, Math.floor((halfCardH - 20.5) / 3.4));
+    const descLines = wrapPdfMaxLines(doc, hl.desc, halfCardW - 10, maxDescLines);
+    doc.text(descLines, cx + 6, cy + 18.8);
   });
 
-  const tocBoxH = 12 + totalTocH + 3;
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(marginX, cursorY, contentW, tocBoxH, 2, 2, 'FD');
+  // Executive Bottom Cover Footer Band
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, footerBandY, pageWidth, 40, 'F');
+  doc.setFillColor(13, 148, 136);
+  doc.rect(0, footerBandY, pageWidth, 1.4, 'F');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.8);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Daftar Isi Buku Panduan Lengkap', marginX + 5, cursorY + 6.5);
+  doc.setFontSize(7.6);
+  doc.setTextColor(94, 234, 212);
+  doc.text('PEMBUAT & PENGEMBANG SISTEM', marginX, footerBandY + 10);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(255, 255, 255);
+  doc.text('Antonius Seno Pratomo, S.Kom', marginX, footerBandY + 16.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.1);
-  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(8.0);
+  doc.setTextColor(203, 213, 225);
+  doc.text(
+    'Web Desktop · PWA Android · Google Spreadsheet & Apps Script v2.4 · Google AppSheet',
+    marginX,
+    footerBandY + 23
+  );
 
-  let tocY = cursorY + 12.5;
-  tocWrapped.forEach((lines, idx) => {
-    const isExtraSection = idx < 2 || idx === tocWrapped.length - 1;
-    doc.setFont('helvetica', isExtraSection ? 'bold' : 'normal');
-    doc.setTextColor(isExtraSection ? 15 : 51, isExtraSection ? 118 : 65, isExtraSection ? 110 : 85);
-    doc.text(lines, marginX + 6, tocY);
-    tocY += lines.length * lineStep + itemGap;
-  });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.4);
+  doc.setTextColor(148, 163, 184);
+  doc.text(
+    sanitizePdfText(`Sampul Resmi · Buku Panduan Pengguna ${safeAppName}`),
+    pageWidth - marginX,
+    footerBandY + 32,
+    { align: 'right' }
+  );
 
-  // Start content cleanly on Page 2
+  // =========================================================================
+  // HALAMAN 2: TEMPAT KHUSUS DAFTAR ISI (Akan diisi setelah nomor halaman tercatat)
+  // =========================================================================
   doc.addPage('a4', 'portrait');
-  cursorY = 18;
+  const tocPageNumber = doc.getCurrentPageInfo().pageNumber; // Page 2
+
+  // Start actual content on Page 3
+  doc.addPage('a4', 'portrait');
+  let cursorY = 18;
+
+  const tocRecords: TocRecord[] = [];
 
   const ensureSpace = (neededHeight: number) => {
     if (cursorY + neededHeight > maxY) {
@@ -223,7 +379,14 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     }
   };
 
-  const drawSectionBanner = (title: string, subtitle: string, palette: { fill: RGB; border: RGB; text: RGB }) => {
+  const drawSectionBanner = (
+    title: string,
+    subtitle: string,
+    palette: { fill: RGB; border: RGB; text: RGB },
+    tocBadge?: string,
+    tocTitle?: string,
+    tocSubtitle?: string
+  ) => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     const titleLines = doc.splitTextToSize(sanitizePdfText(title), contentW - 8) as string[];
@@ -234,6 +397,17 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     const boxH = Math.max(14, subOffset + subLines.length * 3.6 + 2.4);
 
     ensureSpace(boxH + 14);
+
+    if (tocBadge && tocTitle) {
+      tocRecords.push({
+        badge: tocBadge,
+        title: tocTitle,
+        subtitle: tocSubtitle ?? subtitle,
+        pageNumber: doc.getCurrentPageInfo().pageNumber,
+        palette,
+      });
+    }
+
     doc.setFillColor(...palette.fill);
     doc.setDrawColor(...palette.border);
     doc.roundedRect(marginX, cursorY, contentW, boxH, 1.8, 1.8, 'FD');
@@ -255,7 +429,10 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   drawSectionBanner(
     'Bagian A - Panduan Mulai Cepat (6 Langkah Setup Awal)',
     'Urutan ringkas yang disarankan saat menyiapkan MAS.T3R dari awal untuk sekolah baru.',
-    PDF_ACCENT_PALETTE.teal
+    PDF_ACCENT_PALETTE.teal,
+    'Bagian A',
+    'Panduan Mulai Cepat (6 Langkah Setup Awal)',
+    'Urutan persiapan awal mulai Login/Spreadsheet hingga cetak Barcode QR & Laporan'
   );
 
   for (const item of QUICK_START_CHECKLIST) {
@@ -295,7 +472,10 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   drawSectionBanner(
     'Bagian B - Matriks Hak Akses Peran Pengguna (RBAC)',
     'Perbandingan kewenangan antara Admin, Wakil Kepala Sekolah (WKS), Petugas Sarpras, dan Kepala Sekolah.',
-    PDF_ACCENT_PALETTE.indigo
+    PDF_ACCENT_PALETTE.indigo,
+    'Bagian B',
+    'Matriks Hak Akses Peran Pengguna (RBAC)',
+    'Rincian kewenangan Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah'
   );
 
   const colWidths = [62, 22, 30, 32, 32]; // sum = 178mm
@@ -356,7 +536,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     cursorY += rowH;
   });
 
-  // Start Bab 1 on clean page
+  // Start Bab 1 cleanly on next page
   doc.addPage('a4', 'portrait');
   cursorY = 18;
 
@@ -371,7 +551,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       shotDataUrl = '';
     }
 
-    // Measure Chapter Heading Bar with exact active fonts
+    // Measure Chapter Heading Bar
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     const chapterTitleLines = doc.splitTextToSize(
@@ -394,7 +574,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       chapterSummaryOffset + summaryLines.length * summaryLH + 2.4
     );
 
-    // Measure Screenshot Frame with exact active fonts
+    // Measure Screenshot Frame
     const imgW = contentW - 4;
     const imgH = imgW * (680 / 1200);
     doc.setFont('helvetica', 'bold');
@@ -432,6 +612,15 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
 
     // Keep Chapter Bar + Screenshot together
     ensureSpace(chapterBoxH + 3.5 + (shotDataUrl ? fullShotBoxH : 22));
+
+    // Record exact page number where this chapter starts
+    tocRecords.push({
+      badge: section.chapter,
+      title: section.title,
+      subtitle: `${section.steps.length} langkah panduan · ${section.summary}`,
+      pageNumber: doc.getCurrentPageInfo().pageNumber,
+      palette,
+    });
 
     // Draw Chapter Heading Bar
     doc.setFillColor(...palette.fill);
@@ -568,7 +757,10 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   drawSectionBanner(
     'Bagian C - Tanya Jawab (FAQ) & Pemecahan Masalah',
     'Jawaban atas kendala umum yang sering ditemui saat penggunaan harian maupun sinkronisasi.',
-    PDF_ACCENT_PALETTE.amber
+    PDF_ACCENT_PALETTE.amber,
+    'Bagian C',
+    `Tanya Jawab (FAQ) & Pemecahan Masalah (${GUIDE_FAQ_ITEMS.length} Topik)`,
+    'Solusi cepat kendala Apps Script, format WA, Aset Lama Rp 0, stiker QR & offline PWA'
   );
 
   GUIDE_FAQ_ITEMS.forEach((faq, idx) => {
@@ -602,11 +794,125 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     cursorY += boxH + 1.5;
   });
 
-  // Page numbers & footer
+  // =========================================================================
+  // RENDER HALAMAN 2: DAFTAR ISI PENUH HALAMAN (TANPA SPACE KOSONG)
+  // =========================================================================
   const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
+  doc.setPage(tocPageNumber);
+
+  // Header Banner on Page 2
+  doc.setFillColor(8, 145, 178);
+  doc.roundedRect(marginX, 14, contentW, 20, 2.5, 2.5, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13.5);
+  doc.setTextColor(255, 255, 255);
+  doc.text('DAFTAR ISI BUKU PANDUAN', marginX + 5, 22.8);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.1);
+  doc.setTextColor(207, 250, 254);
+  doc.text(
+    fitPdfSingleLine(
+      doc,
+      `${safeAppName} — ${safeSchoolName} · ${tocRecords.length} Bagian Utama (Halaman 3 s.d. ${totalPages})`,
+      contentW - 10
+    ),
+    marginX + 5,
+    29.5
+  );
+
+  // Distribute all TOC rows evenly across y = 38mm .. 279mm so there is ZERO awkward blank space
+  const tocStartY = 38;
+  const tocEndY = pageHeight - 18; // 279mm
+  const tocAvailH = tocEndY - tocStartY; // 241mm
+
+  const badgeW = 20;
+  const pageColW = 16;
+  const textColW = contentW - badgeW - pageColW - 12; // ~130mm
+
+  const measuredRows = tocRecords.map((rec) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.4);
+    const titleFitted = fitPdfSingleLine(doc, rec.title, textColW);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    const subFitted = fitPdfSingleLine(doc, rec.subtitle, textColW);
+    return {
+      ...rec,
+      titleFitted,
+      subFitted,
+      baseH: 11.4,
+    };
+  });
+
+  const count = measuredRows.length;
+  const baseTotalH = measuredRows.reduce((s, r) => s + r.baseH, 0);
+  const remainingH = Math.max(0, tocAvailH - baseTotalH);
+  const gapY = count > 1 ? Math.min(2.6, (remainingH * 0.42) / (count - 1)) : 0;
+  const usedForGaps = gapY * Math.max(0, count - 1);
+  const extraPerRow = count > 0 ? Math.max(0, (remainingH - usedForGaps) / count) : 0;
+
+  let rowY = tocStartY;
+  measuredRows.forEach((row) => {
+    const rowH = row.baseH + extraPerRow;
+
+    // Row container
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...row.palette.border);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(marginX, rowY, contentW, rowH, 1.8, 1.8, 'FD');
+
+    // Left vertical color bar
+    doc.setFillColor(...row.palette.text);
+    doc.roundedRect(marginX, rowY, 1.8, rowH, 0.8, 0.8, 'F');
+
+    // Badge pill centered vertically
+    const badgeH = 6.2;
+    const badgeY = rowY + (rowH - badgeH) / 2;
+    doc.setFillColor(...row.palette.fill);
+    doc.setDrawColor(...row.palette.border);
+    doc.roundedRect(marginX + 4, badgeY, badgeW, badgeH, 1.2, 1.2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(...row.palette.text);
+    doc.text(row.badge, marginX + 4 + badgeW / 2, badgeY + 4.3, { align: 'center' });
+
+    // Title & subtitle vertically centered inside row
+    const textCenterY = rowY + rowH / 2;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.4);
+    doc.setTextColor(15, 23, 42);
+    doc.text(row.titleFitted, marginX + 4 + badgeW + 3.5, textCenterY - 0.9);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(100, 116, 139);
+    doc.text(row.subFitted, marginX + 4 + badgeW + 3.5, textCenterY + 3.1);
+
+    // Right-aligned page number pill
+    const pgW = pageColW;
+    const pgH = 6.2;
+    const pgX = marginX + contentW - pgW - 3;
+    const pgY = rowY + (rowH - pgH) / 2;
+    doc.setFillColor(241, 245, 249);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(pgX, pgY, pgW, pgH, 1.2, 1.2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.4);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Hal. ${row.pageNumber}`, pgX + pgW / 2, pgY + 4.3, { align: 'center' });
+
+    rowY += rowH + gapY;
+  });
+
+  // =========================================================================
+  // PAGE NUMBERS & FOOTER (Halaman 2 s.d. akhir; Halaman 1 Cover tetap bersih)
+  // =========================================================================
+  for (let p = 2; p <= totalPages; p++) {
     doc.setPage(p);
     doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
     doc.line(marginX, pageHeight - 13, pageWidth - marginX, pageHeight - 13);
 
     doc.setFont('helvetica', 'normal');

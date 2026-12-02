@@ -66,14 +66,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: FileSpreadsheet,
-      title: 'Ekspor PDF & Excel Rapi (9 Mode + Aset Rusak, Aset Lama, Riwayat Servis & Kirim ke Sheet)',
-      desc: 'Menyediakan 9 mode laporan terpadu (termasuk Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, simpan cepat ke tab Rekap_Laporan Spreadsheet, Barcode TTD, serta kirim Email/WA.',
+      title: 'Ekspor PDF & Excel Rapi (9 Mode + Aset Rusak, Aset Lama, Riwayat Servis & Simpan ke Tab Sheet)',
+      desc: 'Menyediakan 9 mode laporan terpadu (Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan via Apps Script v2.4 / OAuth dengan verifikasi ketat & tautan #gid), Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet Apps Script v2.4 (22 Kolom Aset, Rekap Otomatis) & Trigger AppSheet',
-      desc: 'Sinkronisasi ke Google Spreadsheet via Apps Script v2.4 mencakup 5 tab inti (Aset 22 kolom termasuk Nama Ruangan) + 2 tab rekap otomatis (Rekap_Nama_Aset & Jadwal_Servis), format teks @ pada Kode, Tanggal & No. WA 08, trigger onSpreadsheetChangeForAppSheet untuk AppSheet, Excel Database 7-tab & Kosongan 5-tab.',
+      title: 'Spreadsheet Apps Script v2.4 (22 Kolom, Cek Versi & Rekap Laporan) & Trigger AppSheet',
+      desc: 'Sinkronisasi Google Spreadsheet via Apps Script v2.4 mencakup 5 tab inti (Aset 22 kolom termasuk Nama Ruangan) + tab rekap otomatis (Rekap_Nama_Aset, Jadwal_Servis, & Rekap_Laporan), format teks @ pada Kode/Tanggal/No. WA 08, deteksi versi skrip (< v2.4) pada Cek Koneksi, panduan deploy "Versi baru", trigger onSpreadsheetChangeForAppSheet, serta Excel Database 7-tab & Kosongan 5-tab.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
@@ -108,7 +108,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-cyan-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), input cepat perawatan langsung di daftar aset, menu Action ringkas, Login auto-hide tab saat terhubung, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4 (+ kirim rekap ke tab Sheet), serta sinkronisasi Google Spreadsheet Apps Script v2.4.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah berbasis Web &amp; PWA Android dengan antarmuka mobile ergonomis (navigasi bawah 5-tombol &amp; laci bawah), input cepat perawatan langsung di daftar aset, menu Action ringkas, Login auto-hide tab saat terhubung, impor Excel Rupiah akurat, Upload Barcode TTD pejabat, 9 mode Laporan A4 (+ simpan terverifikasi ke tab Rekap_Laporan), Buku Panduan ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Google Spreadsheet Apps Script v2.4.
             </p>
           </div>
         </div>
@@ -129,7 +129,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, dilengkapi Checklist Mulai Cepat, Matriks Hak Akses RBAC, Tanya Jawab (FAQ), tangkapan layar beranotasi, serta ekspor PDF A4 rapi.
+              Panduan 12 bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR &amp; Laporan Resmi A4, dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman tanpa ruang kosong (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web, Checklist Mulai Cepat, Matriks Hak Akses RBAC, 11 Tanya Jawab (FAQ) termasuk solusi Apps Script &amp; Rekap_Laporan, tangkapan layar beranotasi terbaru, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">
@@ -232,7 +232,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi, &amp; notifikasi push jadwal perawatan. Seluruh data, log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset` &amp; `Jadwal_Servis`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.4.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone (navigasi bawah 5-tombol dengan tombol Menu, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi Service Worker cache offline, proxy server WA Gateway HTTPS tervalidasi (kompatibel penuh dengan server Node/Express maupun Vercel Serverless `/api/*`), &amp; notifikasi push jadwal perawatan. Seluruh data, log servis, akun pengguna, pengaturan, hingga tab rekap (`Rekap_Nama_Aset`, `Jadwal_Servis`, &amp; `Rekap_Laporan`) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v2.4.
           </p>
         </div>
       </section>

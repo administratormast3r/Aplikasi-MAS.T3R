@@ -63,6 +63,8 @@ import {
   sendReportWhatsAppViaAppsScript,
   writeQuickRecapViaAppsScript,
 } from '../lib/appsScriptTemplate';
+import { getAccessToken } from '../lib/googleAuth';
+import { writeQuickRecapToSheet } from '../lib/googleSheets';
 import {
   clearStoredWaGatewayConfig,
   getStoredWaGatewayConfig,
@@ -509,6 +511,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const hasValidAppsScript = isValidAppsScriptUrl(settings.appsScriptUrl || '');
+  const hasOAuthSpreadsheet = Boolean(settings.spreadsheetId && getAccessToken());
+  const canWriteSheetRecap = hasValidAppsScript || hasOAuthSpreadsheet;
 
   const hasGatewayConfig =
     serverHasGateway ||
@@ -534,27 +538,49 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleWriteQuickRecapToSheet = async () => {
     const scriptUrl = (settings.appsScriptUrl || '').trim();
-    if (!isValidAppsScriptUrl(scriptUrl)) {
+    const oauthToken = getAccessToken();
+    const canViaScript = isValidAppsScriptUrl(scriptUrl);
+    const canViaOAuth = Boolean(settings.spreadsheetId && oauthToken);
+
+    if (!canViaScript && !canViaOAuth) {
       setExportError(
         'URL Google Apps Script belum terhubung. Silakan atur URL Apps Script di menu Kelola Database terlebih dahulu.'
       );
       return;
     }
+
     setExportError(null);
+    setLastExportMsg(null);
+    setLastWaLaunch(null);
     setLastSheetRecapUrl(null);
     setExportingType('sheet-recap');
     try {
       const recap = buildQuickRecapSheetRows(buildReportContext());
-      const res = await writeQuickRecapViaAppsScript(scriptUrl, {
-        spreadsheetId: settings.spreadsheetId,
-        sheetName: 'Rekap_Laporan',
-        rows: recap.rows,
-        writeMode: 'replace',
-      });
-      setLastSheetRecapUrl(res.spreadsheetUrl || null);
-      const msg = `Rekap "${recap.title}" (${res.writtenRowCount} baris) berhasil ditulis ke tab "${res.sheetName}" di Google Spreadsheet!`;
-      setLastExportMsg(msg);
-      onNotify?.(msg, 'success');
+      if (canViaScript) {
+        const res = await writeQuickRecapViaAppsScript(scriptUrl, {
+          spreadsheetId: settings.spreadsheetId,
+          sheetName: 'Rekap_Laporan',
+          rows: recap.rows,
+          writeMode: 'replace',
+        });
+        setLastSheetRecapUrl(res.spreadsheetUrl || null);
+        const mismatchNote = res.targetMismatch
+          ? ` (Catatan: tertulis ke Spreadsheet "${res.spreadsheetTitle}" karena Link Spreadsheet ID di pengaturan berbeda/tidak dapat diakses — klik "Buka Google Sheet" di kanan untuk melihat tabnya).`
+          : '';
+        const msg = `Rekap "${recap.title}" (${res.writtenRowCount} baris) berhasil ditulis ke tab "${res.sheetName}" di Spreadsheet "${res.spreadsheetTitle}"!${mismatchNote}`;
+        setLastExportMsg(msg);
+        onNotify?.(msg, 'success');
+      } else if (settings.spreadsheetId && oauthToken) {
+        const res = await writeQuickRecapToSheet(oauthToken, settings.spreadsheetId, {
+          sheetName: 'Rekap_Laporan',
+          rows: recap.rows,
+          writeMode: 'replace',
+        });
+        setLastSheetRecapUrl(res.spreadsheetUrl || null);
+        const msg = `Rekap "${recap.title}" (${res.writtenRowCount} baris) berhasil ditulis ke tab "${res.sheetName}" di Spreadsheet "${res.spreadsheetTitle}"!`;
+        setLastExportMsg(msg);
+        onNotify?.(msg, 'success');
+      }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal menulis tab rekap laporan ke Spreadsheet.';
@@ -1469,7 +1495,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <MessageSquare className="h-4 w-4 shrink-0" />
               <span>Kirim WhatsApp</span>
             </button>
-            {hasValidAppsScript && (
+            {canWriteSheetRecap && (
               <button
                 type="button"
                 disabled={exportingType !== null}

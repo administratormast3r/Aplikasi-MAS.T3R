@@ -417,12 +417,12 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Buka Kelola Database & Pahami 2 Mode Koneksi (Apps Script vs Google OAuth)',
         description:
-          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v2.4 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik database, tulis Rekap Laporan, Email & WA). Aplikasi juga mendukung membaca/menulis Spreadsheet via Google OAuth Drive/Sheets API.',
+          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v2.4 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik database, tulis tab Rekap_Laporan, Email & WA). Aplikasi juga mendukung membaca, menulis database, dan menyimpan Rekap_Laporan via Google OAuth Drive/Sheets API.',
       },
       {
-        title: 'Cara Memasang Google Apps Script v2.4 di Google Spreadsheet Sekolah',
+        title: 'Cara Memasang atau Memperbarui Google Apps Script v2.4 di Spreadsheet Sekolah',
         description:
-          'Buka Google Spreadsheet baru atau yang sudah ada -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Apps Script v2.4" -> Simpan (Ctrl+S). Klik Terapkan -> Deployment baru -> Jenis: Aplikasi web -> "Jalankan sebagai": Saya -> "Yang memiliki akses": Siapa saja (Anyone) -> klik Terapkan, izinkan akses Spreadsheet/Mail/Drive, lalu salin URL .../exec dan tempel ke MAS.T3R.',
+          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama: wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v2.4.',
       },
       {
         title: 'Struktur 7 Tab Spreadsheet (5 Tab Inti + 2 Tab Rekap Otomatis)',
@@ -430,9 +430,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v2.4 menulis 5 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, dan (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), ditambah 2 tab rekap otomatis yang selalu diperbarui: (6) Rekap_Nama_Aset dan (7) Jadwal_Servis.',
       },
       {
-        title: 'Atur Interval Auto-Kirim Bebas & Uji Status dengan "Cek Koneksi"',
+        title: 'Atur Interval Auto-Kirim Bebas & Uji Versi Skrip dengan "Cek Koneksi"',
         description:
-          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—hasil verifikasi beserta jumlah aset, ruangan, log servis, dan pengguna tampil langsung tepat di bawah baris tombol.',
+          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v2.4 atau peringatan bila masih versi lama < v2.4) beserta jumlah aset, ruangan, dan pengguna.',
       },
       {
         title: 'Integrasi Google AppSheet dengan Trigger "onSpreadsheetChangeForAppSheet"',
@@ -446,7 +446,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Setiap kali Anda memperbarui kode Apps Script di Google Spreadsheet, pastikan memilih "Kelola deployment -> Edit -> Versi baru" (atau Deployment baru) agar URL Web App menjalankan versi terbaru v2.4.',
+      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v2.4.',
     ],
     importantNote:
       'Tombol "Tarik dari Spreadsheet" akan menimpa data lokal browser saat ini dengan isi Spreadsheet. Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
@@ -619,9 +619,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Pilih "Cetak Normal (Multi-Halaman)" untuk daftar panjang dengan nomor halaman otomatis, atau pilih "Buat 1 Lembar (Siap Bingkai & Pajang)" untuk memadatkan daftar inventaris ruangan ke dalam 1 lembar A4 utuh yang cocok dibingkai/ditempel di pintu ruang kelas atau laboratorium. Tinggi kop surat, tabel, baris ringkasan, dan blok 3 tanda tangan dihitung dinamis agar bersih tanpa teks bertumpuk.',
       },
       {
-        title: 'Konfirmasi Sebelum Cetak/Unduh & Tombol Unduh PDF / Unduh Excel / Simpan ke Sheet',
+        title: 'Unduh PDF, Unduh Excel & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
         description:
-          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (muncul bila Apps Script v2.4 atau OAuth aktif untuk menulis langsung ringkasan ke tab Rekap_Laporan di Spreadsheet, mode Replace atau Append). Setiap aksi ekspor/cetak dilengkapi dialog konfirmasi laci bawah yang ramah sentuh di HP agar tidak salah tekan.',
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v2.4 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Setiap aksi dilengkapi dialog konfirmasi laci bawah agar tidak salah tekan.',
       },
       {
         title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
@@ -630,7 +630,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Buku Panduan Pengguna ini juga dapat diunduh sebagai dokumen PDF A4 bergambar melalui tombol "Unduh Buku Panduan (PDF)" di bagian atas halaman, dengan Bab 1 dimulai rapi pada halaman ke-2 setelah Sampul dan Daftar Isi.',
+      'Buku Panduan Pengguna ini juga dapat diunduh sebagai PDF A4 lengkap melalui tombol "Unduh Buku Panduan Lengkap (PDF)"—berisi Halaman Cover sampul penuh di halaman 1, Daftar Isi bernomor halaman otomatis tanpa ruang kosong di halaman 2, lalu Bagian A (Mulai Cepat), Bagian B (Matriks RBAC), Bab 1–12 bergambar, dan Bagian C (FAQ) mulai halaman 3.',
       'Untuk menempel daftar inventaris di dinding tiap ruang kelas/lab, gunakan Mode 1 (Laporan Per Ruangan) dengan opsi "Buat 1 Lembar (Siap Bingkai)" lalu pilih preset kolom "Ringkas Portrait".',
     ],
   },
@@ -715,5 +715,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Mengapa tombol Hapus Aset/Ruangan atau menu Pengaturan tidak muncul di akun saya?',
     answer:
       'Tampilan menu disesuaikan dengan Role akun Anda. Petugas Sarpras tidak memiliki akses hapus data atau mengubah pengaturan sistem, sedangkan Kepala Sekolah khusus melihat Beranda Eksekutif dan Laporan. Jika Anda membutuhkan akses tambahan, hubungi Admin sekolah untuk memperbarui peran Anda.',
+  },
+  {
+    id: 'faq-11',
+    category: 'Spreadsheet & Apps Script',
+    question:
+      'Mengapa tombol "Simpan Rekap ke Tab Sheet" menampilkan error versi lama atau tab Rekap_Laporan belum muncul di Spreadsheet?',
+    answer:
+      'Fitur tulis tab "Rekap_Laporan" memerlukan Apps Script v2.4 (atau koneksi Google OAuth). Jika kode di Google Apps Script masih versi lama atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v2.4 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama, atau klik tombol "Buka Google Sheet" pada pesan sukses untuk langsung membuka tab Rekap_Laporan.',
   },
 ];

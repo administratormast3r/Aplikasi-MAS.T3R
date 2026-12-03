@@ -2,7 +2,7 @@
 
 > *"Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil."*
 
-**MAS.T3R** adalah aplikasi manajemen aset & sarana prasarana sekolah bernuansa **Biru ciri khas Tarakanita (`#00529B` / `#003B73`)** yang responsif penuh untuk **Web Desktop maupun Handphone** (tabel penuh tanpa terpotong di desktop, sidebar membungkus rapi anti-terpotong di semua ukuran layar, & tampilan daftar vertikal terstruktur di handphone), berbasis **PWA Service Worker** (notifikasi pengingat perawatan push) serta Android (**Capacitor**), terintegrasi dengan database, penyimpanan foto Google Drive (`Foto_Aset`), & autentikasi **No-Code / Low-Code berbasis Google Spreadsheet & Google AppSheet** dengan interval auto-kirim bebas diatur sesuai kebutuhan (**Menit / Jam hingga 7 hari / 10.080 menit**, atau **0 = Mode Manual**, bawaan **5 menit**).
+**MAS.T3R** adalah aplikasi manajemen aset & sarana prasarana sekolah bernuansa **Biru ciri khas Tarakanita (`#00529B` / `#003B73`)** yang berjalan secara lokal melalui server Node.js/Express (port bawaan **`8520`**) dan responsif penuh untuk **Web Desktop maupun Handphone** (tabel penuh tanpa terpotong di desktop, sidebar membungkus rapi anti-terpotong di semua ukuran layar, & tampilan daftar vertikal terstruktur di handphone), berbasis **PWA Service Worker** (notifikasi pengingat perawatan push) serta mendukung build APK **Android (Capacitor / GitHub Actions)**, terintegrasi dengan database, penyimpanan foto Google Drive (`Foto_Aset`), & autentikasi **No-Code / Low-Code berbasis Google Spreadsheet & Google AppSheet** dengan interval auto-kirim bebas diatur sesuai kebutuhan (**Menit / Jam hingga 7 hari / 10.080 menit**, atau **0 = Mode Manual**, bawaan **5 menit**).
 
 - **Warna Dasar**: Biru ciri khas Tarakanita (`#00529B` primer, `#003B73` aksen gelap, `#004482` / `#002E5C` gradasi) pada Mode Terang & Mode Gelap.
 - **Ikon Aplikasi**: `/public/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg`
@@ -118,28 +118,29 @@ Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), s
 ## Teknologi yang Digunakan
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React
-- **Backend & Hosting**: Express (`server.ts`) untuk Node lokal/VPS dan Vercel Serverless Functions (`/api/health`, `/api/wa-gateway`, `/api/wa-gateway/status`) via `vercel.json`
+- **Backend Lokal**: Express (`server.ts`) berjalan di port bawaan `8520` (endpoint lokal `/api/health`, `/api/wa-gateway`, `/api/wa-gateway/status`)
 - **Database & Auth Sync**: Google Spreadsheet **MAS.T3R** (6 Tab Inti termasuk `Log_Aktivitas` + Tab Rekap `Rekap_Nama_Aset`, `Jadwal_Servis`, & `Rekap_Laporan`), Google Drive (`MAS.T3R - Database Sekolah / Foto_Aset`), Google AppSheet, Google Apps Script Web App v3.0 (`doGet` / `doPost` JSON + `uploadAssetPhoto` + `getDrivePhotos` + `writeReportSheet` + `MailApp` / Drive PDF) & Google OAuth
 - **Offline Cache & Push**: IndexedDB v3 (`idb` termasuk store `activityLogs`), PWA Service Worker (`vite-plugin-pwa`)
 - **Dokumen, Excel & QR**: `jspdf`, `jspdf-autotable`, `exceljs`, `xlsx`, `qrcode`, `jsqr`
-- **Mobile**: Capacitor Android (`@capacitor/android`, `@capacitor/local-notifications`)
+- **Mobile**: Capacitor Android (`@capacitor/android`, build APK otomatis via `.github/workflows/build-android-apk.yml`)
 
 ---
 
-## Menjalankan Proyek Secara Lokal
+## Menjalankan Proyek Secara Lokal (Port 8520)
 
 1. **Instal dependensi**:
    ```bash
-   npm install
+   npm install --legacy-peer-deps
    ```
-2. **Jalankan server pengembangan** (port `3000`):
+2. **Jalankan server pengembangan** (`http://localhost:8520`):
    ```bash
    npm run dev
    ```
-3. **Cek TypeScript & build produksi**:
+3. **Cek TypeScript, build produksi, & jalankan server lokal** (`http://localhost:8520`):
    ```bash
    npm run lint
    npm run build
+   NODE_ENV=production npm start
    ```
 4. **Sinkronisasi build ke proyek Android Capacitor**:
    ```bash

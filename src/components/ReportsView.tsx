@@ -247,7 +247,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         }
       })
       .catch(() => {
-        // Ignore when running offline / Capacitor APK
+        // Ignore when running offline
       });
     return () => {
       active = false;
@@ -872,7 +872,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           }
         }
 
-        // Direct Gateway mode (via server proxy / Capacitor fallback)
+        // Direct Gateway mode (via local Express server proxy)
         if (useGatewayMode && (clientGatewayReady || serverHasGateway)) {
           const composedDirectText = `${reportMessageBody.trim()}${
             driveFileUrl ? `\n\nUnduh PDF Laporan: ${driveFileUrl}` : ''

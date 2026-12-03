@@ -207,7 +207,7 @@ export async function sendViaWaGatewayDirect(params: {
       }
     }
   } catch (err) {
-    // Only fall through to direct fetch when proxy endpoint is absent (e.g. Capacitor APK / static host)
+    // Fall through to direct fetch when local proxy endpoint is unavailable
     const msg = err instanceof Error ? err.message : '';
     if (
       msg &&
@@ -220,7 +220,7 @@ export async function sendViaWaGatewayDirect(params: {
     proxyFailure = msg || null;
   }
 
-  // 2. Fallback direct fetch (for Capacitor Android APK or static hosting without Express server)
+  // 2. Fallback direct fetch if local Express proxy is unavailable
   try {
     const parsedDirectUrl = new URL(cleanUrl);
     const directHost = parsedDirectUrl.hostname.toLowerCase();

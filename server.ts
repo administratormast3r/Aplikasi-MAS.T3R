@@ -230,9 +230,26 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  const port = Number(process.env.PORT || 3000);
-  httpServer.listen(port, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${port}`);
+  const getCliFlagValue = (flag: string): string | undefined => {
+    const idx = process.argv.indexOf(flag);
+    if (idx !== -1 && idx + 1 < process.argv.length) {
+      return process.argv[idx + 1];
+    }
+    const prefix = `${flag}=`;
+    const match = process.argv.find((arg) => arg.startsWith(prefix));
+    return match ? match.slice(prefix.length) : undefined;
+  };
+
+  const cliPort = Number(getCliFlagValue('--port'));
+  const envPort = Number(process.env.PORT);
+  const port =
+    (Number.isFinite(cliPort) && cliPort > 0 ? cliPort : 0) ||
+    (Number.isFinite(envPort) && envPort > 0 ? envPort : 0) ||
+    (process.env.K_SERVICE ? 3000 : 8520);
+  const host = getCliFlagValue('--host') || process.env.HOST || '0.0.0.0';
+
+  httpServer.listen(port, host, () => {
+    console.log(`Server running on http://${host}:${port}`);
   });
 }
 

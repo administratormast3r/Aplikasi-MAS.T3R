@@ -44,6 +44,43 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Generate Android APK launcher icons
+        run: |
+          if ! command -v convert >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+          fi
+          SRC="public/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg"
+          RES_DIR="android/app/src/main/res"
+          rm -f "${RES_DIR}/drawable-v24/ic_launcher_foreground.xml" "${RES_DIR}/drawable/ic_launcher_background.xml"
+          mkdir -p "${RES_DIR}/values" "${RES_DIR}/mipmap-anydpi-v26"
+          cat > "${RES_DIR}/values/ic_launcher_background.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+          cat > "${RES_DIR}/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cp "${RES_DIR}/mipmap-anydpi-v26/ic_launcher.xml" "${RES_DIR}/mipmap-anydpi-v26/ic_launcher_round.xml"
+          declare -A LAUNCHER_SIZES=( ["mdpi"]=48 ["hdpi"]=72 ["xhdpi"]=96 ["xxhdpi"]=144 ["xxxhdpi"]=192 )
+          declare -A FOREGROUND_SIZES=( ["mdpi"]=108 ["hdpi"]=162 ["xhdpi"]=216 ["xxhdpi"]=324 ["xxxhdpi"]=432 )
+          declare -A SAFE_SIZES=( ["mdpi"]=74 ["hdpi"]=110 ["xhdpi"]=146 ["xxhdpi"]=220 ["xxxhdpi"]=294 )
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            dir="${RES_DIR}/mipmap-${density}"
+            mkdir -p "$dir"
+            lsz="${LAUNCHER_SIZES[$density]}"
+            fsz="${FOREGROUND_SIZES[$density]}"
+            ssz="${SAFE_SIZES[$density]}"
+            convert "$SRC" -resize "${lsz}x${lsz}" -strip "${dir}/ic_launcher.png"
+            convert "$SRC" -resize "${lsz}x${lsz}" -strip "${dir}/ic_launcher_round.png"
+            convert "$SRC" -resize "${ssz}x${ssz}" -gravity center -background white -extent "${fsz}x${fsz}" -strip "${dir}/ic_launcher_foreground.png"
+          done
+
       - name: Setup Java 21
         uses: actions/setup-java@v5
         with:

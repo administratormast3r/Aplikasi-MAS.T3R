@@ -5,7 +5,7 @@
 **MAS.T3R** adalah aplikasi manajemen aset & sarana prasarana sekolah bernuansa **Biru ciri khas Tarakanita (`#00529B` / `#003B73`)** yang berjalan secara lokal melalui server Node.js/Express (port bawaan **`8520`**) dan responsif penuh untuk **Web Desktop maupun Handphone** (tabel penuh tanpa terpotong di desktop, sidebar membungkus rapi anti-terpotong di semua ukuran layar, & tampilan daftar vertikal terstruktur di handphone), berbasis **PWA Service Worker** (notifikasi pengingat perawatan push) serta mendukung build APK **Android (Capacitor / GitHub Actions)**, terintegrasi dengan database, penyimpanan foto Google Drive (`Foto_Aset`), & autentikasi **No-Code / Low-Code berbasis Google Spreadsheet & Google AppSheet** dengan interval auto-kirim bebas diatur sesuai kebutuhan (**Menit / Jam hingga 7 hari / 10.080 menit**, atau **0 = Mode Manual**, bawaan **5 menit**).
 
 - **Warna Dasar**: Biru ciri khas Tarakanita (`#00529B` primer, `#003B73` aksen gelap, `#004482` / `#002E5C` gradasi) pada Mode Terang & Mode Gelap.
-- **Ikon Aplikasi**: `/public/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg`
+- **Ikon Aplikasi**: `/public/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg`
 
 ---
 

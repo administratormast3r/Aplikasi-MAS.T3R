@@ -84,7 +84,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           <div className="rounded-2xl bg-white p-2.5 shadow-md shrink-0 flex items-center justify-center overflow-hidden">
             <img
-              src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
+              src="/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg"
               alt="MAS.T3R Logo"
               className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
             />
@@ -118,7 +118,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
         <div className="flex flex-col items-center justify-center space-y-3.5">
           <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-blue-300 shadow-md overflow-hidden p-2">
             <img
-              src="/assets/aistudio/Gemini_Generated_Image_1ddmon1ddmon1ddm_06be0508.jpg"
+              src="/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg"
               alt="MAS.T3R Logo"
               className="w-full h-full object-contain"
             />

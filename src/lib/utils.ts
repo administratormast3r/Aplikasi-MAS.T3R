@@ -381,6 +381,14 @@ export function resolveImportCodeConflict(options: {
 }
 
 export const MAX_PHOTO_SIZE_MB = 5;
+export const MAX_RAW_PHOTO_INPUT_MB = 25;
+
+function estimateDataUrlBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - padding);
+}
 
 export function validateImageFileSize(
   file: File,
@@ -403,17 +411,23 @@ export async function compressImageFile(
   quality = 0.78,
   maxMb = MAX_PHOTO_SIZE_MB
 ): Promise<string> {
-  const check = validateImageFileSize(file, maxMb);
-  if (!check.ok) {
-    throw new Error(check.message);
+  // Terima foto resolusi tinggi langsung dari kamera HP (hingga 25 MB) lalu kompres otomatis;
+  // batas maxMb (5 MB) divalidasi pada hasil akhir yang akan disimpan/diunggah.
+  const rawLimitMb = Math.max(MAX_RAW_PHOTO_INPUT_MB, maxMb * 5);
+  const rawCheck = validateImageFileSize(file, rawLimitMb);
+  if (!rawCheck.ok) {
+    throw new Error(
+      `Ukuran file foto mentah terlalu besar (${(file.size / (1024 * 1024)).toFixed(1)} MB, batas input ${rawLimitMb} MB).`
+    );
   }
+
   return new Promise((resolve, reject) => {
     const canUseObjectUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
     const decodeSource = (src: string, revoke?: () => void) => {
       const img = new Image();
       img.onerror = () => {
         revoke?.();
-        reject(new Error('Format gambar tidak valid.'));
+        reject(new Error('Format gambar tidak valid atau belum didukung browser.'));
       };
       img.onload = () => {
         let { width, height } = img;
@@ -439,9 +453,44 @@ export async function compressImageFile(
           reject(new Error('Canvas tidak tersedia untuk memproses gambar.'));
           return;
         }
+
+        const preferPng = file.type === 'image/png';
+        if (!preferPng) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+        }
         ctx.drawImage(img, 0, 0, width, height);
-        const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-        const dataUrl = canvas.toDataURL(outputType, quality);
+
+        const maxBytes = maxMb * 1024 * 1024;
+        let dataUrl = canvas.toDataURL(preferPng ? 'image/png' : 'image/jpeg', quality);
+
+        // Jika PNG terlalu besar (> 1 MB), konversi ke JPEG agar hemat kuota & cepat diunggah
+        if (preferPng && estimateDataUrlBytes(dataUrl) > Math.min(maxBytes, 1024 * 1024)) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+
+        // Turunkan kualitas bertahap bila hasil kompresi masih melampaui maxMb
+        if (estimateDataUrlBytes(dataUrl) > maxBytes) {
+          for (const fallbackQuality of [0.65, 0.5, 0.35]) {
+            dataUrl = canvas.toDataURL('image/jpeg', Math.min(quality, fallbackQuality));
+            if (estimateDataUrlBytes(dataUrl) <= maxBytes) break;
+          }
+        }
+
+        const finalBytes = estimateDataUrlBytes(dataUrl);
+        if (finalBytes > maxBytes) {
+          const finalMb = (finalBytes / (1024 * 1024)).toFixed(1);
+          reject(
+            new Error(
+              `Ukuran foto setelah dikompresi (${finalMb} MB) masih melebihi batas maksimal ${maxMb} MB.`
+            )
+          );
+          return;
+        }
+
         resolve(dataUrl);
       };
       img.src = src;

@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Pembahasan terstruktur mulai Login (Short Link s.id & konfirmasi keluar HP), Beranda, Lokasi (+ Checklist Massal & Pemilih Bulan 28-31 Hari), Aset (+ Edit Massal Kategori & Foto Kamera Auto-Kompres), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
+      desc: 'Pembahasan terstruktur mulai Login (Short Link s.id & konfirmasi keluar HP), Beranda, Lokasi (+ Checklist Massal & Bulan 28-31 Hari), Aset (+ Filter Kategori Ruangan, Edit Massal Kategori & Foto Kamera Auto-Kompres), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {

@@ -14,23 +14,23 @@ export interface GuideScreenshotMeta {
 
 const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
   login: {
-    title: 'Tangkapan Layar: Halaman Login, Auto-Hide Tab Link Sheet & WA Gateway HTTPS',
+    title: 'Tangkapan Layar: Login, Short Link (s.id), Auto-Hide Tab & Konfirmasi Keluar HP',
     caption:
-      'Layar Login menampilkan logo tetap MAS.T3R di atas tab Masuk & Daftar Akun (+ No. WA angka 0 terjaga). Saat database Google Spreadsheet terhubung dan WA Gateway HTTPS aktif, tab Link Sheet & WA Gateway otomatis menutup dan dapat dibuka kembali dari panel Status Koneksi Database.',
+      'Layar Login menampilkan ikon resmi baru MAS.T3R di atas tab Masuk & Daftar Akun (+ No. WA angka 0 terjaga). Tab Link Sheet mendukung input short link (s.id/..., bit.ly/...) untuk Spreadsheet & Apps Script, otomatis menutup saat terhubung, serta aman dengan konfirmasi keluar saat menekan tombol Kembali di HP/APK.',
     callouts: [
       '[1] Panel Kiri: Status Koneksi Database & WA Gateway HTTPS + Tombol Buka Ulang Pengaturan',
-      '[2] Panel Kanan: Tab Link Sheet & WA Gateway Auto-Hide Saat Sudah Terhubung/Aktif',
-      '[3] Pengaturan Link Sheet & WA Gateway (Validasi Endpoint HTTPS + Tata Cara) Siap Dibuka Ulang',
+      '[2] Panel Kanan: Ikon Baru MAS.T3R & Tab Link Sheet (Short Link s.id/bit.ly) Auto-Hide Saat Aktif',
+      '[3] Pengaturan Link Sheet, WA Gateway HTTPS & Konfirmasi Keluar Aplikasi saat Tekan Kembali di HP',
     ],
   },
   beranda: {
-    title: 'Tangkapan Layar: Beranda Full 1 Layar, Navigasi 5-Tombol & Kartu Sinkron',
+    title: 'Tangkapan Layar: Beranda 1 Layar, Navigasi 5-Tombol & Konfirmasi Keluar HP/APK',
     caption:
-      'Seluruh halaman menyesuaikan lebar penuh 1 layar. Logo di sidebar tampil besar sejajar teks, kartu Sinkronisasi Spreadsheet berada di atas Pindai QR, header ringkas, Sebaran Nilai tanpa terpotong, serta bilah navigasi bawah 5-tombol di layar HP.',
+      'Seluruh halaman menyesuaikan lebar penuh 1 layar. Logo di sidebar tampil sejajar teks, kartu Sinkronisasi Spreadsheet di atas Pindai QR, Sebaran Nilai utuh, bilah navigasi bawah 5-tombol di layar HP, serta dialog konfirmasi keluar saat menekan Back maupun Keluar Akun di HP.',
     callouts: [
-      '[1] Sidebar: Logo Besar Seimbang Teks + Kartu Sinkronisasi Sheet di Atas Tombol Pindai QR',
+      '[1] Sidebar: Logo Seimbang Teks + Kartu Sinkronisasi Sheet di Atas Tombol Pindai QR',
       '[2] Tampilan Full 1 Layar + Total Semua Aset di Semua Ruangan & 4 Kartu KPI Utama',
-      '[3] Card Sebaran Nilai Anti-Terpotong + Navigasi Bawah Mobile 5-Tombol & Laci Bawah',
+      '[3] Sebaran Nilai + Navigasi Bawah 5-Tombol, Laci Bawah & Konfirmasi Keluar Aplikasi/Akun HP',
     ],
   },
   lokasi: {
@@ -44,13 +44,13 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   aset: {
-    title: 'Tangkapan Layar: Daftar Aset, Catat Servis, Kartu Servis & Impor Batch Auto-Prefix',
+    title: 'Tangkapan Layar: Daftar Aset, Filter Kategori Ruangan, Edit Massal Kategori & Foto Kamera',
     caption:
-      'Menu Aset dilengkapi tombol "Catat Servis" di header & Action ▾ tiap baris (kolom teknisi bebas diisi pihak ke-3), tabel kontras tinggi, Input Cepat 3 Tahun, serta Impor Batch Excel dengan deteksi konflik penomoran & pemberian prefix baru otomatis.',
+      'Menu Aset kini dilengkapi Filter Kategori Ruangan berjenjang dengan Ruangan & Kategori Aset, Edit Massal (+ Kategori Aset Baru, lokasi, kondisi, harga & jadwal servis), Auto-Kompres foto kamera HP (mentah s.d. 25 MB -> maks. 5 MB), tombol "Catat Servis", serta Impor Batch Excel auto-prefix konflik.',
     callouts: [
-      '[1] Header: Edit Massal, Barcode T&J 121, Input Cepat, Catat Servis (Header) & Tambah Aset',
-      '[2] Tabel Kontras Mode Gelap/Terang + Filter Tanggal, Nilai, Kondisi & Status Perawatan',
-      '[3] 1 Tombol "Action ▾" Terpadu + Impor Excel Deteksi Konflik Kode (Prefix Baru Otomatis)',
+      '[1] Header: Edit Massal (+ Kategori Aset Baru), Barcode 121, Input Cepat, Catat Servis & + Tambah Aset',
+      '[2] Filter Berlapis: Kategori Ruangan, Ruangan, Kategori Aset, Tahun/Nilai, Kondisi & Status Perawatan',
+      '[3] 1 Tombol "Action ▾", Auto-Kompres Kamera HP (25 MB -> 5 MB) & Impor Batch Auto-Prefix Konflik',
     ],
   },
   'qr-tj121': {
@@ -64,12 +64,12 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   spreadsheet: {
-    title: 'Tangkapan Layar: Kelola Database MAS.T3R, Foto Google Drive & Apps Script v3.0',
+    title: 'Tangkapan Layar: Kelola Database (Short Link s.id), Foto Drive & Apps Script v3.0',
     caption:
-      'Kelola Database full layar mendukung interval auto-kirim bebas, Apps Script v3.0 (6 tab inti termasuk Log_Aktivitas 10 kolom, Aset 22 kolom, serta Rekap_Nama_Aset & Jadwal_Servis), tombol terpadu Kirim/Tarik beserta Foto Google Drive Foto_Aset, cek versi < v3.0, & ekspor Excel 6-Tab/8-Tab.',
+      'Kelola Database full layar mendukung input short link (s.id/..., bit.ly/...) untuk Link Spreadsheet & Apps Script v3.0, interval auto-kirim bebas, 6 tab inti (termasuk Log_Aktivitas 10 kolom & Aset 22 kolom) + 2 tab rekap, tombol terpadu Kirim/Tarik beserta Foto Drive Foto_Aset, & Excel 6-Tab/8-Tab.',
     callouts: [
       '[1] Pengaturan Interval Auto-Kirim Bebas (Menit / Jam / 0 = Manual)',
-      '[2] Link Spreadsheet, Apps Script v3.0 (6 Tab + Log_Aktivitas) & Tarik/Kirim Foto Drive',
+      '[2] Link Spreadsheet & Apps Script v3.0 (Mendukung Short Link s.id/bit.ly) + Foto Drive Terpadu',
       '[3] Unduh Excel Kosongan 6-Tab & Excel Database 8-Tab (Stabil di HP + Siap Restore)',
     ],
   },
@@ -84,13 +84,13 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   'akun-sync': {
-    title: 'Tangkapan Layar: Pengguna, Dialog Laci Bawah HP, Cek Password & Hapus 1-Klik',
+    title: 'Tangkapan Layar: Pengguna, Dialog Laci Bawah HP, Hapus 1-Klik & Konfirmasi Keluar Akun',
     caption:
-      'Tambah/Edit akun dan Reset Password tampil nyaman sebagai dialog laci bawah (bottom-sheet) 44px di HP dengan Cek Password & WA 08 terjaga. Penghapusan akun selesai 1 klik konfirmasi, sementara ikon Profil mengatur pengirim Laporan.',
+      'Tambah/Edit akun dan Reset Password tampil nyaman sebagai dialog laci bawah (bottom-sheet) 44px di HP dengan Cek Password & WA 08 terjaga. Hapus akun selesai 1 klik, sementara tombol Keluar Akun di handphone menampilkan dialog konfirmasi agar tidak keluar tidak sengaja.',
     callouts: [
       '[1] 4 Peran RBAC & Sinkron 9 Kolom Pengguna Spreadsheet/AppSheet (WA Format Teks)',
       '[2] Modal Laci Bawah HP (44px) + Cek Password + Hapus Akun Langsung 1-Klik',
-      '[3] Menu Ikon Pengguna (Sebelah Pengaturan): Edit Profil, WA & Ubah Password',
+      '[3] Menu Ikon Pengguna: Edit Profil, WA, Ubah Password & Keluar Akun (Konfirmasi di HP)',
     ],
   },
   backup: {
@@ -104,11 +104,11 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   'detail-servis': {
-    title: 'Tangkapan Layar: Detail Aset, Foto Google Drive ("Foto_Aset") & Kartu Servis PDF A4',
+    title: 'Tangkapan Layar: Detail Aset, Auto-Kompres Kamera HP, Drive ("Foto_Aset") & Kartu Servis',
     caption:
-      'Jendela Detail Aset menampilkan foto perangkat (tersimpan otomatis ke folder Google Drive Foto_Aset atau ditandai "Siap dikirim 1 foto ke Google Drive"), riwayat perawatan lengkap beserta biaya, serta tombol cetak Kartu Servis PDF A4.',
+      'Jendela Detail Aset menerima jepretan kamera HP langsung (mentah s.d. 25 MB, otomatis dikompresi ke maks. 5 MB sebelum diunggah ke folder Google Drive Foto_Aset), riwayat perawatan lengkap beserta biaya, serta tombol cetak Kartu Servis PDF A4.',
     callouts: [
-      '[1] Kartu Detail Aset: Kode, Lokasi, Nilai, Foto Otomatis ke Google Drive (Foto_Aset)',
+      '[1] Kartu Detail Aset: Auto-Kompres Foto Kamera HP (25 MB -> 5 MB) & Kirim Drive Foto_Aset',
       '[2] Form Catat Perawatan: Tanggal, Jenis (Rutin/Perbaikan/Inspeksi), Teknisi & Biaya (Rp)',
       '[3] Riwayat Log Servis Kronologis & Tombol Cetak Kartu Servis PDF A4 Siap Tempel',
     ],
@@ -483,16 +483,16 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, rx, cardY + 386, rw, 156, 14, '#ecfdf5', '#6ee7b7', 1.3);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 12px Inter, system-ui, sans-serif';
-    ctx.fillText('Perilaku Otomatis Tab Link Sheet & WA Gateway (+ Tata Cara)', rx + 16, cardY + 410);
+    ctx.fillText('Link Sheet (Short Link s.id), WA Gateway & Konfirmasi Keluar HP', rx + 16, cardY + 410);
     ctx.fillStyle = '#334155';
     ctx.font = '500 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Ketika Database Spreadsheet terhubung, tab Link Sheet otomatis tertutup.', rx + 16, cardY + 430);
-    ctx.fillText('• Ketika WA Gateway aktif tersimpan, tab WA Gateway juga otomatis tertutup.', rx + 16, cardY + 448);
+    ctx.fillText('• Tab Link Sheet mendukung short link (s.id/db-mast3r, s.id/gs-mast3r) & auto-hide saat aktif.', rx + 16, cardY + 430);
+    ctx.fillText('• Ikon resmi baru MAS.T3R + konfirmasi keluar saat tombol Kembali ditekan di HP/APK.', rx + 16, cardY + 448);
 
     roundRect(ctx, rx + 16, cardY + 460, rw - 32, 30, 8, '#ffffff', '#cbd5e1', 1);
     ctx.fillStyle = '#475569';
     ctx.font = '500 10px monospace';
-    ctx.fillText('✓ Spreadsheet Terhubung  ·  ✓ WA Gateway HTTPS Tervalidasi Proxy', rx + 26, cardY + 479);
+    ctx.fillText('✓ Short Link s.id/db-mast3r Terhubung · ✓ WA Gateway HTTPS · ✓ Guard Back HP', rx + 26, cardY + 479);
 
     drawButton(ctx, rx + 16, cardY + 498, 206, 32, 'Buka Ulang Link Sheet', '#ffffff', '#00529B', '#93c5fd', 10.5);
     drawButton(ctx, rx + 230, cardY + 498, 206, 32, 'Buka Ulang WA Gateway', '#059669', '#ffffff', undefined, 10.5);
@@ -786,16 +786,16 @@ export async function renderGuideChapterScreenshot(
     });
     drawBadge(ctx, bX + 18, chY + 14, '3');
 
-    // Mobile 5-Button Bottom Navigation & Bottom-Sheet Preview Strip
+    // Mobile 5-Button Bottom Navigation & Exit Confirmation Preview Strip
     const mobY = chY + chH + 10;
     roundRect(ctx, mcX, mobY, mcW, 74, 12, '#eff6ff', '#93c5fd', 1.2);
     ctx.fillStyle = '#003B73';
     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Pratinjau Mode Seluler (HP): Navigasi Bawah 5-Tombol & Laci Bawah 44px', mcX + 14, mobY + 21);
+    ctx.fillText('Mode HP / APK: Navigasi 5-Tombol, Laci Bawah & Konfirmasi Keluar Aplikasi/Akun', mcX + 14, mobY + 21);
     ctx.fillStyle = '#00529B';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Header ringkas 56px anti-tumpang-tindih  ·  • Dialog & form otomatis bergaya bottom-sheet (laci bawah) mudah dijangkau jempol', mcX + 14, mobY + 39);
-    ctx.fillText('• Tombol Menu ☰ di kanan navigasi bawah membuka seluruh laci samping, Pengaturan, Kelola Database & Pindai QR', mcX + 14, mobY + 56);
+    ctx.fillText('• Ikon APK/PWA baru MAS.T3R + dialog bottom-sheet 44px mudah dijangkau jempol di layar ponsel.', mcX + 14, mobY + 39);
+    ctx.fillText('• Tombol Kembali (Back) -> dialog "Keluar dari Aplikasi?" & tombol Keluar Akun -> "Keluar dari Akun?".', mcX + 14, mobY + 56);
 
     const navX = mcX + mcW - 344;
     const navY = mobY + 13;
@@ -996,74 +996,78 @@ export async function renderGuideChapterScreenshot(
     });
 
     // Tarakanita Blue Header matching InventoryView.tsx
-    const hY = bodyY + 64;
-    roundRect(ctx, mcX, hY, mcW, 146, 12, '#eff6ff', '#bfdbfe', 1.2);
+    const hY = bodyY + 62;
+    roundRect(ctx, mcX, hY, mcW, 134, 12, '#eff6ff', '#bfdbfe', 1.2);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 14.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Daftar Aset Inventaris · Siap dikirim 2 foto', mcX + 14, hY + 22);
+    ctx.fillText('Daftar Aset Inventaris · Siap dikirim 2 foto', mcX + 14, hY + 21);
     ctx.fillStyle = '#475569';
-    ctx.font = '500 10px Inter, system-ui, sans-serif';
-    ctx.fillText('Menampilkan 1–10 dari 36 aset · Auto-Simpan Foto Google Drive · Daftar HP Rapi', mcX + 14, hY + 38);
+    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+    ctx.fillText('Filter Kategori Ruangan · Edit Massal Kategori Aset · Kamera HP Auto-Kompres', mcX + 14, hY + 36);
 
-    drawButton(ctx, mcX + mcW - 500, hY + 10, 86, 28, 'Edit Massal', '#ffffff', '#00529B', '#bfdbfe', 9.5);
-    drawButton(ctx, mcX + mcW - 408, hY + 10, 88, 28, 'Barcode 121', '#ffffff', '#00529B', '#bfdbfe', 9.5);
-    drawButton(ctx, mcX + mcW - 314, hY + 10, 92, 28, 'Input Cepat', '#fffbeb', '#78350f', '#fcd34d', 9.5);
-    drawButton(ctx, mcX + mcW - 216, hY + 10, 96, 28, 'Catat Servis', '#ecfdf5', '#065f46', '#6ee7b7', 9.5);
-    drawButton(ctx, mcX + mcW - 114, hY + 10, 102, 28, '+ Tambah Aset', '#00529B', '#ffffff', undefined, 9.5);
-    drawBadge(ctx, mcX + mcW - 216, hY + 8, '1');
+    drawButton(ctx, mcX + mcW - 500, hY + 9, 86, 27, 'Edit Massal', '#ffffff', '#00529B', '#bfdbfe', 9.5);
+    drawButton(ctx, mcX + mcW - 408, hY + 9, 88, 27, 'Barcode 121', '#ffffff', '#00529B', '#bfdbfe', 9.5);
+    drawButton(ctx, mcX + mcW - 314, hY + 9, 92, 27, 'Input Cepat', '#fffbeb', '#78350f', '#fcd34d', 9.5);
+    drawButton(ctx, mcX + mcW - 216, hY + 9, 96, 27, 'Catat Servis', '#ecfdf5', '#065f46', '#6ee7b7', 9.5);
+    drawButton(ctx, mcX + mcW - 114, hY + 9, 102, 27, '+ Tambah Aset', '#00529B', '#ffffff', undefined, 9.5);
+    drawBadge(ctx, mcX + mcW - 456, hY + 7, '1');
 
-    const fW = (mcW - 52) / 3;
-    ['Semua Ruangan (18)', 'Filter Tgl & Nilai Perolehan ▾', 'Urutkan: Terbaru Didaftarkan'].forEach((lb, idx) => {
-      const fx = mcX + 14 + idx * (fW + 12);
-      roundRect(ctx, fx, hY + 46, fW, 25, 7, '#ffffff', '#cbd5e1', 1);
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '600 10px Inter, system-ui, sans-serif';
-      ctx.fillText(lb, fx + 10, hY + 62);
+    // 4-column top filter row matching InventoryView.tsx
+    const fW4 = (mcW - 58) / 4;
+    ['Semua Kategori Ruangan (8) ▾', 'Semua Ruangan (18) ▾', 'Semua Kategori Aset (6) ▾', 'Urutkan: Terbaru ▾'].forEach((lb, idx) => {
+      const fx = mcX + 14 + idx * (fW4 + 10);
+      roundRect(ctx, fx, hY + 44, fW4, 24, 7, '#ffffff', idx === 0 ? '#00529B' : '#cbd5e1', idx === 0 ? 1.3 : 1);
+      ctx.fillStyle = idx === 0 ? '#003B73' : '#1e293b';
+      ctx.font = '600 9.5px Inter, system-ui, sans-serif';
+      ctx.fillText(lb, fx + 9, hY + 59.5);
     });
 
+    // Row 2: Tahun/Nilai + Kondisi
+    drawButton(ctx, mcX + 14, hY + 75, 174, 22, 'Filter Tgl & Nilai Perolehan ▾', '#ffffff', '#1e293b', '#cbd5e1', 9.2);
     ctx.fillStyle = '#64748b';
     ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Kondisi:', mcX + 14, hY + 92);
-    ['Semua', 'Baik', 'Jadwal Servis', 'Perlu Perawatan', 'Semua Rusak'].forEach((t, i) => {
+    ctx.fillText('Kondisi:', mcX + 198, hY + 89);
+    ['Semua', 'Baik', 'Jadwal Servis', 'Perlu Perawatan', 'Rusak'].forEach((t, i) => {
       drawButton(
         ctx,
-        mcX + 66 + i * 104,
-        hY + 78,
-        96,
+        mcX + 246 + i * 96,
+        hY + 75,
+        88,
         22,
         t,
         i === 0 ? '#00529B' : '#f1f5f9',
         i === 0 ? '#ffffff' : '#475569',
         undefined,
-        9.5
+        9.2
       );
     });
 
+    // Row 3: Status Perawatan
     ctx.fillStyle = '#003B73';
     ctx.font = 'bold 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Status Perawatan:', mcX + 14, hY + 124);
+    ctx.fillText('Status Perawatan:', mcX + 14, hY + 118);
     [
       { label: 'Semua Status 36', bg: '#00529B', fg: '#ffffff', bd: '#00529B' },
       { label: 'Overdue 2', bg: '#fff1f2', fg: '#9f1239', bd: '#fecdd3' },
       { label: 'Due Soon 3', bg: '#fffbeb', fg: '#78350f', bd: '#fde68a' },
       { label: 'Aman 31', bg: '#ecfdf5', fg: '#065f46', bd: '#a7f3d0' },
     ].forEach((b, i) => {
-      drawButton(ctx, mcX + 118 + i * 112, hY + 109, 104, 23, b.label, b.bg, b.fg, b.bd, 9.5);
+      drawButton(ctx, mcX + 118 + i * 112, hY + 104, 104, 22, b.label, b.bg, b.fg, b.bd, 9.2);
     });
-    drawBadge(ctx, mcX + 116, hY + 108, '2');
+    drawBadge(ctx, mcX + 18, hY + 46, '2');
 
     // Items Table
-    const tY = hY + 152;
-    roundRect(ctx, mcX, tY, mcW, 232, 12, '#ffffff', '#bfdbfe', 1.2);
+    const tY = hY + 140;
+    roundRect(ctx, mcX, tY, mcW, 228, 12, '#ffffff', '#bfdbfe', 1.2);
     ctx.fillStyle = '#eff6ff';
-    ctx.fillRect(mcX + 1, tY + 1, mcW - 2, 26);
+    ctx.fillRect(mcX + 1, tY + 1, mcW - 2, 25);
     ctx.fillStyle = '#002E5C';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Aset ↕', mcX + 14, tY + 18);
-    ctx.fillText('Kode ↕', mcX + 258, tY + 18);
-    ctx.fillText('Lokasi ↕', mcX + 362, tY + 18);
-    ctx.fillText('Kondisi & Servis ↕', mcX + 496, tY + 18);
-    ctx.fillText('Action', mcX + 756, tY + 18);
+    ctx.fillText('Aset ↕', mcX + 14, tY + 17);
+    ctx.fillText('Kode ↕', mcX + 258, tY + 17);
+    ctx.fillText('Lokasi ↕', mcX + 362, tY + 17);
+    ctx.fillText('Kondisi & Servis ↕', mcX + 496, tY + 17);
+    ctx.fillText('Action', mcX + 756, tY + 17);
 
     const rows = [
       { name: 'Proyektor LCD Epson', code: 'INV-SKL-0036', room: 'Ruang Kelas X-A', cond: 'Baik · 180h', cCol: '#059669', tag: 'Baru' },
@@ -1071,7 +1075,7 @@ export async function renderGuideChapterScreenshot(
       { name: 'AC Split Daikin 2 PK', code: 'INV-SKL-0034', room: 'Ruang Kelas XI-B', cond: 'Perlu Perawatan', cCol: '#d97706', tag: 'Aset Lama' },
     ];
     rows.forEach((rw, idx) => {
-      const ry = tY + 32 + idx * 48;
+      const ry = tY + 31 + idx * 46;
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
       ctx.fillText(rw.name, mcX + 14, ry + 16);
@@ -1092,47 +1096,48 @@ export async function renderGuideChapterScreenshot(
       ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
       ctx.fillText(rw.cond, mcX + 496, ry + 16);
 
-      drawButton(ctx, mcX + 744, ry + 2, 100, 25, 'Action ▾', '#eff6ff', '#00529B', '#93c5fd', 10);
-      if (idx === 0) drawBadge(ctx, mcX + 854, ry + 14, '3');
+      drawButton(ctx, mcX + 744, ry + 2, 100, 24, 'Action ▾', '#eff6ff', '#00529B', '#93c5fd', 10);
+      if (idx === 0) drawBadge(ctx, mcX + 854, ry + 13, '3');
 
       ctx.strokeStyle = '#f1f5f9';
       ctx.beginPath();
-      ctx.moveTo(mcX, ry + 34);
-      ctx.lineTo(mcX + mcW, ry + 34);
+      ctx.moveTo(mcX, ry + 33);
+      ctx.lineTo(mcX + mcW, ry + 33);
       ctx.stroke();
     });
 
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(mcX + 1, tY + 190, mcW - 2, 40);
+    ctx.fillRect(mcX + 1, tY + 188, mcW - 2, 38);
     ctx.fillStyle = '#475569';
-    ctx.font = '600 10px Inter, system-ui, sans-serif';
-    ctx.fillText('Impor ulang Excel bersih pasca hapus aset (cocokkan ID/Kode/Nama, Ruangan Cadangan & detail skip)', mcX + 14, tY + 214);
-    drawButton(ctx, mcX + mcW - 208, tY + 198, 96, 24, 'Tampil: 10 ▾', '#ffffff', '#0f172a', '#cbd5e1', 10);
-    drawButton(ctx, mcX + mcW - 104, tY + 198, 88, 24, 'Hal 1 / 4 ›', '#ffffff', '#00529B', '#bfdbfe', 10);
+    ctx.font = '600 9.8px Inter, system-ui, sans-serif';
+    ctx.fillText('Edit Massal kini bisa ubah Kategori Aset (+ ketik baru) · Filter Kategori Ruangan · Auto-Prefix Excel', mcX + 14, tY + 211);
+    drawButton(ctx, mcX + mcW - 208, tY + 195, 96, 24, 'Tampil: 10 ▾', '#ffffff', '#0f172a', '#cbd5e1', 10);
+    drawButton(ctx, mcX + mcW - 104, tY + 195, 88, 24, 'Hal 1 / 4 ›', '#ffffff', '#00529B', '#bfdbfe', 10);
 
-    // Mobile HP Card 44px + Rupiah Excel Parsing Highlight Strip
-    const astFootY = tY + 240;
+    // Mobile HP Card 44px + Bulk Category Edit + Camera Compression Highlight Strip
+    const astFootY = tY + 236;
     const halfAstW = (mcW - 12) / 2;
-    roundRect(ctx, mcX, astFootY, halfAstW, 84, 11, '#eff6ff', '#93c5fd', 1.2);
+    roundRect(ctx, mcX, astFootY, halfAstW, 96, 11, '#eff6ff', '#93c5fd', 1.2);
     ctx.fillStyle = '#003B73';
-    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-    ctx.fillText('Tampilan HP: Grid 2-Tombol, Action ▾ 44px & Laci Bawah Massal', mcX + 14, astFootY + 20);
+    ctx.font = 'bold 10.8px Inter, system-ui, sans-serif';
+    ctx.fillText('Edit Massal Kategori Aset & Auto-Kompres Foto Kamera HP', mcX + 14, astFootY + 20);
     ctx.fillStyle = '#00529B';
-    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Kartu HP menata 1 tombol Action ▾ penuh (44px, berisi Catat Servis) + tombol Catat Servis di header.', mcX + 14, astFootY + 37);
-    drawButton(ctx, mcX + 14, astFootY + 47, 134, 27, 'Action ▾ (44px HP)', '#00529B', '#ffffff', undefined, 9.5);
-    drawButton(ctx, mcX + 156, astFootY + 47, 152, 27, 'Catat Servis (Pihak Ke-3)', '#ecfdf5', '#065f46', '#6ee7b7', 9.5);
+    ctx.font = '500 9.3px Inter, system-ui, sans-serif';
+    ctx.fillText('• Edit Massal: ubah Kategori Aset (+ Ketik kategori baru), lokasi, kondisi, harga & jadwal.', mcX + 14, astFootY + 38);
+    ctx.fillText('• Kamera HP: foto mentah s.d. 25 MB otomatis dikompresi (maks. 800px) ke batas 5 MB.', mcX + 14, astFootY + 54);
+    drawButton(ctx, mcX + 14, astFootY + 63, 152, 24, 'Ubah Kategori Massal', '#00529B', '#ffffff', undefined, 9.2);
+    drawButton(ctx, mcX + 174, astFootY + 63, 166, 24, 'Kamera HP (25MB -> 5MB)', '#ecfdf5', '#065f46', '#6ee7b7', 9.2);
 
     const exAstX = mcX + halfAstW + 12;
-    roundRect(ctx, exAstX, astFootY, halfAstW, 84, 11, '#ecfdf5', '#6ee7b7', 1.2);
+    roundRect(ctx, exAstX, astFootY, halfAstW, 96, 11, '#ecfdf5', '#6ee7b7', 1.2);
     ctx.fillStyle = '#065f46';
-    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+    ctx.font = 'bold 10.8px Inter, system-ui, sans-serif';
     ctx.fillText('Impor Batch Auto-Prefix Konflik, Kartu Servis & Mode Gelap', exAstX + 14, astFootY + 20);
     ctx.fillStyle = '#047857';
-    ctx.font = '500 9.5px Inter, system-ui, sans-serif';
+    ctx.font = '500 9.3px Inter, system-ui, sans-serif';
     ctx.fillText('• Konflik kode saat impor Excel otomatis diberi prefix baru (misal INV-SKL-IMP) + pratinjau.', exAstX + 14, astFootY + 40);
-    ctx.fillText('• Format "Rp 1.500.000,-" dibaca persis, kolom "Ruangan" prioritas & Ruangan Cadangan otomatis.', exAstX + 14, astFootY + 57);
-    ctx.fillText('• Tabel kontras nyaman di Mode Terang/Gelap, Kartu Servis A4 & Foto Drive (Foto_Aset).', exAstX + 14, astFootY + 73);
+    ctx.fillText('• Format "Rp 1.500.000,-" dibaca persis, kolom "Ruangan" prioritas & Ruangan Cadangan otomatis.', exAstX + 14, astFootY + 58);
+    ctx.fillText('• Tabel kontras nyaman di Mode Terang/Gelap, Kartu Servis A4 & Foto Drive (Foto_Aset).', exAstX + 14, astFootY + 76);
   } else if (sectionId === 'qr-tj121') {
     roundRect(ctx, mcX, bodyY, mcW, 474, 13, '#ffffff', '#cbd5e1', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1223,21 +1228,21 @@ export async function renderGuideChapterScreenshot(
     });
     drawBadge(ctx, mcX + 28, bodyY + 34, '1');
 
-    // Link & Apps Script v3.0 Card (Unified Drive Photo Sync + Log_Aktivitas + Pull)
+    // Link & Apps Script v3.0 Card (Unified Drive Photo Sync + Log_Aktivitas + Short Link)
     roundRect(ctx, mcX + 18, bodyY + 140, mcW - 36, 198, 11, '#eff6ff', '#bfdbfe', 1.2);
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
-    ctx.fillText('1. Link Google Spreadsheet MAS.T3R & 2. URL Apps Script Web App v3.0', mcX + 34, bodyY + 160);
+    ctx.fillText('1. Link Google Spreadsheet & 2. URL Apps Script v3.0 (Mendukung Short Link s.id / bit.ly)', mcX + 34, bodyY + 160);
     roundRect(ctx, mcX + 34, bodyY + 168, mcW - 208, 26, 8, '#ffffff', '#cbd5e1', 1);
     ctx.fillStyle = '#475569';
     ctx.font = '500 10px monospace';
-    ctx.fillText('https://docs.google.com/spreadsheets/d/.../edit', mcX + 44, bodyY + 185);
+    ctx.fillText('s.id/db-mast3r   atau   https://docs.google.com/spreadsheets/d/.../edit', mcX + 44, bodyY + 185);
     drawButton(ctx, mcX + mcW - 164, bodyY + 168, 128, 26, 'Simpan Link', '#00529B', '#ffffff', undefined, 10);
 
     roundRect(ctx, mcX + 34, bodyY + 201, mcW - 208, 26, 8, '#ffffff', '#93c5fd', 1);
     ctx.fillStyle = '#475569';
     ctx.font = '500 10px monospace';
-    ctx.fillText('https://script.google.com/macros/s/.../exec  (v3.0 + Log_Aktivitas & Drive)', mcX + 44, bodyY + 218);
+    ctx.fillText('s.id/gs-mast3r   atau   https://script.google.com/macros/s/.../exec  (v3.0)', mcX + 44, bodyY + 218);
     drawButton(ctx, mcX + mcW - 164, bodyY + 201, 128, 26, 'Simpan URL Script', '#eff6ff', '#003B73', '#bfdbfe', 10);
 
     drawButton(ctx, mcX + 34, bodyY + 236, 236, 30, 'Kirim ke Spreadsheet (+2 Foto)', '#00529B', '#ffffff', undefined, 10);
@@ -1247,7 +1252,7 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX + 34, bodyY + 275, mcW - 70, 50, 8, '#ecfdf5', '#6ee7b7', 1);
     ctx.fillStyle = '#065f46';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('✓ Koneksi Apps Script (v3.0) aktif! · 6 Tab Inti + Log_Aktivitas · Siap kirim 2 foto ke Drive.', mcX + 46, bodyY + 296);
+    ctx.fillText('✓ Short link otomatis ditelusuri · Apps Script v3.0 aktif! · Siap kirim 2 foto ke Drive.', mcX + 46, bodyY + 296);
     ctx.fillStyle = '#047857';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
     ctx.fillText('Kirim gabung data + foto Drive + Log_Aktivitas · Tarik ikut mengunduh Log_Aktivitas & foto · Peringatan < v3.0', mcX + 46, bodyY + 314);
@@ -1270,10 +1275,10 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, spFootY, mcW, 58, 11, '#eff6ff', '#93c5fd', 1.2);
     ctx.fillStyle = '#003B73';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Apps Script v3.0, Sinkron 2 Arah Log_Aktivitas & Foto Drive + AppSheet Otomatis', mcX + 14, spFootY + 21);
+    ctx.fillText('Dukungan Short Link (s.id / bit.ly), Apps Script v3.0, Log_Aktivitas & Foto Drive Otomatis', mcX + 14, spFootY + 21);
     ctx.fillStyle = '#00529B';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Saat memperbarui script lama: Terapkan -> Kelola deployment -> Edit -> Versi baru. · • Trigger onSpreadsheetChangeForAppSheet.', mcX + 14, spFootY + 42);
+    ctx.fillText('• Short link otomatis diselesaikan di server · Update script: Terapkan -> Kelola deployment -> Edit -> Versi baru.', mcX + 14, spFootY + 42);
   } else if (sectionId === 'pengaturan') {
     roundRect(ctx, mcX, bodyY, mcW, 136, 12, '#fff1f2', '#fecdd3', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1433,18 +1438,18 @@ export async function renderGuideChapterScreenshot(
     drawButton(ctx, mcX + 32, bodyY + 414, 152, 28, 'Edit Profil & WA', '#00529B', '#ffffff', undefined, 10);
     drawButton(ctx, mcX + 194, bodyY + 414, 138, 28, 'Buka Chat WA ↗', '#ecfdf5', '#065f46', '#6ee7b7', 10);
     drawButton(ctx, mcX + 342, bodyY + 414, 174, 28, 'Ubah Password Pribadi', '#ffffff', '#00529B', '#bfdbfe', 10);
-    drawButton(ctx, mcX + 526, bodyY + 414, 136, 28, 'Keluar Aplikasi', '#fff1f2', '#be123c', '#fecdd3', 10);
+    drawButton(ctx, mcX + 526, bodyY + 414, 186, 28, 'Keluar Akun (Konfirmasi HP)', '#fff1f2', '#be123c', '#fecdd3', 9.5);
     drawBadge(ctx, mcX + 26, bodyY + 332, '3');
 
-    // Mobile bottom-sheet dialog 44px & 1-click deletion strip (y = 598..656, h = 58)
+    // Mobile bottom-sheet dialog 44px, 1-click deletion & mobile logout/exit confirmation strip (y = 598..656, h = 58)
     const akFootY = bodyY + 482;
     roundRect(ctx, mcX, akFootY, mcW, 58, 11, '#fdf4ff', '#e879f9', 1.2);
     ctx.fillStyle = '#701a75';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Dialog Laci Bawah HP (≥44px) & Hapus Akun Langsung 1-Klik', mcX + 14, akFootY + 21);
+    ctx.fillText('Dialog Laci Bawah HP (≥44px), Hapus 1-Klik & Konfirmasi Keluar Akun / Aplikasi', mcX + 14, akFootY + 21);
     ctx.fillStyle = '#86198f';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Tambah/Edit Pengguna, Reset Password & Profil tampil bergaya bottom-sheet nyaman di HP.   ·   • Konfirmasi Hapus Akun langsung menutup modal dalam 1 klik.', mcX + 14, akFootY + 42);
+    ctx.fillText('• Modal akun bergaya bottom-sheet 44px di HP. · • Menekan "Keluar Akun" maupun Back di HP memunculkan konfirmasi keluar.', mcX + 14, akFootY + 42);
   } else if (sectionId === 'backup') {
     roundRect(ctx, mcX, bodyY, mcW, 156, 13, '#f0f9ff', '#bae6fd', 1.2);
     ctx.fillStyle = '#0f172a';
@@ -1694,13 +1699,13 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX + 30, bodyY + 80, dLeftW - 28, 152, 10, '#ffffff', '#cbd5e1', 1);
     roundRect(ctx, mcX + 46, bodyY + 98, dLeftW - 60, 96, 8, '#eff6ff');
     ctx.fillStyle = '#003B73';
-    ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
+    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Tersimpan di Drive · Siap dikirim 1 foto', mcX + 30 + (dLeftW - 28) / 2, bodyY + 144);
+    ctx.fillText('Kamera HP Auto-Kompres (25MB -> 5MB)', mcX + 30 + (dLeftW - 28) / 2, bodyY + 140);
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Auto-unggah ke folder Foto_Aset Google Drive', mcX + 30 + (dLeftW - 28) / 2, bodyY + 162);
+    ctx.fillText('Tersimpan di Drive Foto_Aset · Siap dikirim 1 foto', mcX + 30 + (dLeftW - 28) / 2, bodyY + 160);
     ctx.textAlign = 'left';
-    drawButton(ctx, mcX + 44, bodyY + 200, 140, 24, 'Unggah / Ganti Foto', '#00529B', '#ffffff', undefined, 9.5);
+    drawButton(ctx, mcX + 44, bodyY + 200, 140, 24, 'Kamera / Galeri Foto', '#00529B', '#ffffff', undefined, 9.5);
     drawButton(ctx, mcX + 192, bodyY + 200, 126, 24, 'Kirim ke Drive', '#d97706', '#ffffff', undefined, 9.5);
     drawBadge(ctx, mcX + 26, bodyY + 76, '1');
 
@@ -1788,10 +1793,10 @@ export async function renderGuideChapterScreenshot(
     roundRect(ctx, mcX, dtFootY, mcW, 58, 11, '#eff6ff', '#93c5fd', 1.2);
     ctx.fillStyle = '#003B73';
     ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
-    ctx.fillText('Kartu Servis PDF A4, Auto-Simpan Drive (Foto_Aset) & Jadwal Berikutnya', mcX + 14, dtFootY + 21);
+    ctx.fillText('Kamera HP Auto-Kompres (25 MB -> ≤ 5 MB), Drive Foto_Aset & Kartu Servis A4', mcX + 14, dtFootY + 21);
     ctx.fillStyle = '#00529B';
     ctx.font = '500 9.5px Inter, system-ui, sans-serif';
-    ctx.fillText('• Foto langsung dikirim ke folder Google Drive Foto_Aset (atau antre "Siap dikirim X foto").   ·   • Tombol "Kartu Servis PDF" cetak ukuran A4.', mcX + 14, dtFootY + 42);
+    ctx.fillText('• Foto kamera langsung s.d. 25 MB otomatis dikecilkan ke maks. 5 MB sebelum dikirim ke Drive Foto_Aset. · • Kartu Servis PDF A4.', mcX + 14, dtFootY + 42);
   } else if (sectionId === 'pejabat-ttd') {
     roundRect(ctx, mcX, bodyY, mcW, 476, 13, '#ffffff', '#bfdbfe', 1.2);
 

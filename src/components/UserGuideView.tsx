@@ -328,7 +328,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               Buku Panduan Pengguna Lengkap {settings.appName}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita dari awal instalasi hingga pelaporan resmi (mencakup dukungan short link <code>s.id/...</code>, Edit Massal kategori aset, kompresi otomatis foto kamera HP hingga 25 MB mentah ke batas 5 MB, konfirmasi keluar aplikasi di handphone/APK, deteksi konflik kode &amp; prefix baru saat impor batch Excel, cetak Form Checklist Kebersihan A4 + pemilih Bulan dinamis 28–31 hari, simpan &amp; tarik foto aset Drive <code>Foto_Aset</code>, rekam jejak <code>Log_Aktivitas</code> 2 arah, &amp; Apps Script v3.0): dilengkapi Halaman Cover &amp; Daftar Isi bernomor halaman (PDF), Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
+              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita dari awal instalasi hingga pelaporan resmi (mencakup dukungan short link <code>s.id/...</code>, Filter Kategori Ruangan, Edit Massal kategori aset, kompresi otomatis foto kamera HP hingga 25 MB mentah ke batas 5 MB, konfirmasi keluar saat tombol Kembali atau Keluar Akun ditekan di handphone/APK, deteksi konflik kode &amp; prefix baru saat impor batch Excel, cetak Form Checklist Kebersihan A4 + pemilih Bulan dinamis 28–31 hari, simpan &amp; tarik foto aset Drive <code>Foto_Aset</code>, rekam jejak <code>Log_Aktivitas</code> 2 arah, &amp; Apps Script v3.0): dilengkapi Halaman Cover &amp; Daftar Isi bernomor halaman (PDF), Checklist Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran (RBAC), {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) &amp; Pemecahan Masalah.
             </p>
           </div>
 
@@ -423,7 +423,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan atau FAQ (misal: Short Link s.id, Edit Massal Kategori, Kamera HP, Konfirmasi Keluar, Checklist Bulanan, Log_Aktivitas, Apps Script v3.0)..."
+              placeholder="Cari topik panduan atau FAQ (misal: Short Link s.id, Filter Kategori Ruangan, Edit Massal Kategori, Kamera HP, Konfirmasi Keluar, Checklist Bulanan, Log_Aktivitas)..."
               className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
           </div>

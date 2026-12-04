@@ -30,8 +30,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset, Edit Massal Kategori, Auto-Kompres Foto Kamera & Catat Servis',
-      desc: 'Dilengkapi Deteksi Konflik Penomoran Otomatis pada impor batch Excel & Backup Merge yang memberi prefix baru (misal INV-SKL-IMP) bila kode bentrok. Kamera langsung di HP menerima foto mentah hingga 25 MB lalu mengompresinya otomatis sebelum batas akhir 5 MB, ditambah Edit Massal lengkap (termasuk Kategori Aset Baru / ketik kategori baru, lokasi, kondisi, harga, jadwal servis), tombol cepat "Catat Servis", Rekap Nama Sama, & Input Cepat 3 tahun.',
+      title: 'Daftar Aset, Filter Kategori Ruangan, Edit Massal Kategori & Foto Kamera Auto-Kompres',
+      desc: 'Dilengkapi Filter Kategori Ruangan berjenjang dengan Ruangan, Kategori Aset & Tahun/Nilai, Edit Massal lengkap (termasuk Kategori Aset Baru / ketik kategori baru, lokasi, kondisi, harga & jadwal servis), kompresi otomatis foto kamera HP (mentah s.d. 25 MB -> maks. 5 MB), Deteksi Konflik Penomoran impor batch Excel/Merge (prefix baru misal INV-SKL-IMP), tombol cepat "Catat Servis", Rekap Nama Sama, & Input Cepat 3 tahun.',
       badgeClass: 'bg-blue-100 text-[#00529B] border-blue-200',
     },
     {
@@ -43,7 +43,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     {
       icon: Smartphone,
       title: 'Beranda Multi-Warna, Ikon APK Baru & Konfirmasi Keluar di Handphone',
-      desc: 'Setiap bagian Beranda tampil dengan aksen warna berbeda serta navigasi 11 menu desktop & 5-tombol handphone. Dilengkapi ikon launcher MAS.T3R baru (Web, PWA & APK Android) serta dialog konfirmasi otomatis saat menekan tombol Kembali untuk keluar aplikasi maupun saat menekan Keluar Akun di handphone agar tidak tertutup tak sengaja.',
+      desc: 'Setiap bagian Beranda tampil dengan aksen warna berbeda serta navigasi 11 menu desktop & 5-tombol handphone. Dilengkapi ikon launcher MAS.T3R baru (Web, PWA & APK Android) serta dialog konfirmasi keluar di handphone — baik saat menekan tombol Kembali perangkat untuk keluar aplikasi maupun saat menekan tombol Keluar Akun.',
       badgeClass: 'bg-sky-100 text-[#00529B] border-sky-200',
     },
     {
@@ -108,7 +108,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berjalan di server lokal (port default 8520) &amp; PWA / Android APK berikon baru yang ergonomis (navigasi bawah 5-tombol, laci bawah, serta konfirmasi keluar aplikasi/akun di handphone), dukungan input short link (<code>s.id/...</code>) untuk Spreadsheet &amp; Apps Script, kompresi otomatis foto kamera HP hingga 25 MB ke batas akhir 5 MB, Edit Massal kategori aset &amp; atribut, deteksi konflik kode impor Excel, Form Checklist Kebersihan A4 (satuan/terpilih/semua + pemilih Bulan 28–31 hari), simpan &amp; tarik foto Drive (<code>Foto_Aset</code>), rekam jejak <code>Log_Aktivitas</code> 2 arah, Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan {USER_GUIDE_SECTIONS.length} bab ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Apps Script v3.0.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berjalan di server lokal (port default 8520) &amp; PWA / Android APK berikon baru yang ergonomis (navigasi bawah 5-tombol, laci bawah, serta konfirmasi keluar saat menekan tombol Kembali maupun Keluar Akun di handphone), dukungan input short link (<code>s.id/...</code>) untuk Spreadsheet &amp; Apps Script, kompresi otomatis foto kamera HP hingga 25 MB ke batas akhir 5 MB, Filter Kategori Ruangan pada halaman Aset, Edit Massal kategori aset &amp; atribut, deteksi konflik kode impor Excel, Form Checklist Kebersihan A4 (satuan/terpilih/semua + pemilih Bulan 28–31 hari), simpan &amp; tarik foto Drive (<code>Foto_Aset</code>), rekam jejak <code>Log_Aktivitas</code> 2 arah, Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan {USER_GUIDE_SECTIONS.length} bab ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Apps Script v3.0.
             </p>
           </div>
         </div>
@@ -129,7 +129,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan {USER_GUIDE_SECTIONS.length} bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR, Laporan Resmi A4 &amp; Rekam Jejak Aktivitas (<code>Log_Aktivitas</code>) (termasuk dukungan short link <code>s.id/...</code>, Edit Massal kategori aset, auto-kompres foto kamera HP hingga 25 MB mentah ke maks. 5 MB hasil, konfirmasi keluar aplikasi di handphone/APK, deteksi konflik impor batch Excel, cetak Checklist Kebersihan A4 + pemilih Bulan dinamis 28–31 hari, serta simpan &amp; tarik foto Drive <code>Foto_Aset</code>), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web ({USER_GUIDE_SECTIONS.length + 3} bagian utama), Checklist Mulai Cepat, Matriks Hak Akses RBAC, {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) termasuk Apps Script v3.0, tangkapan layar beranotasi, serta ekspor PDF A4 rapi.
+              Panduan {USER_GUIDE_SECTIONS.length} bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR, Laporan Resmi A4 &amp; Rekam Jejak Aktivitas (<code>Log_Aktivitas</code>) (termasuk dukungan short link <code>s.id/...</code>, Filter Kategori Ruangan, Edit Massal kategori aset, auto-kompres foto kamera HP hingga 25 MB mentah ke maks. 5 MB hasil, konfirmasi keluar saat tombol Kembali atau Keluar Akun ditekan di handphone/APK, deteksi konflik impor batch Excel, cetak Checklist Kebersihan A4 + pemilih Bulan dinamis 28–31 hari, serta simpan &amp; tarik foto Drive <code>Foto_Aset</code>), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web ({USER_GUIDE_SECTIONS.length + 3} bagian utama), Checklist Mulai Cepat, Matriks Hak Akses RBAC, {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) termasuk Apps Script v3.0, tangkapan layar beranotasi, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">

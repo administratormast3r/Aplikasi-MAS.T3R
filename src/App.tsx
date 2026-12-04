@@ -5280,6 +5280,7 @@ export default function App() {
                     items={items}
                     locations={locations}
                     itemCategories={settings.itemCategories}
+                    roomCategories={settings.roomCategories}
                     reminderDaysBefore={settings.reminderDaysBefore}
                     searchQuery={globalSearchQuery}
                     searchField={searchField}

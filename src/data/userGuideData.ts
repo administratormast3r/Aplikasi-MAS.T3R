@@ -314,7 +314,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 4',
     title: 'Manajemen Aset, Input Cepat, Catat Servis, Edit Massal & Impor Auto-Prefix',
     summary:
-      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal lengkap (termasuk Kategori Aset Baru, lokasi, kondisi, harga, jadwal servis), foto kamera otomatis terkompresi, & Impor Excel Rupiah dengan deteksi konflik kode.',
+      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), filter berjenjang Kategori Ruangan, Ruangan & Kategori Aset, Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal lengkap (termasuk Kategori Aset Baru, lokasi, kondisi, harga, jadwal servis), foto kamera otomatis terkompresi, & Impor Excel Rupiah dengan deteksi konflik kode.',
     accentColor: 'indigo',
     steps: [
       {
@@ -340,7 +340,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Filter Berlapis, Pencarian Global & Edit Massal (Kategori, Lokasi, Kondisi, Harga & Jadwal)',
         description:
-          'Saring daftar aset berdasarkan Ruangan, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Kategori Aset Baru (termasuk pilihan "+ Ketik kategori baru..." yang otomatis tersimpan ke Pengaturan), Lokasi Ruangan, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
+          'Saring daftar aset berdasarkan Kategori Ruangan, Ruangan, Kategori Aset, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Kategori Aset Baru (termasuk pilihan "+ Ketik kategori baru..." yang otomatis tersimpan ke Pengaturan), Lokasi Ruangan, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
       },
       {
         title: 'Impor Batch Excel (.xlsx) dengan Deteksi Konflik Penomoran & Prefix Baru Otomatis',
@@ -545,7 +545,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 10',
     title: 'Manajemen Pengguna (RBAC), Nomor WhatsApp, Profil Pribadi & Hapus Akun',
     summary:
-      'Mengelola akun pengguna sekolah dengan 4 peran RBAC, menjaga angka 0 pada Nomor WhatsApp, menyetujui akun Pending, membatasi hak reset password (Admin & WKS), menghapus akun 1-klik, dan mengatur Profil Pribadi.',
+      'Mengelola akun pengguna sekolah dengan 4 peran RBAC, menjaga angka 0 pada Nomor WhatsApp, menyetujui akun Pending, membatasi hak reset password (Admin & WKS), menghapus akun 1-klik, mengatur Profil Pribadi, serta konfirmasi Keluar Akun & keluar aplikasi di handphone.',
     accentColor: 'fuchsia',
     steps: [
       {
@@ -569,13 +569,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Demi keamanan, tombol "Reset Password" untuk mengganti kata sandi milik akun pengguna lain hanya tersedia bagi role Admin dan Wakil Kepala Sekolah (WKS) lengkap dengan verifikasi kecocokan password baru. Petugas Sarpras dan Kepala Sekolah hanya dapat mengubah password miliknya sendiri.',
       },
       {
-        title: 'Menu Ikon Pengguna: Edit Profil, Nomor WhatsApp & Ubah Password Pribadi',
+        title: 'Menu Ikon Pengguna, Ubah Password & Konfirmasi Keluar Akun di Handphone',
         description:
-          'Klik ikon Pengguna di pojok kanan atas bilah aplikasi lalu buka "Profil Pengguna" untuk memperbarui Nama Lengkap, Email, dan Nomor WhatsApp pribadi (lengkap dengan tombol "Buka Chat WA"), atau klik "Ubah Password" untuk mengganti sandi Anda sendiri. Email dan Nomor WA profil ini otomatis dicantumkan sebagai identitas pengirim saat mengirim laporan dari menu Laporan.',
+          'Klik ikon Pengguna di pojok kanan atas bilah aplikasi lalu buka "Profil Pengguna" untuk memperbarui Nama Lengkap, Email, dan Nomor WhatsApp pribadi (lengkap dengan tombol "Buka Chat WA"), atau klik "Ubah Password" untuk mengganti sandi Anda sendiri. Email dan Nomor WA profil ini otomatis dicantumkan sebagai identitas pengirim saat mengirim laporan. Khusus di handphone / PWA / Android APK, menekan tombol "Keluar Akun" akan menampilkan dialog konfirmasi "Keluar dari Akun?" terlebih dahulu (sebagaimana menekan tombol Kembali perangkat menampilkan konfirmasi "Keluar dari Aplikasi?") agar sesi tidak terputus tanpa sengaja.',
       },
     ],
     tips: [
       'Selalu pastikan minimal ada 1 akun Admin aktif agar sekolah tidak kehilangan akses pengelolaan peran pengguna.',
+      'Di handphone / APK Android, dialog konfirmasi saat menekan "Keluar Akun" maupun tombol Kembali (Back) membantu mencegah keluar akun atau menutup aplikasi akibat sentuhan tidak sengaja.',
     ],
   },
   {

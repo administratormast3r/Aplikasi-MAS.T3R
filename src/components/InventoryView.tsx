@@ -98,6 +98,7 @@ interface InventoryViewProps {
   items: InventoryItem[];
   locations: LocationRoom[];
   itemCategories?: string[];
+  roomCategories?: string[];
   reminderDaysBefore: number;
   searchQuery: string;
   searchField: SearchFilterField;
@@ -144,6 +145,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   items,
   locations,
   itemCategories = [],
+  roomCategories = [],
   reminderDaysBefore,
   searchQuery,
   searchField,
@@ -184,6 +186,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     onMaintenanceFilterChange?.(next);
   };
 
+  const [roomCategoryFilter, setRoomCategoryFilter] = useState<string>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [acquiredDateFilter, setAcquiredDateFilter] = useState<string>('ALL');
   const [priceFilter, setPriceFilter] = useState<string>('ALL');
@@ -233,6 +236,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     [locations]
   );
 
+  const availableRoomCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const cat of roomCategories) {
+      if (cat && !counts.has(cat)) counts.set(cat, 0);
+    }
+    for (const loc of locations) {
+      if (loc.category) {
+        counts.set(loc.category, (counts.get(loc.category) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+  }, [roomCategories, locations]);
+
+  const filteredLocationsForSelect = useMemo(() => {
+    if (roomCategoryFilter === 'ALL') return locations;
+    return locations.filter((loc) => loc.category === roomCategoryFilter);
+  }, [locations, roomCategoryFilter]);
+
   const availableCategories = useMemo(() => {
     const counts = new Map<string, number>();
     for (const cat of itemCategories) {
@@ -248,6 +269,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const baseFilteredItems = useMemo(() => {
     return items.filter((item) => {
+      if (roomCategoryFilter !== 'ALL') {
+        const room = locationMap.get(item.locationId);
+        if (!room || room.category !== roomCategoryFilter) {
+          return false;
+        }
+      }
+
       if (roomFilterId !== 'ALL' && item.locationId !== roomFilterId) {
         return false;
       }
@@ -293,6 +321,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     locationMap,
     searchQuery,
     searchField,
+    roomCategoryFilter,
     roomFilterId,
     categoryFilter,
     acquiredDateFilter,
@@ -426,6 +455,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   }, [
     searchQuery,
     searchField,
+    roomCategoryFilter,
     roomFilterId,
     categoryFilter,
     acquiredDateFilter,
@@ -785,8 +815,35 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </div>
 
-        {/* Location, Category & Sort Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Room Category, Location, Asset Category & Sort Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <select
+              value={roomCategoryFilter}
+              onChange={(e) => {
+                const nextCat = e.target.value;
+                setRoomCategoryFilter(nextCat);
+                if (nextCat !== 'ALL' && roomFilterId !== 'ALL') {
+                  const selectedRoom = locationMap.get(roomFilterId);
+                  if (!selectedRoom || selectedRoom.category !== nextCat) {
+                    onRoomFilterChange('ALL');
+                  }
+                }
+              }}
+              aria-label="Filter berdasarkan kategori ruangan"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
+            >
+              <option value="ALL">
+                Semua Kategori Ruangan ({availableRoomCategories.length})
+              </option>
+              {availableRoomCategories.map((cat) => (
+                <option key={cat.name} value={cat.name}>
+                  {cat.name} ({cat.count} ruang)
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div>
             <select
               value={roomFilterId}
@@ -794,8 +851,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               aria-label="Filter berdasarkan ruangan"
               className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
-              <option value="ALL">Semua Ruangan ({locations.length})</option>
-              {locations.map((loc) => (
+              <option value="ALL">
+                {roomCategoryFilter === 'ALL'
+                  ? `Semua Ruangan (${locations.length})`
+                  : `Semua Ruangan Kategori Ini (${filteredLocationsForSelect.length})`}
+              </option>
+              {filteredLocationsForSelect.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name} ({loc.code})
                 </option>
@@ -810,7 +871,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               aria-label="Filter berdasarkan kategori aset"
               className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
             >
-              <option value="ALL">Semua Kategori ({availableCategories.length})</option>
+              <option value="ALL">Semua Kategori Aset ({availableCategories.length})</option>
               {availableCategories.map((cat) => (
                 <option key={cat.name} value={cat.name}>
                   {cat.name} ({cat.count})

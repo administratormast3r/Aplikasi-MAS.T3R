@@ -42,6 +42,11 @@ import {
   pushDatabaseViaAppsScript,
 } from '../lib/appsScriptTemplate';
 import {
+  isExternalShortOrHttpUrl,
+  resolveAppsScriptInput,
+  resolveSpreadsheetInput,
+} from '../lib/shortLink';
+import {
   downloadDatabaseSpreadsheetTemplateExcel,
   exportDatabaseSpreadsheetExcel,
 } from '../lib/excelImportExport';
@@ -195,76 +200,136 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   const handleLinkEditUrl = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    const id = extractSpreadsheetId(editLinkInput);
-    if (!id || id.length < 10) {
+    if (!editLinkInput.trim()) {
       setErrorMsg(
-        'Tempel link edit Google Spreadsheet yang valid (contoh: https://docs.google.com/spreadsheets/d/.../edit).'
+        'Tempel link Google Spreadsheet atau short link yang valid (contoh: https://docs.google.com/spreadsheets/d/.../edit atau s.id/...).'
       );
       return;
     }
 
-    const scriptClean = appsScriptUrlInput.trim() || null;
-    if (scriptClean && !isValidAppsScriptUrl(scriptClean)) {
-      setErrorMsg(
-        'URL Google Apps Script tidak valid. Harus diawali https://script.google.com/...'
-      );
-      return;
-    }
+    setBusyAction(true);
+    try {
+      const resolvedSheet = await resolveSpreadsheetInput(editLinkInput);
+      const id = resolvedSheet.spreadsheetId;
+      if (!id || id.length < 10) {
+        setErrorMsg(
+          'Tempel link edit Google Spreadsheet yang valid (contoh: https://docs.google.com/spreadsheets/d/.../edit atau s.id/...).'
+        );
+        return;
+      }
 
-    await onApplyDriveSyncResult({
-      spreadsheetId: id,
-      spreadsheetTitle:
-        settings.spreadsheetTitle || `Google Spreadsheet (${id.slice(0, 10)}...)`,
-      appsScriptUrl: scriptClean,
-      driveFolderId: settings.driveFolderId,
-    });
-    onRecordActivity?.({
-      category: 'sync',
-      action: 'Simpan Link Spreadsheet',
-      targetType: 'Spreadsheet',
-      targetId: id,
-      targetName: settings.spreadsheetTitle || id,
-      details: `Menyimpan tautan Google Spreadsheet (${id}).`,
-    });
-    const msg =
-      autoSyncMinutes > 0
-        ? `Link Google Spreadsheet berhasil disimpan! Auto-kirim otomatis setiap ${autoSyncMinutes} menit aktif selama terhubung.`
-        : 'Link Google Spreadsheet berhasil disimpan! (Mode kirim manual aktif — Anda dapat mengatur interval kapan saja).';
-    setSuccessMsg(msg);
-    onNotify?.(msg, 'success');
+      let scriptClean: string | null = null;
+      if (appsScriptUrlInput.trim()) {
+        const resolvedScript = await resolveAppsScriptInput(appsScriptUrlInput);
+        scriptClean = resolvedScript.appsScriptUrl || null;
+        if (resolvedScript.wasShortLink && scriptClean) {
+          setAppsScriptUrlInput(scriptClean);
+        }
+      }
+
+      if (resolvedSheet.resolvedUrl) {
+        setEditLinkInput(`https://docs.google.com/spreadsheets/d/${id}/edit`);
+      }
+
+      await onApplyDriveSyncResult({
+        spreadsheetId: id,
+        spreadsheetTitle:
+          settings.spreadsheetTitle || `Google Spreadsheet (${id.slice(0, 10)}...)`,
+        appsScriptUrl: scriptClean,
+        driveFolderId: settings.driveFolderId,
+      });
+      onRecordActivity?.({
+        category: 'sync',
+        action: 'Simpan Link Spreadsheet',
+        targetType: 'Spreadsheet',
+        targetId: id,
+        targetName: settings.spreadsheetTitle || id,
+        details: resolvedSheet.resolvedUrl
+          ? `Menyimpan tautan Google Spreadsheet (${id}) dari short link.`
+          : `Menyimpan tautan Google Spreadsheet (${id}).`,
+      });
+      const resolvedNote = resolvedSheet.resolvedUrl ? ' (short link berhasil diurai)' : '';
+      const msg =
+        autoSyncMinutes > 0
+          ? `Link Google Spreadsheet berhasil disimpan${resolvedNote}! Auto-kirim otomatis setiap ${autoSyncMinutes} menit aktif selama terhubung.`
+          : `Link Google Spreadsheet berhasil disimpan${resolvedNote}! (Mode kirim manual aktif — Anda dapat mengatur interval kapan saja).`;
+      setSuccessMsg(msg);
+      onNotify?.(msg, 'success');
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan link Google Spreadsheet.';
+      setErrorMsg(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setBusyAction(false);
+    }
   };
 
   const handleSaveAppsScriptUrl = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    const cleaned = appsScriptUrlInput.trim() || null;
-    if (cleaned && !isValidAppsScriptUrl(cleaned)) {
-      setErrorMsg(
-        'URL Apps Script tidak valid. Harus berupa https://script.google.com/macros/s/.../exec'
-      );
-      return;
+    setBusyAction(true);
+    try {
+      const rawScript = appsScriptUrlInput.trim();
+      let cleaned: string | null = null;
+      let wasShortScript = false;
+      if (rawScript) {
+        const resolvedScript = await resolveAppsScriptInput(rawScript);
+        cleaned = resolvedScript.appsScriptUrl || null;
+        wasShortScript = resolvedScript.wasShortLink;
+        if (wasShortScript && cleaned) {
+          setAppsScriptUrlInput(cleaned);
+        }
+      }
+
+      let effectiveId = settings.spreadsheetId || null;
+      if (editLinkInput.trim()) {
+        const resolvedSheet = await resolveSpreadsheetInput(editLinkInput);
+        if (resolvedSheet.spreadsheetId) {
+          effectiveId = resolvedSheet.spreadsheetId;
+          if (resolvedSheet.resolvedUrl) {
+            setEditLinkInput(
+              `https://docs.google.com/spreadsheets/d/${effectiveId}/edit`
+            );
+          }
+        }
+      }
+
+      await onApplyDriveSyncResult({
+        spreadsheetId: effectiveId,
+        spreadsheetTitle: settings.spreadsheetTitle,
+        appsScriptUrl: cleaned,
+        driveFolderId: settings.driveFolderId,
+      });
+      onRecordActivity?.({
+        category: 'sync',
+        action: cleaned ? 'Simpan URL Apps Script' : 'Hapus URL Apps Script',
+        targetType: 'Apps Script',
+        details: cleaned
+          ? wasShortScript
+            ? 'Menyimpan URL Google Apps Script Web App v3.0 dari short link.'
+            : 'Menyimpan URL Google Apps Script Web App v3.0.'
+          : 'Menghapus URL Google Apps Script Web App.',
+      });
+      const msg = cleaned
+        ? wasShortScript
+          ? 'Short link berhasil diurai & URL Google Apps Script Web App tersimpan!'
+          : 'URL Google Apps Script Web App berhasil disimpan!'
+        : 'URL Google Apps Script dihapus.';
+      setSuccessMsg(msg);
+      onNotify?.(msg, 'success');
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'URL Apps Script atau short link tidak valid.';
+      setErrorMsg(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setBusyAction(false);
     }
-    const effectiveId =
-      extractSpreadsheetId(editLinkInput) || settings.spreadsheetId || null;
-    await onApplyDriveSyncResult({
-      spreadsheetId: effectiveId,
-      spreadsheetTitle: settings.spreadsheetTitle,
-      appsScriptUrl: cleaned,
-      driveFolderId: settings.driveFolderId,
-    });
-    onRecordActivity?.({
-      category: 'sync',
-      action: cleaned ? 'Simpan URL Apps Script' : 'Hapus URL Apps Script',
-      targetType: 'Apps Script',
-      details: cleaned
-        ? 'Menyimpan URL Google Apps Script Web App v3.0.'
-        : 'Menghapus URL Google Apps Script Web App.',
-    });
-    const msg = cleaned
-      ? 'URL Google Apps Script Web App berhasil disimpan!'
-      : 'URL Google Apps Script dihapus.';
-    setSuccessMsg(msg);
-    onNotify?.(msg, 'success');
   };
 
   const formatIntervalLabel = (mins: number): string => {
@@ -347,7 +412,16 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   };
 
   const handleTestConnection = async () => {
-    if (!settings.spreadsheetId && !hasValidScript) return;
+    const rawScriptInput = appsScriptUrlInput.trim();
+    const rawSheetInput = editLinkInput.trim();
+    if (
+      !settings.spreadsheetId &&
+      !hasValidScript &&
+      !rawScriptInput &&
+      !rawSheetInput
+    ) {
+      return;
+    }
     setBusyAction(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -358,12 +432,32 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
       second: '2-digit',
     });
     try {
-      const scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
+      let scriptUrl = rawScriptInput || settings.appsScriptUrl || '';
+      if (scriptUrl && !isValidAppsScriptUrl(scriptUrl)) {
+        const resolvedScript = await resolveAppsScriptInput(scriptUrl);
+        scriptUrl = resolvedScript.appsScriptUrl;
+        if (resolvedScript.wasShortLink && scriptUrl) {
+          setAppsScriptUrlInput(scriptUrl);
+        }
+      }
+      let targetSheetId = settings.spreadsheetId || '';
+      if (rawSheetInput && isExternalShortOrHttpUrl(rawSheetInput)) {
+        const resolvedSheet = await resolveSpreadsheetInput(rawSheetInput);
+        if (resolvedSheet.spreadsheetId) {
+          targetSheetId = resolvedSheet.spreadsheetId;
+          setEditLinkInput(
+            `https://docs.google.com/spreadsheets/d/${targetSheetId}/edit`
+          );
+        }
+      } else if (rawSheetInput) {
+        targetSheetId = extractSpreadsheetId(rawSheetInput) || targetSheetId;
+      }
+
       if (isValidAppsScriptUrl(scriptUrl)) {
         const res = await pullDatabaseViaAppsScript(
           scriptUrl,
           items,
-          settings.spreadsheetId
+          targetSheetId || null
         );
         const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v3.0)';
         const isVersionOlderThan30 = (raw?: string): boolean => {
@@ -381,8 +475,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         }
         setConnectionCheckResult({ ok: !isOutdated, message: msg, checkedAt });
         onNotify?.(msg, isOutdated ? 'error' : 'success');
-      } else if (settings.spreadsheetId) {
-        const res = await readPublicSpreadsheetById(settings.spreadsheetId, items);
+      } else if (targetSheetId) {
+        const res = await readPublicSpreadsheetById(targetSheetId, items);
         const msg = `Koneksi ke Google Spreadsheet aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna, ${res.activityLogs.length} log aktivitas.`;
         setConnectionCheckResult({ ok: true, message: msg, checkedAt });
         onNotify?.(msg, 'success');
@@ -402,20 +496,39 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
   const handlePushToSpreadsheet = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
-    const scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
-    const hasScript = isValidAppsScriptUrl(scriptUrl);
-    const effectiveSpreadsheetId =
-      extractSpreadsheetId(editLinkInput) || settings.spreadsheetId || null;
-
-    if (!effectiveSpreadsheetId && !hasScript) {
-      setErrorMsg(
-        'Tempel Link Google Spreadsheet atau URL Google Apps Script terlebih dahulu sebelum mengirim data.'
-      );
-      return;
-    }
+    const rawScriptInput = appsScriptUrlInput.trim();
+    const rawSheetInput = editLinkInput.trim();
 
     setBusyAction(true);
     try {
+      let scriptUrl = rawScriptInput || settings.appsScriptUrl || '';
+      if (scriptUrl && !isValidAppsScriptUrl(scriptUrl)) {
+        const resolvedScript = await resolveAppsScriptInput(scriptUrl);
+        scriptUrl = resolvedScript.appsScriptUrl;
+        if (resolvedScript.wasShortLink && scriptUrl) {
+          setAppsScriptUrlInput(scriptUrl);
+        }
+      }
+      const hasScript = isValidAppsScriptUrl(scriptUrl);
+
+      let effectiveSpreadsheetId = settings.spreadsheetId || null;
+      if (rawSheetInput) {
+        const resolvedSheet = await resolveSpreadsheetInput(rawSheetInput);
+        effectiveSpreadsheetId = resolvedSheet.spreadsheetId || effectiveSpreadsheetId;
+        if (resolvedSheet.resolvedUrl && effectiveSpreadsheetId) {
+          setEditLinkInput(
+            `https://docs.google.com/spreadsheets/d/${effectiveSpreadsheetId}/edit`
+          );
+        }
+      }
+
+      if (!effectiveSpreadsheetId && !hasScript) {
+        setErrorMsg(
+          'Tempel Link Google Spreadsheet, short link (seperti s.id/...), atau URL Google Apps Script terlebih dahulu sebelum mengirim data.'
+        );
+        return;
+      }
+
       const effectiveSettings: AppSettings = {
         ...settings,
         spreadsheetId: effectiveSpreadsheetId,
@@ -615,7 +728,14 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
     setBusyAction(true);
     setErrorMsg(null);
     try {
-      const scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
+      let scriptUrl = appsScriptUrlInput.trim() || settings.appsScriptUrl || '';
+      if (scriptUrl && !isValidAppsScriptUrl(scriptUrl)) {
+        const resolvedScript = await resolveAppsScriptInput(scriptUrl);
+        scriptUrl = resolvedScript.appsScriptUrl;
+        if (resolvedScript.wasShortLink && scriptUrl) {
+          setAppsScriptUrlInput(scriptUrl);
+        }
+      }
       let downloadedPhotoCount = 0;
       let photoPullUnsupported = false;
 
@@ -922,21 +1042,25 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
 
           <div className="flex flex-col sm:flex-row gap-2">
             <input
-              type="url"
+              type="text"
               value={editLinkInput}
               onChange={(e) => setEditLinkInput(e.target.value)}
-              placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+              placeholder="https://docs.google.com/spreadsheets/d/.../edit atau s.id/..."
               className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
             <button
               type="button"
+              disabled={busyAction}
               onClick={handleLinkEditUrl}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-4 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap disabled:opacity-60"
             >
               <Link2 className="h-4 w-4" />
-              <span>Simpan Link</span>
+              <span>{busyAction ? 'Memproses...' : 'Simpan Link'}</span>
             </button>
           </div>
+          <p className="text-[11px] text-slate-500">
+            Mendukung link lengkap Google Sheets, ID Spreadsheet, maupun short link seperti <code>s.id/...</code> atau <code>bit.ly/...</code>.
+          </p>
         </div>
 
         {/* Apps Script Web App URL */}
@@ -961,20 +1085,24 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
 
           <div className="flex flex-col sm:flex-row gap-2">
             <input
-              type="url"
+              type="text"
               value={appsScriptUrlInput}
               onChange={(e) => setAppsScriptUrlInput(e.target.value)}
-              placeholder="https://script.google.com/macros/s/.../exec"
+              placeholder="https://script.google.com/macros/s/.../exec atau s.id/..."
               className="min-h-[42px] flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
             <button
               type="button"
+              disabled={busyAction}
               onClick={handleSaveAppsScriptUrl}
-              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap disabled:opacity-60"
             >
-              <span>Simpan URL Script</span>
+              <span>{busyAction ? 'Memproses...' : 'Simpan URL Script'}</span>
             </button>
           </div>
+          <p className="text-[11px] text-slate-500">
+            Mendukung URL <code>script.google.com/macros/s/.../exec</code> maupun short link seperti <code>s.id/...</code> atau <code>bit.ly/...</code>.
+          </p>
 
           {showScriptGuide && (
             <div className="rounded-xl border border-blue-200 bg-white p-4 space-y-3">

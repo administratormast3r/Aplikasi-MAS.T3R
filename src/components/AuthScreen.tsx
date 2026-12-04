@@ -33,6 +33,10 @@ import {
   isValidAppsScriptUrl,
 } from '../lib/appsScriptTemplate';
 import {
+  resolveAppsScriptInput,
+  resolveSpreadsheetInput,
+} from '../lib/shortLink';
+import {
   clearStoredWaGatewayConfig,
   getStoredWaGatewayConfig,
   isValidGatewayUrl,
@@ -294,26 +298,41 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setErrorMsg(null);
     setInfoMsg(null);
 
-    const parsedId = sheetLinkInput.trim()
-      ? extractSpreadsheetId(sheetLinkInput)
-      : null;
-    const cleanScript = appsScriptInput.trim() || null;
+    const rawSheet = sheetLinkInput.trim();
+    const rawScript = appsScriptInput.trim();
 
-    if (!parsedId && !cleanScript) {
+    if (!rawSheet && !rawScript) {
       setErrorMsg(
-        'Masukkan link Google Spreadsheet atau URL Google Apps Script Web App.'
-      );
-      return;
-    }
-    if (cleanScript && !isValidAppsScriptUrl(cleanScript)) {
-      setErrorMsg(
-        'URL Apps Script tidak valid. Harus diawali https://script.google.com/...'
+        'Masukkan link Google Spreadsheet, short link (seperti s.id/...), atau URL Google Apps Script Web App.'
       );
       return;
     }
 
     setBusy(true);
     try {
+      let parsedId: string | null = null;
+      if (rawSheet) {
+        const resolvedSheet = await resolveSpreadsheetInput(rawSheet);
+        parsedId = resolvedSheet.spreadsheetId || null;
+        if (!parsedId || parsedId.length < 10) {
+          throw new Error(
+            'Link Google Spreadsheet tidak valid. Tempel link Google Sheets, ID Spreadsheet, atau short link (mis. s.id/...).'
+          );
+        }
+        if (resolvedSheet.resolvedUrl) {
+          setSheetLinkInput(`https://docs.google.com/spreadsheets/d/${parsedId}/edit`);
+        }
+      }
+
+      let cleanScript: string | null = null;
+      if (rawScript) {
+        const resolvedScript = await resolveAppsScriptInput(rawScript);
+        cleanScript = resolvedScript.appsScriptUrl || null;
+        if (resolvedScript.wasShortLink && cleanScript) {
+          setAppsScriptInput(cleanScript);
+        }
+      }
+
       const result = await onConnectSpreadsheet({
         spreadsheetId: parsedId,
         appsScriptUrl: cleanScript,
@@ -984,19 +1003,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     Hubungkan Google Spreadsheet / AppSheet
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Tempel link Google Spreadsheet database sekolah dan URL Apps Script Web App untuk menarik tab <strong>Pengguna</strong>, pengaturan, dan seluruh data inventaris.
+                    Tempel link Google Spreadsheet / URL Apps Script atau short link (seperti <strong>s.id/...</strong>, <strong>bit.ly/...</strong>) agar mudah diingat untuk menarik tab <strong>Pengguna</strong>, pengaturan, dan seluruh data inventaris.
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Link Google Spreadsheet *
+                    Link Google Spreadsheet / Short Link *
                   </label>
                   <input
                     type="text"
                     value={sheetLinkInput}
                     onChange={(e) => setSheetLinkInput(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+                    placeholder="https://docs.google.com/spreadsheets/d/.../edit atau s.id/..."
                     className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                   />
                 </div>
@@ -1004,14 +1023,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {autoSyncMinutes > 0
-                      ? `URL Google Apps Script Web App (Auto-Save ${autoSyncMinutes} Menit)`
-                      : 'URL Google Apps Script Web App (Mode Simpan Manual)'}
+                      ? `URL Google Apps Script Web App / Short Link (Auto-Save ${autoSyncMinutes} Menit)`
+                      : 'URL Google Apps Script Web App / Short Link (Mode Simpan Manual)'}
                   </label>
                   <input
-                    type="url"
+                    type="text"
                     value={appsScriptInput}
                     onChange={(e) => setAppsScriptInput(e.target.value)}
-                    placeholder="https://script.google.com/macros/s/.../exec"
+                    placeholder="https://script.google.com/macros/s/.../exec atau s.id/..."
                     className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none"
                   />
                 </div>

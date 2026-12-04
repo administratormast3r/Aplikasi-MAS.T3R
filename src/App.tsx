@@ -211,6 +211,34 @@ function loadPersistedNavState(): PersistedNavState {
   }
 }
 
+function isMobileDeviceOrApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  const w = window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string };
+    cordova?: unknown;
+  };
+  if (w.Capacitor?.isNativePlatform?.()) return true;
+  const capPlatform = w.Capacitor?.getPlatform?.();
+  if (capPlatform === 'android' || capPlatform === 'ios') return true;
+  if (typeof w.cordova !== 'undefined') return true;
+  if (
+    window.matchMedia?.('(display-mode: standalone)').matches &&
+    window.matchMedia?.('(pointer: coarse)').matches
+  ) {
+    return true;
+  }
+  if (window.matchMedia?.('(max-width: 1023px)').matches) return true;
+  if (window.matchMedia?.('(pointer: coarse)').matches) return true;
+  if (
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function dedupeUsersByUid(list: StoredUserRecord[]): StoredUserRecord[] {
   const map = new Map<string, StoredUserRecord>();
   for (const user of list) {
@@ -498,6 +526,8 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [confirmPullSheets, setConfirmPullSheets] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState | null>(null);
+  const [confirmExitAppOpen, setConfirmExitAppOpen] = useState(false);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const [settingsMenuOpen, setSettingsMenuOpen] = useState<boolean>(() =>
@@ -540,6 +570,9 @@ export default function App() {
   });
 
   const autoSyncBusyRef = useRef(false);
+  const allowBrowserExitRef = useRef(false);
+  const exitGuardTimeoutRef = useRef<number | null>(null);
+  const backPressHandlerRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     setSignatureDraft(settings.reportSignatures);
@@ -830,7 +863,7 @@ export default function App() {
       };
       window.localStorage.setItem(NAV_STATE_KEY, JSON.stringify(next));
       if (window.location.hash !== `#${activeTab}`) {
-        window.history.replaceState(null, '', `#${activeTab}`);
+        window.history.replaceState(window.history.state, '', `#${activeTab}`);
       }
     } catch {
       // Ignore storage/history errors
@@ -1837,6 +1870,8 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setConfirmLogoutOpen(false);
+    setConfirmExitAppOpen(false);
     if (userProfile) {
       recordActivity(
         {
@@ -1856,7 +1891,7 @@ export default function App() {
     setUserMenuOpen(false);
     try {
       window.localStorage.removeItem(NAV_STATE_KEY);
-      window.history.replaceState(null, '', '#home');
+      window.history.replaceState(window.history.state, '', '#home');
     } catch {
       // Ignore storage error
     }
@@ -1866,6 +1901,72 @@ export default function App() {
     setMaintenanceFilter('ALL');
     setGlobalSearchQuery('');
     showToast('Anda telah keluar dari akun.');
+  };
+
+  const handleRequestLogout = () => {
+    setUserMenuOpen(false);
+    setTopSettingsMenuOpen(false);
+    setMobileMenuOpen(false);
+    if (isMobileDeviceOrApp() || hasPendingSync) {
+      setConfirmLogoutOpen(true);
+      return;
+    }
+    handleLogout();
+  };
+
+  const handleConfirmExitApp = () => {
+    const w = window as unknown as {
+      Capacitor?: { Plugins?: { App?: { exitApp?: () => void } } };
+    };
+    const nav = navigator as unknown as {
+      app?: { exitApp?: () => void };
+    };
+    if (typeof w.Capacitor?.Plugins?.App?.exitApp === 'function') {
+      setConfirmExitAppOpen(false);
+      w.Capacitor.Plugins.App.exitApp();
+      return;
+    }
+    if (typeof nav.app?.exitApp === 'function') {
+      setConfirmExitAppOpen(false);
+      nav.app.exitApp();
+      return;
+    }
+    allowBrowserExitRef.current = true;
+    setConfirmExitAppOpen(false);
+    if (exitGuardTimeoutRef.current !== null) {
+      window.clearTimeout(exitGuardTimeoutRef.current);
+      exitGuardTimeoutRef.current = null;
+    }
+    try {
+      if (window.history.state?.mast3rExitGuard) {
+        window.history.back();
+      }
+      window.close();
+    } catch {
+      // Ignore navigation/close restrictions
+    }
+    window.setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+        showToast(
+          'Tekan tombol Kembali perangkat Anda sekali lagi untuk menutup aplikasi.',
+          'info'
+        );
+      }
+    }, 350);
+    exitGuardTimeoutRef.current = window.setTimeout(() => {
+      allowBrowserExitRef.current = false;
+      if (isMobileDeviceOrApp() && !window.history.state?.mast3rExitGuard) {
+        try {
+          window.history.pushState(
+            { ...(window.history.state || {}), mast3rExitGuard: true },
+            '',
+            window.location.href
+          );
+        } catch {
+          // Ignore history error
+        }
+      }
+    }, 3500);
   };
 
   // ==================== USER MANAGEMENT HANDLERS ====================
@@ -2328,6 +2429,7 @@ export default function App() {
     itemIds: string[],
     updates: {
       locationId?: string;
+      category?: string;
       condition?: InventoryItem['condition'];
       brandModel?: string;
       unitPrice?: number;
@@ -2349,6 +2451,8 @@ export default function App() {
           ...item,
           locationId:
             updates.locationId !== undefined ? updates.locationId : item.locationId,
+          category:
+            updates.category !== undefined ? updates.category : item.category,
           condition:
             updates.condition !== undefined ? updates.condition : item.condition,
           brandModel:
@@ -2385,6 +2489,25 @@ export default function App() {
       if (updatedDetail) setDetailItem(updatedDetail);
     }
 
+    if (updates.category) {
+      const baseSettings = latestSyncRef.current.settings;
+      const currentCats = baseSettings.itemCategories ?? [];
+      if (
+        !currentCats.some(
+          (c) => c.toLowerCase() === updates.category!.toLowerCase()
+        )
+      ) {
+        const nextSettings: AppSettings = {
+          ...baseSettings,
+          itemCategories: [...currentCats, updates.category],
+          updatedAt: nowIso,
+        };
+        await saveSettingsDB(nextSettings);
+        latestSyncRef.current.settings = nextSettings;
+        setSettings(nextSettings);
+      }
+    }
+
     markDirtyOrPush();
     const changedParts: string[] = [];
     if (updates.locationId !== undefined) {
@@ -2392,6 +2515,9 @@ export default function App() {
         ? locationMap.get(updates.locationId)?.name ?? 'Lokasi baru'
         : 'Tanpa Ruangan';
       changedParts.push(`lokasi → ${roomName}`);
+    }
+    if (updates.category !== undefined) {
+      changedParts.push(`kategori → ${updates.category}`);
     }
     if (updates.condition !== undefined) {
       changedParts.push(`kondisi → ${updates.condition}`);
@@ -3855,6 +3981,204 @@ export default function App() {
     window.location.reload();
   }, []);
 
+  useEffect(() => {
+    backPressHandlerRef.current = () => {
+      if (confirmExitAppOpen) {
+        setConfirmExitAppOpen(false);
+        return;
+      }
+      if (confirmLogoutOpen) {
+        setConfirmLogoutOpen(false);
+        return;
+      }
+      if (confirmDelete) {
+        setConfirmDelete(null);
+        return;
+      }
+      if (confirmPullSheets) {
+        setConfirmPullSheets(false);
+        return;
+      }
+      if (changePasswordOpen) {
+        setChangePasswordOpen(false);
+        return;
+      }
+      if (userProfileOpen) {
+        setUserProfileOpen(false);
+        return;
+      }
+      if (userMenuOpen) {
+        setUserMenuOpen(false);
+        return;
+      }
+      if (topSettingsMenuOpen) {
+        setTopSettingsMenuOpen(false);
+        return;
+      }
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (notifOpen) {
+        setNotifOpen(false);
+        return;
+      }
+      if (qrScannerOpen) {
+        setQrScannerOpen(false);
+        return;
+      }
+      if (qrModal) {
+        setQrModal(null);
+        return;
+      }
+      if (batchQrState.open) {
+        setBatchQrState((prev) => ({ ...prev, open: false }));
+        return;
+      }
+      if (checklistModalState.open) {
+        setChecklistModalState((prev) => ({ ...prev, open: false }));
+        return;
+      }
+      if (itemFormOpen) {
+        setItemFormOpen(false);
+        setEditingItem(null);
+        setCopyItem(null);
+        return;
+      }
+      if (roomFormOpen) {
+        setRoomFormOpen(false);
+        setEditingRoom(null);
+        setCopyRoom(null);
+        return;
+      }
+      if (fastInputOpen) {
+        setFastInputOpen(false);
+        setFastInputRoom(null);
+        return;
+      }
+      if (detailItem) {
+        setDetailItem(null);
+        return;
+      }
+      if (
+        isAuthenticatedActive &&
+        userProfile &&
+        activeTab !== 'home' &&
+        perms.allowedTabs.includes('home')
+      ) {
+        setActiveTab('home');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      setConfirmExitAppOpen(true);
+    };
+  }, [
+    confirmExitAppOpen,
+    confirmLogoutOpen,
+    confirmDelete,
+    confirmPullSheets,
+    changePasswordOpen,
+    userProfileOpen,
+    userMenuOpen,
+    topSettingsMenuOpen,
+    mobileMenuOpen,
+    notifOpen,
+    qrScannerOpen,
+    qrModal,
+    batchQrState.open,
+    checklistModalState.open,
+    itemFormOpen,
+    roomFormOpen,
+    fastInputOpen,
+    detailItem,
+    isAuthenticatedActive,
+    userProfile,
+    activeTab,
+    perms.allowedTabs,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const armExitGuard = () => {
+      if (allowBrowserExitRef.current || !isMobileDeviceOrApp()) return;
+      try {
+        if (!window.history.state?.mast3rExitGuard) {
+          window.history.pushState(
+            { ...(window.history.state || {}), mast3rExitGuard: true },
+            '',
+            window.location.href
+          );
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    };
+
+    armExitGuard();
+
+    const handlePopState = () => {
+      if (allowBrowserExitRef.current || !isMobileDeviceOrApp()) return;
+      try {
+        window.history.pushState(
+          { ...(window.history.state || {}), mast3rExitGuard: true },
+          '',
+          window.location.href
+        );
+      } catch {
+        // Ignore history restrictions
+      }
+      backPressHandlerRef.current();
+    };
+
+    const handleCordovaBackButton = (event: Event) => {
+      event.preventDefault();
+      backPressHandlerRef.current();
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('resize', armExitGuard);
+    document.addEventListener('backbutton', handleCordovaBackButton);
+
+    let capListenerHandle: { remove?: () => Promise<void> | void } | null = null;
+    const w = window as unknown as {
+      Capacitor?: {
+        Plugins?: {
+          App?: {
+            addListener?: (
+              eventName: string,
+              cb: () => void
+            ) => Promise<{ remove?: () => void }> | { remove?: () => void };
+          };
+        };
+      };
+    };
+    const appPlugin = w.Capacitor?.Plugins?.App;
+    if (typeof appPlugin?.addListener === 'function') {
+      Promise.resolve(
+        appPlugin.addListener('backButton', () => {
+          backPressHandlerRef.current();
+        })
+      )
+        .then((handle) => {
+          if (handle) capListenerHandle = handle;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      if (exitGuardTimeoutRef.current !== null) {
+        window.clearTimeout(exitGuardTimeoutRef.current);
+      }
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('resize', armExitGuard);
+      document.removeEventListener('backbutton', handleCordovaBackButton);
+      if (capListenerHandle && typeof capListenerHandle.remove === 'function') {
+        Promise.resolve(capListenerHandle.remove()).catch(() => {});
+      }
+    };
+  }, []);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950 px-6">
@@ -3868,9 +4192,131 @@ export default function App() {
     );
   }
 
+  const exitAppModalNode = confirmExitAppOpen ? (
+    <div
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4 no-print"
+      onClick={() => setConfirmExitAppOpen(false)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="exit-app-modal-title"
+        className="w-full max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92dvh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0 border border-rose-200 dark:border-rose-800">
+              <LogOut className="h-5 w-5" />
+            </div>
+            <h3
+              id="exit-app-modal-title"
+              className="text-base font-bold text-slate-900 dark:text-slate-100"
+            >
+              Keluar dari Aplikasi?
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmExitAppOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Tutup konfirmasi keluar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Apakah Anda yakin ingin keluar dari aplikasi <strong>{settings.appName}</strong>?
+          {hasPendingSync
+            ? ' Masih ada perubahan data lokal yang belum dikirim ke Google Spreadsheet.'
+            : ' Data lokal Anda tetap tersimpan aman di perangkat.'}
+        </p>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setConfirmExitAppOpen(false)}
+            className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            Batal (Tetap di Aplikasi)
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmExitApp}
+            className="min-h-[44px] w-full sm:w-auto rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+          >
+            Ya, Keluar Aplikasi
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const logoutModalNode = confirmLogoutOpen ? (
+    <div
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4 no-print"
+      onClick={() => setConfirmLogoutOpen(false)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="logout-modal-title"
+        className="w-full max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[92dvh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 shrink-0 border border-amber-200 dark:border-amber-800">
+              <LogOut className="h-5 w-5" />
+            </div>
+            <h3
+              id="logout-modal-title"
+              className="text-base font-bold text-slate-900 dark:text-slate-100"
+            >
+              Keluar dari Akun?
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmLogoutOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Tutup konfirmasi keluar akun"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          Anda akan keluar dari sesi akun{' '}
+          <strong>{sessionUser?.displayName || sessionUser?.email || 'aktif'}</strong> dan
+          kembali ke halaman Login.
+          {hasPendingSync
+            ? ' Perhatian: terdapat perubahan lokal yang belum disinkronkan ke Google Spreadsheet.'
+            : ''}
+        </p>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setConfirmLogoutOpen(false)}
+            className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="min-h-[44px] w-full sm:w-auto rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
+          >
+            Ya, Keluar Akun
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (!isAuthenticatedActive || !userProfile) {
     return (
-      <PullToRefresh onRefresh={handlePullRefresh}>
+      <PullToRefresh onRefresh={handlePullRefresh} disabled={confirmExitAppOpen || confirmLogoutOpen}>
         <AuthScreen
           settings={settings}
           users={users}
@@ -3881,8 +4327,41 @@ export default function App() {
           onConnectSpreadsheet={handleConnectSpreadsheetFromAuth}
           onDisconnectSpreadsheet={handleDisconnectSpreadsheetFromAuth}
           onRefreshUsersFromSheet={handleRefreshUsersFromSheet}
-          onLogoutPending={handleLogout}
+          onLogoutPending={handleRequestLogout}
         />
+        {exitAppModalNode}
+        {logoutModalNode}
+        {toast && (
+          <div
+            role="status"
+            className={`no-print fixed top-4 inset-x-3 sm:inset-x-auto sm:right-4 z-[80] flex max-w-md mx-auto sm:mx-0 items-start justify-between gap-2.5 rounded-xl border bg-white dark:bg-slate-900 px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100 shadow-lg ${
+              toast.type === 'error'
+                ? 'border-rose-300 dark:border-rose-800'
+                : toast.type === 'info'
+                  ? 'border-sky-200 dark:border-sky-800'
+                  : 'border-emerald-200 dark:border-emerald-800'
+            }`}
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              {toast.type === 'error' ? (
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+              ) : toast.type === 'info' ? (
+                <Info className="h-4 w-4 shrink-0 text-sky-600 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+              )}
+              <span className="leading-relaxed break-words">{toast.msg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="shrink-0 rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Tutup notifikasi"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </PullToRefresh>
     );
   }
@@ -3905,6 +4384,8 @@ export default function App() {
     userMenuOpen ||
     topSettingsMenuOpen ||
     Boolean(confirmDelete) ||
+    confirmExitAppOpen ||
+    confirmLogoutOpen ||
     mobileMenuOpen;
 
   const isSheetConnected =
@@ -4330,7 +4811,7 @@ export default function App() {
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={handleLogout}
+                  onClick={handleRequestLogout}
                   className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/40 px-3 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 transition-colors"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
@@ -5465,6 +5946,9 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {exitAppModalNode}
+        {logoutModalNode}
 
         {/* Toast Feedback */}
         {toast && (

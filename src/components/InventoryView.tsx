@@ -121,6 +121,7 @@ interface InventoryViewProps {
     itemIds: string[],
     updates: {
       locationId?: string;
+      category?: string;
       condition?: ItemCondition;
       brandModel?: string;
       unitPrice?: number;
@@ -200,6 +201,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [bulkMode, setBulkMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkLocationId, setBulkLocationId] = useState<string>(UNCHANGED_VALUE);
+  const [bulkCategory, setBulkCategory] = useState<string>(UNCHANGED_VALUE);
+  const [bulkCustomCategory, setBulkCustomCategory] = useState('');
   const [bulkCondition, setBulkCondition] = useState<string>(UNCHANGED_VALUE);
   const [applyBulkBrand, setApplyBulkBrand] = useState(false);
   const [bulkBrandModel, setBulkBrandModel] = useState('');
@@ -483,6 +486,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const resetBulkFields = () => {
     setBulkLocationId(UNCHANGED_VALUE);
+    setBulkCategory(UNCHANGED_VALUE);
+    setBulkCustomCategory('');
     setBulkCondition(UNCHANGED_VALUE);
     setApplyBulkBrand(false);
     setBulkBrandModel('');
@@ -536,8 +541,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     });
   };
 
+  const resolvedBulkCategory =
+    bulkCategory === '__CUSTOM__'
+      ? bulkCustomCategory.trim()
+      : bulkCategory !== UNCHANGED_VALUE
+      ? bulkCategory
+      : '';
+
   const hasBulkChanges =
     bulkLocationId !== UNCHANGED_VALUE ||
+    Boolean(resolvedBulkCategory) ||
     bulkCondition !== UNCHANGED_VALUE ||
     applyBulkBrand ||
     applyBulkPrice ||
@@ -549,6 +562,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
     const updates: {
       locationId?: string;
+      category?: string;
       condition?: ItemCondition;
       brandModel?: string;
       unitPrice?: number;
@@ -559,6 +573,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     } = {};
     if (bulkLocationId !== UNCHANGED_VALUE) {
       updates.locationId = bulkLocationId;
+    }
+    if (resolvedBulkCategory) {
+      updates.category = resolvedBulkCategory;
     }
     if (bulkCondition !== UNCHANGED_VALUE) {
       updates.condition = bulkCondition as ItemCondition;
@@ -1756,7 +1773,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 {selectedIds.size} aset dipilih
               </span>
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Ubah lokasi, merek/tipe, kondisi, harga, jadwal servis, atau hapus aset terpilih sekaligus:
+                Ubah lokasi, kategori, merek/tipe, kondisi, harga, jadwal servis, atau hapus aset terpilih sekaligus:
               </span>
             </div>
             <button
@@ -1792,6 +1809,41 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="bulk-category-select"
+                className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1"
+              >
+                <Layers className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Kategori Aset Baru</span>
+              </label>
+              <select
+                id="bulk-category-select"
+                value={bulkCategory}
+                onChange={(e) => setBulkCategory(e.target.value)}
+                disabled={applyingBulk}
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:outline-none"
+              >
+                <option value={UNCHANGED_VALUE}>— Tidak ubah kategori —</option>
+                {availableCategories.map((cat) => (
+                  <option key={cat.name} value={cat.name}>
+                    {cat.name}
+                  </option>
+                ))}
+                <option value="__CUSTOM__">+ Ketik kategori baru...</option>
+              </select>
+              {bulkCategory === '__CUSTOM__' && (
+                <input
+                  type="text"
+                  value={bulkCustomCategory}
+                  onChange={(e) => setBulkCustomCategory(e.target.value)}
+                  disabled={applyingBulk}
+                  placeholder="Nama kategori baru"
+                  className="mt-1.5 min-h-[38px] w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-[#00529B] focus:outline-none"
+                />
+              )}
             </div>
 
             <div>

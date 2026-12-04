@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Pembahasan terstruktur mulai Login, Beranda, Lokasi (+ Checklist Massal & Pemilih Bulan 28-31 Hari), Aset (+ Konflik Prefix & Foto Drive), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
+      desc: 'Pembahasan terstruktur mulai Login (Short Link s.id & konfirmasi keluar HP), Beranda, Lokasi (+ Checklist Massal & Pemilih Bulan 28-31 Hari), Aset (+ Edit Massal Kategori & Foto Kamera Auto-Kompres), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {
@@ -281,7 +281,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
       title: 'Pemecahan Masalah Lapangan',
-      desc: 'Solusi cepat konflik kode impor Excel (auto-prefix baru), Checklist Kebersihan Massal per Bulan (28-31 hr), foto Drive (Foto_Aset), Log_Aktivitas 2 arah, Apps Script v3.0, stiker T&J No. 121, & PWA offline.',
+      desc: 'Solusi cepat short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), konflik kode impor Excel, Checklist Kebersihan Massal per Bulan (28-31 hr), foto Drive, Log_Aktivitas, Apps Script v3.0, stiker T&J 121, & konfirmasi keluar APK.',
       palette: PDF_ACCENT_PALETTE.amber,
     },
   ];

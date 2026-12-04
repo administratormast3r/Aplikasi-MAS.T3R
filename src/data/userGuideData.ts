@@ -53,7 +53,7 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 1,
     title: 'Buat Akun Admin Pertama atau Hubungkan Database Spreadsheet',
     description:
-      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.0 melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
+      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.0 (bisa langsung menggunakan short link seperti s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
@@ -83,9 +83,9 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
   {
     id: 'qs-5',
     stepNo: 5,
-    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset (Auto-Prefix Konflik & Foto 5 MB)',
+    title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset (Auto-Prefix Konflik & Foto Kamera Auto-Kompres)',
     description:
-      'Tambahkan ruangan secara manual atau lewat Impor Excel template 6-tab (jika ada kode bentrok dengan database lokal, sistem otomatis memberi prefix baru misal R-IMP / INV-SKL-IMP). Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 per ruangan, ruangan terpilih via Edit Massal, maupun seluruh ruangan sekaligus sesuai jumlah hari pada bulan pilihan (28/29/30/31 hari). Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto otomatis ke Google Drive maks. 5 MB), atau Impor Excel massal.',
+      'Tambahkan ruangan secara manual atau lewat Impor Excel template 6-tab (jika ada kode bentrok dengan database lokal, sistem otomatis memberi prefix baru misal R-IMP / INV-SKL-IMP). Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 per ruangan, ruangan terpilih via Edit Massal, maupun seluruh ruangan sekaligus sesuai jumlah hari pada bulan pilihan (28/29/30/31 hari). Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto kamera/galeri yang otomatis dikompresi ke batas akhir 5 MB lalu dikirim ke Google Drive), atau Impor Excel massal.',
     menuPath: 'Lokasi & Aset',
   },
   {
@@ -184,7 +184,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 1',
     title: 'Halaman Login, Pendaftaran Akun, Link Sheet & WA Gateway HTTPS',
     summary:
-      'Langkah pertama membuka MAS.T3R: setup Admin pertama, login, pendaftaran akun baru beserta Nomor WhatsApp (angka 0 terjaga), serta pengaturan Link Sheet & WA Gateway yang otomatis menutup tab saat sudah terhubung/aktif.',
+      'Langkah pertama membuka MAS.T3R: setup Admin pertama, login, pendaftaran akun baru beserta Nomor WhatsApp (angka 0 terjaga), dukungan input short link (s.id/..., bit.ly/...) pada Link Sheet & Apps Script, serta pengaturan tab Link Sheet & WA Gateway yang otomatis tersembunyi saat aktif.',
     accentColor: 'cyan',
     steps: [
       {
@@ -195,7 +195,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Setup Admin Pertama atau Masuk ke Akun yang Sudah Ada',
         description:
-          'Jika aplikasi baru pertama kali dipakai (belum ada pengguna dan belum tersambung ke Google Sheet), layar otomatis membuka tab "Setup Admin" untuk membuat akun Administrator utama (Nama Lengkap, Email, No. WhatsApp opsional, dan Password minimal 6 karakter). Jika akun sekolah sudah tersimpan di Google Spreadsheet, Anda bisa langsung menautkan Link Sheet lalu menekan "Muat Ulang Akun".',
+          'Jika aplikasi baru pertama kali dipakai (belum ada pengguna dan belum tersambung ke Google Sheet), layar otomatis membuka tab "Setup Admin" untuk membuat akun Administrator utama (Nama Lengkap, Email, No. WhatsApp opsional, dan Password minimal 6 karakter). Jika akun sekolah sudah tersimpan di Google Spreadsheet, Anda bisa langsung menautkan Link Sheet (termasuk short link s.id/...) lalu menekan "Muat Ulang Akun".',
       },
       {
         title: 'Daftar Akun Baru (+ Nomor WhatsApp Terjaga & Cek Kecocokan Password)',
@@ -203,9 +203,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Pada tab "Daftar Akun", calon pengguna (Petugas Sarpras, Wakasek, atau Kepala Sekolah) mengisi Nama, Email, Nomor WhatsApp (format 08... dijaga tetap bertipe teks agar angka 0 di depan tidak hilang), dan Password + Konfirmasi Password. Akun baru berstatus "Pending" (Menunggu Persetujuan) hingga Admin menetapkan perannya.',
       },
       {
-        title: 'Auto-Hide Tab Link Sheet & WA Gateway Saat Sudah Terhubung / Aktif',
+        title: 'Dukungan Short Link (s.id / bit.ly) & Auto-Hide Tab Link Sheet / WA Gateway',
         description:
-          'Panel kanan menampilkan logo permanen MAS.T3R tepat di atas tab navigasi. Ketika database Google Spreadsheet sudah terhubung dan WA Gateway sudah aktif tersimpan, tab "Link Sheet" dan tab "WA Gateway" otomatis disembunyikan agar layar login tetap ringkas dan bersih bagi pengguna biasa. Keduanya tetap dapat dibuka kembali kapan saja lewat tombol "Kelola Link Sheet" / "Ubah WA Gateway" di kartu Status Koneksi Database pada panel kiri.',
+          'Panel kanan menampilkan ikon/logo resmi terbaru MAS.T3R tepat di atas tab navigasi. Pada tab "Link Sheet", Anda dapat menempel tautan panjang Google Spreadsheet & Apps Script maupun short link yang mudah diingat (misal s.id/db-mast3r dan s.id/gs-mast3r) — sistem otomatis menelusuri alamat tujuan aslinya. Ketika database sudah terhubung dan WA Gateway aktif tersimpan, tab "Link Sheet" dan "WA Gateway" otomatis disembunyikan agar layar login tetap ringkas dan dapat dibuka kembali kapan saja dari panel Status di sebelah kiri.',
       },
       {
         title: 'Konfigurasi Tab WA Gateway (Fonnte, Wablas, atau Webhook HTTPS)',
@@ -215,7 +215,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       'Gunakan tombol "Muat Ulang Akun" di sebelah tombol Masuk jika Admin baru saja menyetujui akun Anda dari perangkat lain agar status terbaru langsung tertarik dari Spreadsheet.',
-      'Halaman Login selalu menampilkan logo resmi permanen MAS.T3R, meskipun Anda mengganti logo sekolah di Pengaturan Umum (logo sekolah tampil setelah login di sidebar dan kop laporan).',
+      'Halaman Login selalu menampilkan ikon resmi permanen MAS.T3R, sementara pada handphone/APK Android menekan tombol Kembali di halaman Login akan memunculkan pesan konfirmasi sebelum keluar dari aplikasi.',
     ],
     importantNote:
       'Akun berstatus "Pending" tidak dapat mengakses menu inventaris sebelum disetujui dan diberi role oleh Admin melalui menu Pengaturan -> Pengguna & Role.',
@@ -234,9 +234,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" jika ada foto menunggu unggah ke Drive, dan tombol "Kelola Link Sheet") tepat di atas tombol "Pindai QR", lalu daftar menu dengan warna ikon dan aksen aktif yang berbeda-beda tiap menu (Beranda Biru Tarakanita, Aset Indigo, Lokasi Amber, Laporan Violet, Pengaturan Rose, Pejabat & TTD Ungu, Kelola Database Emerald, Backup & Restore Sky, Pengguna & Role Fuchsia, Buku Panduan Teal, Tentang Aplikasi Cyan).',
       },
       {
-        title: 'Bilah Atas (Top Bar), Pencarian, Sinkron Cepat & Navigasi Mobile 5-Tombol',
+        title: 'Bilah Atas (Top Bar), Navigasi Mobile 5-Tombol & Konfirmasi Keluar di Handphone',
         description:
-          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" (sekaligus mengunggah antrean foto ke Drive) dan "Tarik dari Sheets" (ikut menarik foto aset dari Drive) bagi Admin/WKS, ikon Lonceng Notifikasi Servis dengan angka pengingat, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis dengan warna aktif berbeda-beda (Beranda Biru, Aset Indigo, Lokasi Amber, Laporan Violet, Menu ☰).',
+          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" dan "Tarik dari Sheets" bagi Admin/WKS, ikon Lonceng Notifikasi Servis, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis (Beranda, Aset, Lokasi, Laporan, Menu). Khusus di handphone / PWA / Android APK, menekan tombol Kembali (Back) akan terlebih dahulu menutup jendela yang terbuka atau kembali ke Beranda; jika sudah di Beranda, muncul dialog konfirmasi "Keluar dari Aplikasi?" (beserta peringatan bila ada data belum tersinkron). Menekan "Keluar Akun" di handphone juga menampilkan konfirmasi "Keluar dari Akun?" agar tidak keluar karena sentuhan tak sengaja.',
       },
       {
         title: 'Hero Biru Tarakanita, Banner Total Aset & 4 KPI Multi-Warna',
@@ -260,7 +260,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Di layar handphone, Anda dapat melakukan "Pull to Refresh" (tarik layar ke bawah di area paling atas) untuk menyegarkan data lokal & sinkronisasi.',
+      'Di layar handphone, Anda dapat melakukan "Pull to Refresh" (tarik layar ke bawah di area paling atas) untuk menyegarkan data lokal & sinkronisasi, serta terlindung oleh dialog konfirmasi saat menekan tombol Kembali agar aplikasi tidak tertutup mendadak.',
       'Gunakan mode "Nama Barang" pada kartu Sebaran Nilai di Beranda untuk mengetahui jenis perangkat apa yang paling banyak menyerap anggaran sekolah.',
     ],
   },
@@ -314,18 +314,18 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 4',
     title: 'Manajemen Aset, Input Cepat, Catat Servis, Edit Massal & Impor Auto-Prefix',
     summary:
-      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal (lokasi, kondisi, harga, jadwal servis), & Impor Excel Rupiah dengan deteksi konflik kode otomatis.',
+      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal lengkap (termasuk Kategori Aset Baru, lokasi, kondisi, harga, jadwal servis), foto kamera otomatis terkompresi, & Impor Excel Rupiah dengan deteksi konflik kode.',
     accentColor: 'indigo',
     steps: [
       {
-        title: 'Tambah Aset Baru (+ Auto-Simpan Foto Drive), Batas Foto 5 MB, "Barang Lama" & Interval Servis 3 Tahun',
+        title: 'Tambah Aset Baru (+ Auto-Kompres Foto Kamera & Drive), "Barang Lama" & Interval 3 Tahun',
         description:
-          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat (maksimal 5 MB per foto dengan peringatan otomatis jika ukuran melebihi batas), dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Setiap foto yang diunggah lewat modal Tambah/Edit Aset otomatis dikirim ke Google Drive ("Foto_Aset") saat koneksi aktif—atau masuk antrean "Siap dikirim X foto" bila masih offline.',
+          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat, dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Foto langsung dari kamera HP beresolusi tinggi (mentah hingga 25 MB) otomatis dikecilkan dan dikompresi oleh aplikasi sebelum pengecekan batas akhir 5 MB, lalu diunggah otomatis ke Google Drive ("Foto_Aset") saat koneksi aktif—atau masuk antrean "Siap dikirim X foto" bila offline.',
       },
       {
         title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang + Foto di 1 Ruangan Sekaligus',
         description:
-          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut beserta foto aset dan jadwal servis—setiap kali menekan "Simpan & Lanjut Input", ruangan dan kategori terjaga, nomor kode otomatis naik, dan foto barang langsung dikirim ke Google Drive (atau dihitung pada indikator "Siap dikirim X foto" di menu Aset).',
+          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut beserta foto aset dan jadwal servis—setiap kali menekan "Simpan & Lanjut Input", ruangan dan kategori terjaga, nomor kode otomatis naik, dan foto barang langsung dikompresi lalu dikirim ke Google Drive (atau dihitung pada indikator "Siap dikirim X foto" di menu Aset).',
       },
       {
         title: 'Catat Servis Cepat via Header ("Catat Servis") maupun "Action ▾ -> Catat Servis"',
@@ -338,9 +338,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Beralihlah antara tab "Daftar Entri" dan "Jumlah per Nama Sama" (atau klik tombol "Rekap Nama Aset"). Mode rekap otomatis mengelompokkan barang bernama sama lintas ruangan, menghitung jumlah entri, daftar ruangan penyebarannya, total unit fisik, rincian kondisi (Baik/Perawatan/Rusak), dan total nilai aset—lengkap dengan sakelar cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
       },
       {
-        title: 'Filter Berlapis, Pencarian Global & Edit Massal (Termasuk Harga & Jadwal Servis)',
+        title: 'Filter Berlapis, Pencarian Global & Edit Massal (Kategori, Lokasi, Kondisi, Harga & Jadwal)',
         description:
-          'Saring daftar aset berdasarkan Ruangan, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Lokasi, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
+          'Saring daftar aset berdasarkan Ruangan, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Kategori Aset Baru (termasuk pilihan "+ Ketik kategori baru..." yang otomatis tersimpan ke Pengaturan), Lokasi Ruangan, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
       },
       {
         title: 'Impor Batch Excel (.xlsx) dengan Deteksi Konflik Penomoran & Prefix Baru Otomatis',
@@ -367,9 +367,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Klik langsung nama barang pada tabel/kartu aset, pilih "Action ▾ -> Lihat Detail", klik aset pada kartu Jadwal Servis Beranda, atau pindai stiker QR aset. Jendela Detail menampilkan kode aset, lokasi ruangan + kode ruangan, merek/tipe, jumlah, total nilai, status jadwal perawatan (Overdue/Due Soon/Aman), dan catatan aset.',
       },
       {
-        title: 'Unggah Foto Perangkat (Batas Maksimal 5 MB) -> Simpan Otomatis ke Google Drive',
+        title: 'Unggah & Auto-Kompres Foto Kamera/Galeri -> Simpan Otomatis ke Google Drive',
         description:
-          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), unggah foto kondisi nyata perangkat dari kamera atau galeri dengan ukuran maksimal 5 MB (sistem otomatis memberi peringatan jika foto melebihi 5 MB). Gambar otomatis dikompresi (maks. lebar 800px) dan langsung diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v2.9 atau Google OAuth terhubung. Bila koneksi belum aktif atau offline, status lencana menampilkan "Siap dikirim 1 foto ke Google Drive" dan seluruh antrean ("Siap dikirim X foto") langsung ikut terkirim lewat tombol terpadu "Kirim ke Spreadsheet (+X Foto)" (serta terunduh otomatis ketika menjalankan "Tarik dari Spreadsheet").',
+          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), ambil foto langsung lewat tombol Kamera HP atau pilih dari Galeri. Aplikasi menerima file mentah hingga 25 MB lalu otomatis mengecilkan dimensi (maks. lebar 800px) dan menyesuaikan kualitas kompresi sebelum memvalidasi batas akhir 5 MB, sehingga foto kamera smartphone beresolusi tinggi langsung masuk tanpa error kapasitas. Gambar otomatis diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v3.0 atau Google OAuth terhubung—atau masuk antrean "Siap dikirim X foto" saat offline.',
       },
       {
         title: 'Catat Riwayat Perawatan & Hitung Jadwal Servis Berikutnya Otomatis',
@@ -428,9 +428,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'emerald',
     steps: [
       {
-        title: 'Buka Kelola Database & Pahami 2 Mode Koneksi (Apps Script v3.0 vs Google OAuth)',
+        title: 'Buka Kelola Database, Mode Koneksi & Input Short Link (s.id / bit.ly)',
         description:
-          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Mode yang paling mudah dan direkomendasikan adalah menggunakan URL Apps Script Web App v3.0 (tanpa perlu login OAuth berulang, mendukung Kirim/Tarik 6 tab inti termasuk Log_Aktivitas beserta foto aset Google Drive, tulis tab Rekap_Laporan, Email & WA). Aplikasi juga mendukung akses Drive/Sheets melalui Google OAuth.',
+          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Kolom Link Google Spreadsheet maupun URL Apps Script Web App mendukung input tautan penuh maupun short link seperti s.id/db-mast3r dan s.id/gs-mast3r (otomatis diselesaikan ke tujuan asli). Mode yang paling direkomendasikan adalah Apps Script Web App v3.0 (tanpa login OAuth berulang, mendukung 6 tab inti termasuk Log_Aktivitas, foto Google Drive, tulis Rekap_Laporan, Email & WA).',
       },
       {
         title: 'Cara Memasang atau Memperbarui Google Apps Script v3.0 di Spreadsheet Sekolah',
@@ -761,11 +761,11 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
   },
   {
     id: 'faq-9',
-    category: 'Perangkat & Offline',
+    category: 'Perangkat, APK & Offline',
     question:
-      'Apakah MAS.T3R bisa diinstal di HP Android / Desktop dan dipakai saat internet lambat atau offline?',
+      'Apakah MAS.T3R bisa diinstal di HP Android / Desktop, bagaimana ikon barunya, dan apa fungsi konfirmasi saat keluar?',
     answer:
-      'Ya. MAS.T3R mendukung Progressive Web App (PWA) dengan Service Worker cache offline dan database lokal browser (IndexedDB). Anda bisa memasangnya ke layar utama HP ("Tambahkan ke Layar Utama / Install App"), tetap melihat atau menginput data saat offline, lalu menekan "Kirim ke Spreadsheet" ketika internet kembali terhubung.',
+      'Ya. MAS.T3R mendukung Progressive Web App (PWA) maupun aplikasi Android APK dengan ikon resmi MAS.T3R berlatar putih bersih, Service Worker cache offline, dan database lokal browser (IndexedDB). Anda bisa memasangnya ke layar utama HP atau menginstal APK Android. Di handphone, menekan tombol Kembali (Back) terlebih dahulu menutup modal atau kembali ke Beranda; saat di Beranda/Login, muncul pesan konfirmasi "Keluar dari Aplikasi?" agar tidak tertutup secara tidak sengaja, begitu juga tombol "Keluar Akun" di HP dilengkapi dialog konfirmasi.',
   },
   {
     id: 'faq-10',
@@ -803,9 +803,9 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     id: 'faq-14',
     category: 'Foto Aset & Media',
     question:
-      'Berapa batas ukuran foto aset yang dapat diunggah dan apa yang terjadi jika melebihi batas?',
+      'Mengapa foto langsung dari kamera HP beresolusi tinggi aman diunggah dan berapa batas ukuran akhirnya?',
     answer:
-      'Batas maksimal ukuran foto aset yang dapat diunggah adalah 5 MB per foto (baik dari kamera langsung maupun unggah galeri pada form Tambah/Edit Aset, Input Cepat per Ruang, dan Detail Aset). Jika file foto yang Anda pilih melebihi batas 5 MB, sistem akan langsung menolak file tersebut dan memunculkan notifikasi peringatan jelas yang menampilkan ukuran file foto yang Anda pilih, lalu meminta Anda memilih foto yang berukuran maksimal 5 MB sebelum dikompresi otomatis (lebar maks. 800px) dan diunggah ke Google Drive.',
+      'Aplikasi menerima file foto mentah hasil kamera langsung maupun galeri hingga ukuran 25 MB, lalu otomatis mengecilkan dimensi (maks. lebar 800px) dan menyesuaikan tingkat kompresi gambar sebelum memvalidasi batas akhir maksimal 5 MB per foto. Dengan cara ini, jepretan langsung kamera smartphone (> 5 MB mentah) otomatis diproses agar muat dan ringan saat diunggah ke Google Drive. Penolakan hanya terjadi apabila file mentah sangat ekstrem (> 25 MB) atau hasil kompresi tetap melebihi 5 MB.',
   },
   {
     id: 'faq-15',
@@ -814,5 +814,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Apakah seluruh aktivitas di aplikasi tercatat dan bisa ditarik kembali dari Google Spreadsheet di perangkat lain?',
     answer:
       'Ya. Mulai versi Apps Script v3.0, seluruh aktivitas operasional (Login/Logout, Aset, Ruangan, Checklist Kebersihan, Perawatan, Laporan, Pengguna, Pengaturan, Backup, hingga Sinkronisasi) tercatat otomatis di IndexedDB lokal perangkat serta dapat dilihat dan dicari di menu Pengaturan -> Backup & Restore pada bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Ketika Anda menekan "Kirim ke Spreadsheet", hingga 2.500 aktivitas terbaru ikut tersimpan ke tab Log_Aktivitas (10 kolom). Jika Anda membuka MAS.T3R di perangkat lain lalu menekan "Tarik dari Spreadsheet", seluruh data inventaris dan catatan Log_Aktivitas ikut tertarik dan digabungkan ke perangkat baru.',
+  },
+  {
+    id: 'faq-16',
+    category: 'Login & Koneksi',
+    question:
+      'Apakah Link Google Spreadsheet dan URL Apps Script bisa diisi menggunakan short link seperti s.id atau bit.ly?',
+    answer:
+      'Ya. Baik pada tab "Link Sheet" di Halaman Login maupun di menu Pengaturan -> Kelola Database, Anda dapat mengetik atau menempelkan short link (misalnya s.id/db-mast3r, s.id/gs-mast3r, atau bit.ly/...) baik dengan maupun tanpa awalan https://. Saat Anda menekan Simpan, Hubungkan, Cek Koneksi, atau Sinkronisasi, server aplikasi otomatis menelusuri short link tersebut menuju URL resmi docs.google.com/spreadsheets atau script.google.com/macros/s/.',
   },
 ];

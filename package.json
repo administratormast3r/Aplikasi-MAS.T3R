@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "mast3r-manajemen-aset-sekolah",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.0",
     "@capacitor/cli": "^9.0.0",
     "@capacitor/core": "^9.0.0",
     "@tailwindcss/vite": "^4.3.3",

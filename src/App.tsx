@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   AlertCircle,
   Bell,
@@ -211,22 +213,34 @@ function loadPersistedNavState(): PersistedNavState {
   }
 }
 
-function isMobileDeviceOrApp(): boolean {
+function isInstalledMobileOrPWAApp(): boolean {
   if (typeof window === 'undefined') return false;
+  if (Capacitor.isNativePlatform()) return true;
+  const capPlatform = Capacitor.getPlatform();
+  if (capPlatform === 'android' || capPlatform === 'ios') return true;
   const w = window as unknown as {
     Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string };
     cordova?: unknown;
   };
   if (w.Capacitor?.isNativePlatform?.()) return true;
-  const capPlatform = w.Capacitor?.getPlatform?.();
-  if (capPlatform === 'android' || capPlatform === 'ios') return true;
   if (typeof w.cordova !== 'undefined') return true;
+  const nav = navigator as unknown as { standalone?: boolean };
+  if (nav.standalone === true) return true;
+  if (document.referrer?.startsWith('android-app://')) return true;
   if (
-    window.matchMedia?.('(display-mode: standalone)').matches &&
-    window.matchMedia?.('(pointer: coarse)').matches
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: minimal-ui)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    window.matchMedia?.('(display-mode: window-controls-overlay)').matches
   ) {
     return true;
   }
+  return false;
+}
+
+function isMobileDeviceOrApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isInstalledMobileOrPWAApp()) return true;
   if (window.matchMedia?.('(max-width: 1023px)').matches) return true;
   if (window.matchMedia?.('(pointer: coarse)').matches) return true;
   if (
@@ -572,7 +586,15 @@ export default function App() {
   const autoSyncBusyRef = useRef(false);
   const allowBrowserExitRef = useRef(false);
   const exitGuardTimeoutRef = useRef<number | null>(null);
-  const backPressHandlerRef = useRef<() => void>(() => {});
+  const exitGuardHasActivationRef = useRef(false);
+  const confirmExitAppOpenRef = useRef(false);
+  const backPressHandlerRef = useRef<
+    () => 'handled_in_app' | 'opened_exit_confirm' | 'dismissed_exit_confirm'
+  >(() => 'opened_exit_confirm');
+
+  useEffect(() => {
+    confirmExitAppOpenRef.current = confirmExitAppOpen;
+  }, [confirmExitAppOpen]);
 
   useEffect(() => {
     setSignatureDraft(settings.reportSignatures);
@@ -580,6 +602,50 @@ export default function App() {
 
   const showToast = useCallback((msg: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ msg, type });
+  }, []);
+
+  const armExitGuard = useCallback((requireActivation = true) => {
+    if (typeof window === 'undefined') return;
+    if (Capacitor.isNativePlatform()) return;
+    if (
+      allowBrowserExitRef.current ||
+      confirmExitAppOpenRef.current ||
+      !isMobileDeviceOrApp()
+    ) {
+      return;
+    }
+
+    const navWithActivation = navigator as Navigator & {
+      userActivation?: { isActive?: boolean; hasBeenActive?: boolean };
+    };
+    const hasActivationApi = typeof navWithActivation.userActivation !== 'undefined';
+    const isUserActive = hasActivationApi
+      ? Boolean(navWithActivation.userActivation?.isActive)
+      : true;
+
+    // On Chromium/Android WebAPK, history.pushState without user activation is skipped
+    // by Chrome's History Manipulation Intervention on Back press.
+    if (requireActivation && hasActivationApi && !isUserActive) {
+      return;
+    }
+
+    if (
+      window.history.state?.mast3rExitGuard &&
+      (!hasActivationApi || exitGuardHasActivationRef.current)
+    ) {
+      return;
+    }
+
+    try {
+      window.history.pushState(
+        { ...(window.history.state || {}), mast3rExitGuard: true },
+        '',
+        window.location.href
+      );
+      exitGuardHasActivationRef.current = isUserActive || !hasActivationApi;
+    } catch {
+      // Ignore history restrictions
+    }
   }, []);
 
   useEffect(() => {
@@ -1914,25 +1980,50 @@ export default function App() {
     handleLogout();
   };
 
-  const handleConfirmExitApp = () => {
+  const handleCancelExitApp = useCallback(() => {
+    setConfirmExitAppOpen(false);
+    confirmExitAppOpenRef.current = false;
+    allowBrowserExitRef.current = false;
+    if (exitGuardTimeoutRef.current !== null) {
+      window.clearTimeout(exitGuardTimeoutRef.current);
+      exitGuardTimeoutRef.current = null;
+    }
+    armExitGuard(false);
+  }, [armExitGuard]);
+
+  const handleConfirmExitApp = useCallback(() => {
     const w = window as unknown as {
       Capacitor?: { Plugins?: { App?: { exitApp?: () => void } } };
     };
     const nav = navigator as unknown as {
       app?: { exitApp?: () => void };
     };
+
+    if (Capacitor.isNativePlatform()) {
+      setConfirmExitAppOpen(false);
+      confirmExitAppOpenRef.current = false;
+      CapacitorApp.exitApp().catch(() => {
+        w.Capacitor?.Plugins?.App?.exitApp?.();
+      });
+      return;
+    }
     if (typeof w.Capacitor?.Plugins?.App?.exitApp === 'function') {
       setConfirmExitAppOpen(false);
+      confirmExitAppOpenRef.current = false;
       w.Capacitor.Plugins.App.exitApp();
       return;
     }
     if (typeof nav.app?.exitApp === 'function') {
       setConfirmExitAppOpen(false);
+      confirmExitAppOpenRef.current = false;
       nav.app.exitApp();
       return;
     }
+
     allowBrowserExitRef.current = true;
+    exitGuardHasActivationRef.current = false;
     setConfirmExitAppOpen(false);
+    confirmExitAppOpenRef.current = false;
     if (exitGuardTimeoutRef.current !== null) {
       window.clearTimeout(exitGuardTimeoutRef.current);
       exitGuardTimeoutRef.current = null;
@@ -1952,22 +2043,11 @@ export default function App() {
           'info'
         );
       }
-    }, 350);
+    }, 300);
     exitGuardTimeoutRef.current = window.setTimeout(() => {
       allowBrowserExitRef.current = false;
-      if (isMobileDeviceOrApp() && !window.history.state?.mast3rExitGuard) {
-        try {
-          window.history.pushState(
-            { ...(window.history.state || {}), mast3rExitGuard: true },
-            '',
-            window.location.href
-          );
-        } catch {
-          // Ignore history error
-        }
-      }
-    }, 3500);
-  };
+    }, 6000);
+  }, [showToast]);
 
   // ==================== USER MANAGEMENT HANDLERS ====================
 
@@ -3984,81 +4064,81 @@ export default function App() {
   useEffect(() => {
     backPressHandlerRef.current = () => {
       if (confirmExitAppOpen) {
-        setConfirmExitAppOpen(false);
-        return;
+        handleCancelExitApp();
+        return 'dismissed_exit_confirm';
       }
       if (confirmLogoutOpen) {
         setConfirmLogoutOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (confirmDelete) {
         setConfirmDelete(null);
-        return;
+        return 'handled_in_app';
       }
       if (confirmPullSheets) {
         setConfirmPullSheets(false);
-        return;
+        return 'handled_in_app';
       }
       if (changePasswordOpen) {
         setChangePasswordOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (userProfileOpen) {
         setUserProfileOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (userMenuOpen) {
         setUserMenuOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (topSettingsMenuOpen) {
         setTopSettingsMenuOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (mobileMenuOpen) {
         setMobileMenuOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (notifOpen) {
         setNotifOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (qrScannerOpen) {
         setQrScannerOpen(false);
-        return;
+        return 'handled_in_app';
       }
       if (qrModal) {
         setQrModal(null);
-        return;
+        return 'handled_in_app';
       }
       if (batchQrState.open) {
         setBatchQrState((prev) => ({ ...prev, open: false }));
-        return;
+        return 'handled_in_app';
       }
       if (checklistModalState.open) {
         setChecklistModalState((prev) => ({ ...prev, open: false }));
-        return;
+        return 'handled_in_app';
       }
       if (itemFormOpen) {
         setItemFormOpen(false);
         setEditingItem(null);
         setCopyItem(null);
-        return;
+        return 'handled_in_app';
       }
       if (roomFormOpen) {
         setRoomFormOpen(false);
         setEditingRoom(null);
         setCopyRoom(null);
-        return;
+        return 'handled_in_app';
       }
       if (fastInputOpen) {
         setFastInputOpen(false);
         setFastInputRoom(null);
-        return;
+        return 'handled_in_app';
       }
       if (detailItem) {
         setDetailItem(null);
-        return;
+        return 'handled_in_app';
       }
       if (
         isAuthenticatedActive &&
@@ -4068,12 +4148,15 @@ export default function App() {
       ) {
         setActiveTab('home');
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
+        return 'handled_in_app';
       }
+      confirmExitAppOpenRef.current = true;
       setConfirmExitAppOpen(true);
+      return 'opened_exit_confirm';
     };
   }, [
     confirmExitAppOpen,
+    handleCancelExitApp,
     confirmLogoutOpen,
     confirmDelete,
     confirmPullSheets,
@@ -4100,35 +4183,18 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const armExitGuard = () => {
-      if (allowBrowserExitRef.current || !isMobileDeviceOrApp()) return;
-      try {
-        if (!window.history.state?.mast3rExitGuard) {
-          window.history.pushState(
-            { ...(window.history.state || {}), mast3rExitGuard: true },
-            '',
-            window.location.href
-          );
-        }
-      } catch {
-        // Ignore history restrictions
-      }
+    const handleUserGesture = () => {
+      armExitGuard(true);
     };
 
-    armExitGuard();
-
     const handlePopState = () => {
+      if (Capacitor.isNativePlatform()) return;
       if (allowBrowserExitRef.current || !isMobileDeviceOrApp()) return;
-      try {
-        window.history.pushState(
-          { ...(window.history.state || {}), mast3rExitGuard: true },
-          '',
-          window.location.href
-        );
-      } catch {
-        // Ignore history restrictions
+      exitGuardHasActivationRef.current = false;
+      const result = backPressHandlerRef.current();
+      if (result === 'handled_in_app') {
+        armExitGuard(true);
       }
-      backPressHandlerRef.current();
     };
 
     const handleCordovaBackButton = (event: Event) => {
@@ -4136,27 +4202,25 @@ export default function App() {
       backPressHandlerRef.current();
     };
 
-    window.addEventListener('popstate', handlePopState);
-    window.addEventListener('resize', armExitGuard);
+    const isNativeCapacitor = Capacitor.isNativePlatform();
+    if (!isNativeCapacitor) {
+      // Legacy browsers without navigator.userActivation can arm immediately on mount;
+      // Chromium/modern mobile PWAs arm on first pointer/touch/key activation.
+      armExitGuard(true);
+      window.addEventListener('popstate', handlePopState);
+      window.addEventListener('resize', handleUserGesture);
+      window.addEventListener('pointerdown', handleUserGesture, { capture: true, passive: true });
+      window.addEventListener('pointerup', handleUserGesture, { capture: true, passive: true });
+      window.addEventListener('touchend', handleUserGesture, { capture: true, passive: true });
+      window.addEventListener('click', handleUserGesture, { capture: true, passive: true });
+      window.addEventListener('keydown', handleUserGesture, { capture: true, passive: true });
+    }
     document.addEventListener('backbutton', handleCordovaBackButton);
 
     let capListenerHandle: { remove?: () => Promise<void> | void } | null = null;
-    const w = window as unknown as {
-      Capacitor?: {
-        Plugins?: {
-          App?: {
-            addListener?: (
-              eventName: string,
-              cb: () => void
-            ) => Promise<{ remove?: () => void }> | { remove?: () => void };
-          };
-        };
-      };
-    };
-    const appPlugin = w.Capacitor?.Plugins?.App;
-    if (typeof appPlugin?.addListener === 'function') {
+    if (isNativeCapacitor) {
       Promise.resolve(
-        appPlugin.addListener('backButton', () => {
+        CapacitorApp.addListener('backButton', () => {
           backPressHandlerRef.current();
         })
       )
@@ -4170,14 +4234,21 @@ export default function App() {
       if (exitGuardTimeoutRef.current !== null) {
         window.clearTimeout(exitGuardTimeoutRef.current);
       }
-      window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('resize', armExitGuard);
+      if (!isNativeCapacitor) {
+        window.removeEventListener('popstate', handlePopState);
+        window.removeEventListener('resize', handleUserGesture);
+        window.removeEventListener('pointerdown', handleUserGesture, true);
+        window.removeEventListener('pointerup', handleUserGesture, true);
+        window.removeEventListener('touchend', handleUserGesture, true);
+        window.removeEventListener('click', handleUserGesture, true);
+        window.removeEventListener('keydown', handleUserGesture, true);
+      }
       document.removeEventListener('backbutton', handleCordovaBackButton);
       if (capListenerHandle && typeof capListenerHandle.remove === 'function') {
         Promise.resolve(capListenerHandle.remove()).catch(() => {});
       }
     };
-  }, []);
+  }, [armExitGuard]);
 
   if (loading) {
     return (
@@ -4195,7 +4266,7 @@ export default function App() {
   const exitAppModalNode = confirmExitAppOpen ? (
     <div
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4 no-print"
-      onClick={() => setConfirmExitAppOpen(false)}
+      onClick={handleCancelExitApp}
     >
       <div
         role="dialog"
@@ -4214,12 +4285,12 @@ export default function App() {
               id="exit-app-modal-title"
               className="text-base font-bold text-slate-900 dark:text-slate-100"
             >
-              Keluar dari Aplikasi?
+              Tutup Aplikasi?
             </h3>
           </div>
           <button
             type="button"
-            onClick={() => setConfirmExitAppOpen(false)}
+            onClick={handleCancelExitApp}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             aria-label="Tutup konfirmasi keluar"
           >
@@ -4227,7 +4298,7 @@ export default function App() {
           </button>
         </div>
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-          Apakah Anda yakin ingin keluar dari aplikasi <strong>{settings.appName}</strong>?
+          Apakah Anda yakin ingin menutup dan keluar dari aplikasi <strong>{settings.appName}</strong>?
           {hasPendingSync
             ? ' Masih ada perubahan data lokal yang belum dikirim ke Google Spreadsheet.'
             : ' Data lokal Anda tetap tersimpan aman di perangkat.'}
@@ -4235,7 +4306,7 @@ export default function App() {
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
           <button
             type="button"
-            onClick={() => setConfirmExitAppOpen(false)}
+            onClick={handleCancelExitApp}
             className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             Batal (Tetap di Aplikasi)
@@ -4245,7 +4316,7 @@ export default function App() {
             onClick={handleConfirmExitApp}
             className="min-h-[44px] w-full sm:w-auto rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700"
           >
-            Ya, Keluar Aplikasi
+            Ya, Tutup Aplikasi
           </button>
         </div>
       </div>

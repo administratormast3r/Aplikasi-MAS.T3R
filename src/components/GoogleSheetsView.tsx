@@ -736,6 +736,21 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           setAppsScriptUrlInput(scriptUrl);
         }
       }
+
+      let targetSpreadsheetId = pendingConfirm.spreadsheetId || settings.spreadsheetId || '';
+      const rawSheetInput = editLinkInput.trim();
+      if (rawSheetInput) {
+        const resolvedSheet = await resolveSpreadsheetInput(rawSheetInput);
+        if (resolvedSheet.spreadsheetId) {
+          targetSpreadsheetId = resolvedSheet.spreadsheetId;
+          if (resolvedSheet.resolvedUrl) {
+            setEditLinkInput(
+              `https://docs.google.com/spreadsheets/d/${targetSpreadsheetId}/edit`
+            );
+          }
+        }
+      }
+
       let downloadedPhotoCount = 0;
       let photoPullUnsupported = false;
 
@@ -743,14 +758,13 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         const fetched = await pullDatabaseViaAppsScript(
           scriptUrl,
           items,
-          pendingConfirm.spreadsheetId || settings.spreadsheetId,
+          targetSpreadsheetId || null,
           { includePhotos: true }
         );
         downloadedPhotoCount = fetched.downloadedPhotoCount;
         photoPullUnsupported = Boolean(fetched.photoPullUnsupported);
         await onReplaceAllFromSheet({
-          spreadsheetId:
-            pendingConfirm.spreadsheetId || fetched.spreadsheetId || '',
+          spreadsheetId: targetSpreadsheetId || fetched.spreadsheetId || '',
           locations: fetched.locations,
           items: fetched.items,
           maintenanceLogs: fetched.maintenanceLogs,
@@ -765,17 +779,20 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           syncedAt: new Date().toISOString(),
         });
       } else {
+        if (!targetSpreadsheetId) {
+          throw new Error('Link Spreadsheet atau URL Apps Script belum diisi.');
+        }
         const token = getAccessToken();
         if (token) {
           const fetched = await readDatabaseFromSheet(
             token,
-            pendingConfirm.spreadsheetId,
+            targetSpreadsheetId,
             items,
             settings.customLogo
           );
           downloadedPhotoCount = fetched.downloadedPhotoCount;
           await onReplaceAllFromSheet({
-            spreadsheetId: pendingConfirm.spreadsheetId,
+            spreadsheetId: targetSpreadsheetId,
             locations: fetched.locations,
             items: fetched.items,
             maintenanceLogs: fetched.maintenanceLogs,
@@ -788,11 +805,11 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           });
         } else {
           const fetched = await readPublicSpreadsheetById(
-            pendingConfirm.spreadsheetId,
+            targetSpreadsheetId,
             items
           );
           await onReplaceAllFromSheet({
-            spreadsheetId: pendingConfirm.spreadsheetId,
+            spreadsheetId: targetSpreadsheetId,
             locations: fetched.locations,
             items: fetched.items,
             maintenanceLogs: fetched.maintenanceLogs,
@@ -1250,7 +1267,10 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           </p>
         </div>
 
-        {(settings.spreadsheetId || hasValidScript) && (
+        {(settings.spreadsheetId ||
+          hasValidScript ||
+          isExternalShortOrHttpUrl(editLinkInput) ||
+          isExternalShortOrHttpUrl(appsScriptUrlInput)) && (
           <div className="space-y-3 pt-3 border-t border-blue-200/70">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">

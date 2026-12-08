@@ -83,7 +83,12 @@ async function validatePublicUrl(
     throw new Error(`Host ${label} harus berupa domain publik yang valid.`);
   }
 
-  const resolved = await dns.lookup(host, { all: true });
+  let resolved: Array<{ address: string }>;
+  try {
+    resolved = await dns.lookup(host, { all: true });
+  } catch {
+    throw new Error(`Domain ${label} (${host}) tidak dapat dijangkau atau tidak ditemukan.`);
+  }
   if (!resolved.length || resolved.some((entry) => isPrivateOrDisallowedIp(entry.address))) {
     throw new Error(`Alamat tujuan ${label} tidak diizinkan.`);
   }
@@ -97,7 +102,12 @@ function isTargetGoogleUrl(rawUrl: string): boolean {
     const host = u.hostname.toLowerCase();
     return (
       (host === 'docs.google.com' && /\/spreadsheets\/d\/[a-zA-Z0-9-_]+/.test(u.pathname)) ||
-      (host === 'script.google.com' && /\/macros\/s\/[a-zA-Z0-9-_]+/.test(u.pathname))
+      (host === 'drive.google.com' &&
+        (/\/file\/d\/[a-zA-Z0-9-_]+/.test(u.pathname) || u.searchParams.has('id'))) ||
+      (host === 'script.google.com' &&
+        (/\/macros\/s\/[a-zA-Z0-9-_]+/.test(u.pathname) ||
+          /\/a\/macros\/[^/]+\/s\/[a-zA-Z0-9-_]+/.test(u.pathname))) ||
+      host === 'script.googleusercontent.com'
     );
   } catch {
     return false;
@@ -105,11 +115,13 @@ function isTargetGoogleUrl(rawUrl: string): boolean {
 }
 
 function extractRedirectFromHtml(html: string, baseUrl: string): string | null {
-  const metaMatch = html.match(
-    /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=([^"'\s>]+)/i
-  ) || html.match(
-    /<meta[^>]+content=["'][^"']*url=([^"'\s>]+)[^>]+http-equiv=["']?refresh["']?/i
-  );
+  const metaMatch =
+    html.match(
+      /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=([^"'\s>]+)/i
+    ) ||
+    html.match(
+      /<meta[^>]+content=["'][^"']*url=([^"'\s>]+)[^>]+http-equiv=["']?refresh["']?/i
+    );
   if (metaMatch?.[1]) {
     try {
       return new URL(metaMatch[1].replace(/&amp;/g, '&'), baseUrl).toString();
@@ -118,23 +130,97 @@ function extractRedirectFromHtml(html: string, baseUrl: string): string | null {
     }
   }
 
-  const googleMatch = html.match(
-    /https:\/\/(?:docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9-_]+[^\s"'<>]*|script\.google\.com\/macros\/s\/[a-zA-Z0-9-_]+\/(?:exec|dev)[^\s"'<>]*)/i
-  );
+  const googleRegex =
+    /https:\/\/(?:docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9-_]+[^\s"'<>\\]*|drive\.google\.com\/(?:file\/d\/[a-zA-Z0-9-_]+|open\?[^\s"'<>\\]*id=[a-zA-Z0-9-_]+)[^\s"'<>\\]*|script\.google\.com\/(?:a\/macros\/[^/]+\/)?macros\/s\/[a-zA-Z0-9-_]+[^\s"'<>\\]*|script\.google\.com\/a\/macros\/[^/]+\/s\/[a-zA-Z0-9-_]+[^\s"'<>\\]*|script\.googleusercontent\.com\/[^\s"'<>\\]*)/i;
+
+  const googleMatch = html.match(googleRegex);
   if (googleMatch?.[0]) {
     return googleMatch[0].replace(/&amp;/g, '&');
   }
 
-  const jsLocMatch = html.match(
-    /(?:window\.)?location(?:\.href)?\s*=\s*["'](https?:\/\/[^"']+)["']/i
-  ) || html.match(
-    /location\.replace\(\s*["'](https?:\/\/[^"']+)["']\s*\)/i
+  // Handle JSON-escaped slashes (https:\/\/docs.google.com\/...) or URL-encoded targets
+  const unescaped = html.replace(/\\\//g, '/').replace(/\\u002F/gi, '/');
+  const escapedMatch = unescaped.match(googleRegex);
+  if (escapedMatch?.[0]) {
+    return escapedMatch[0].replace(/&amp;/g, '&');
+  }
+
+  const encodedGoogleMatch = html.match(
+    /https%3A%2F%2F(?:docs\.google\.com|script\.google\.com|drive\.google\.com)%2F[^\s"'<>]+/i
   );
+  if (encodedGoogleMatch?.[0]) {
+    try {
+      const decoded = decodeURIComponent(encodedGoogleMatch[0]);
+      if (isTargetGoogleUrl(decoded)) {
+        return decoded;
+      }
+    } catch {
+      // ignore malformed URI sequence
+    }
+  }
+
+  const canonicalOrOgMatch =
+    html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["'](https?:\/\/[^"']+)["']/i) ||
+    html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["'](https?:\/\/[^"']+)["']/i);
+  if (canonicalOrOgMatch?.[1] && isTargetGoogleUrl(canonicalOrOgMatch[1])) {
+    return canonicalOrOgMatch[1].replace(/&amp;/g, '&');
+  }
+
+  const jsLocMatch =
+    html.match(/(?:window\.)?location(?:\.href)?\s*=\s*["'](https?:\/\/[^"']+)["']/i) ||
+    html.match(/location\.(?:replace|assign)\(\s*["'](https?:\/\/[^"']+)["']\s*\)/i);
   if (jsLocMatch?.[1]) {
     return jsLocMatch[1].replace(/&amp;/g, '&');
   }
 
   return null;
+}
+
+async function fetchShortlinkHop(url: string): Promise<Response> {
+  const attempts: Array<{ method: 'GET' | 'HEAD'; headers: Record<string, string> }> = [
+    {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'curl/8.7.1',
+        Accept: '*/*',
+      },
+    },
+    {
+      method: 'GET',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+      },
+    },
+    {
+      method: 'HEAD',
+      headers: {
+        'User-Agent': 'curl/8.7.1',
+        Accept: '*/*',
+      },
+    },
+  ];
+
+  let lastResponse: Response | null = null;
+  for (let i = 0; i < attempts.length; i += 1) {
+    const attempt = attempts[i];
+    const res = await fetch(url, {
+      method: attempt.method,
+      redirect: 'manual',
+      headers: attempt.headers,
+      signal: AbortSignal.timeout(10000),
+    });
+    const isBlockedOrChallenge =
+      res.status === 403 || res.status === 405 || res.status === 429 || res.status === 503;
+    if (!isBlockedOrChallenge || i === attempts.length - 1) {
+      return res;
+    }
+    await res.body?.cancel().catch(() => {});
+    lastResponse = res;
+  }
+  return lastResponse!;
 }
 
 function normalizeGatewayTargetPhone(raw: unknown): string {
@@ -163,9 +249,13 @@ async function startServer() {
     res.json({ ok: true, serverConfigured });
   });
 
-  app.post('/api/resolve-shortlink', async (req, res) => {
+  const handleResolveShortlinkRequest = async (req: express.Request, res: express.Response) => {
     try {
-      const rawInput = String((req.body ?? {}).url ?? '').trim();
+      const rawInput = String(
+        (req.body as Record<string, unknown> | undefined)?.url ?? req.query.url ?? ''
+      )
+        .trim()
+        .replace(/^[<"']+|[>"']+$/g, '');
       if (!rawInput) {
         res.status(400).json({ ok: false, error: 'URL short link tidak boleh kosong.' });
         return;
@@ -176,7 +266,7 @@ async function startServer() {
         : `https://${rawInput}`;
       let currentUrl = normalizedStart;
 
-      for (let hop = 0; hop < 8; hop += 1) {
+      for (let hop = 0; hop < 10; hop += 1) {
         const safeUrl = await validatePublicUrl(currentUrl, {
           allowHttp: true,
           label: 'URL short link',
@@ -187,16 +277,7 @@ async function startServer() {
           break;
         }
 
-        const upstream = await fetch(safeUrl.toString(), {
-          method: 'GET',
-          redirect: 'manual',
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          },
-          signal: AbortSignal.timeout(10000),
-        });
+        const upstream = await fetchShortlinkHop(safeUrl.toString());
 
         const location = upstream.headers.get('location');
         if (
@@ -214,8 +295,8 @@ async function startServer() {
         }
 
         const contentType = upstream.headers.get('content-type') || '';
-        if (upstream.ok && contentType.toLowerCase().includes('text/html')) {
-          const html = (await upstream.text()).slice(0, 131072);
+        if (contentType.toLowerCase().includes('text/html') || upstream.ok) {
+          const html = (await upstream.text()).slice(0, 524288);
           const extracted = extractRedirectFromHtml(html, safeUrl.toString());
           if (extracted && extracted !== currentUrl) {
             currentUrl = extracted;
@@ -227,6 +308,12 @@ async function startServer() {
         } else {
           await upstream.body?.cancel().catch(() => {});
         }
+
+        if (upstream.status >= 400) {
+          throw new Error(
+            `Short link mengembalikan status HTTP ${upstream.status}. Pastikan short link publik dan masih aktif.`
+          );
+        }
         break;
       }
 
@@ -236,7 +323,10 @@ async function startServer() {
         label: 'URL tujuan',
       });
 
-      const sheetMatch = currentUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      const sheetMatch =
+        currentUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/) ||
+        currentUrl.match(/\/file\/d\/([a-zA-Z0-9-_]+)/) ||
+        currentUrl.match(/[?&]id=([a-zA-Z0-9-_]{15,})/);
       res.json({
         ok: true,
         originalUrl: normalizedStart,
@@ -248,7 +338,10 @@ async function startServer() {
         err instanceof Error ? err.message : 'Gagal mengurai short link tujuan.';
       res.status(400).json({ ok: false, error: msg });
     }
-  });
+  };
+
+  app.post('/api/resolve-shortlink', handleResolveShortlinkRequest);
+  app.get('/api/resolve-shortlink', handleResolveShortlinkRequest);
 
   app.post('/api/wa-gateway', async (req, res) => {
     try {

@@ -505,7 +505,7 @@ async function startServer() {
   const port =
     (Number.isFinite(cliPort) && cliPort > 0 ? cliPort : 0) ||
     (Number.isFinite(envPort) && envPort > 0 ? envPort : 0) ||
-    (process.env.K_SERVICE ? 3000 : 8520);
+    3000;
   const host = getCliFlagValue('--host') || process.env.HOST || '0.0.0.0';
 
   httpServer.listen(port, host, () => {

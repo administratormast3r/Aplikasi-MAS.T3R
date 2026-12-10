@@ -118,7 +118,7 @@ export default defineConfig(() => {
     },
     server: {
       host: '0.0.0.0',
-      port: Number(process.env.PORT || (process.env.K_SERVICE ? 3000 : 8520)),
+      port: Number(process.env.PORT || 3000),
       allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

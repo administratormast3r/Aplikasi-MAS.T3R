@@ -265,6 +265,57 @@ async function startServer() {
     });
   }
 
+  const CONFIG_FILE_PATH = path.resolve(process.cwd(), 'mast3r-server-config.json');
+
+  function readServerConfig(): Record<string, unknown> {
+    try {
+      if (fs.existsSync(CONFIG_FILE_PATH)) {
+        const raw = fs.readFileSync(CONFIG_FILE_PATH, 'utf-8');
+        return JSON.parse(raw) as Record<string, unknown>;
+      }
+    } catch {}
+    return {};
+  }
+
+  function writeServerConfig(cfg: Record<string, unknown>): void {
+    try {
+      fs.writeFileSync(CONFIG_FILE_PATH, JSON.stringify(cfg, null, 2), 'utf-8');
+    } catch {}
+  }
+
+  app.get('/api/server-config', (_req, res) => {
+    const fileCfg = readServerConfig();
+    res.json({
+      ok: true,
+      config: {
+        spreadsheetId: fileCfg.spreadsheetId || process.env.SPREADSHEET_ID || '',
+        spreadsheetTitle: fileCfg.spreadsheetTitle || process.env.SPREADSHEET_TITLE || '',
+        appsScriptUrl: fileCfg.appsScriptUrl || process.env.APPS_SCRIPT_URL || '',
+        schoolName: fileCfg.schoolName || process.env.SCHOOL_NAME || '',
+        schoolSubtitle: fileCfg.schoolSubtitle || process.env.SCHOOL_SUBTITLE || '',
+      },
+    });
+  });
+
+  app.post('/api/server-config', (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const current = readServerConfig();
+      const updated = {
+        ...current,
+        ...body,
+        updatedAt: new Date().toISOString(),
+      };
+      writeServerConfig(updated);
+      res.json({ ok: true, config: updated });
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi server.',
+      });
+    }
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,

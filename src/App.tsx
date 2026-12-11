@@ -146,6 +146,7 @@ import {
   createUserRecord,
   getStoredSession,
   getStoredSheetConnection,
+  fetchServerSheetConnection,
   hashPassword,
   saveStoredSheetConnection,
   setStoredSession,
@@ -708,7 +709,14 @@ export default function App() {
     loadAllData()
       .then(async (data) => {
         if (!mounted) return;
-        const storedConn = getStoredSheetConnection();
+        let storedConn = getStoredSheetConnection();
+        if (!storedConn.spreadsheetId && !storedConn.appsScriptUrl) {
+          const serverConn = await fetchServerSheetConnection();
+          if (serverConn.spreadsheetId || serverConn.appsScriptUrl) {
+            storedConn = serverConn;
+            saveStoredSheetConnection(storedConn);
+          }
+        }
         const dedupedLocs = dedupeById(data.locations);
         const dedupedItems = dedupeById(data.items);
         const mergedSettings = syncCountersWithData(

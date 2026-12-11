@@ -296,6 +296,46 @@ export function getStoredSheetConnection(): PersistedSheetConnection {
   }
 }
 
+export async function syncSheetConnectionToServer(conn: PersistedSheetConnection): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    await fetch('./api/server-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        spreadsheetId: conn.spreadsheetId || '',
+        spreadsheetTitle: conn.spreadsheetTitle || '',
+        appsScriptUrl: conn.appsScriptUrl || '',
+      }),
+    });
+  } catch {
+    // Ignore network error
+  }
+}
+
+export async function fetchServerSheetConnection(): Promise<PersistedSheetConnection> {
+  if (typeof window === 'undefined') {
+    return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+  }
+  try {
+    const res = await fetch('./api/server-config');
+    if (!res.ok) return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+    const data = await res.json();
+    if (data.ok && data.config) {
+      return {
+        spreadsheetId: data.config.spreadsheetId ? String(data.config.spreadsheetId) : null,
+        spreadsheetTitle: data.config.spreadsheetTitle
+          ? normalizeLegacyBrandTitle(String(data.config.spreadsheetTitle))
+          : null,
+        appsScriptUrl: data.config.appsScriptUrl ? String(data.config.appsScriptUrl) : null,
+      };
+    }
+  } catch {
+    // Ignore
+  }
+  return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+}
+
 export function saveStoredSheetConnection(conn: PersistedSheetConnection): void {
   if (typeof window === 'undefined') return;
   try {
@@ -306,6 +346,7 @@ export function saveStoredSheetConnection(conn: PersistedSheetConnection): void 
         : null,
     };
     window.localStorage.setItem(SHEET_CONN_KEY, JSON.stringify(cleanConn));
+    void syncSheetConnectionToServer(cleanConn);
   } catch {
     // Ignore storage errors
   }

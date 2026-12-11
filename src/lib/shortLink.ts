@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { resolveAppPath } from './appUrl';
 import { isValidAppsScriptUrl } from './appsScriptTemplate';
 import { extractSpreadsheetId } from './googleSheets';
 
@@ -241,7 +242,7 @@ export async function resolveShortLinkUrl(raw: string): Promise<string> {
   let serverValidationError: string | null = null;
   try {
     const res = await fetchWithTimeout(
-      '/api/resolve-shortlink',
+      resolveAppPath('api/resolve-shortlink'),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

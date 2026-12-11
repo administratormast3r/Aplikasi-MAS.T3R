@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Pembahasan terstruktur mulai Login (Short Link s.id & konfirmasi keluar HP), Beranda, Lokasi (+ Checklist Massal & Bulan 28-31 Hari), Aset (+ Filter Kategori Ruangan, Edit Massal Kategori & Foto Kamera Auto-Kompres), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
+      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Short Link s.id & konfirmasi keluar HP), Beranda, Lokasi (Checklist Massal 28-31 Hari), Aset (Edit Massal & Foto Kamera), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {
@@ -273,15 +273,15 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
       palette: PDF_ACCENT_PALETTE.indigo,
     },
     {
-      badge: 'SETUP & KEWENANGAN',
+      badge: 'SETUP & SEMUA ROLE',
       title: 'Mulai Cepat & Matriks RBAC',
-      desc: 'Dilengkapi 6 langkah Checklist Setup Awal sekolah baru serta tabel pembagian hak akses Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah.',
+      desc: 'Tersedia untuk seluruh 4 peran (Admin, Wakasek Sarpras, Petugas Sarpras, Kepala Sekolah) lengkap dengan 6 langkah Checklist Setup Awal & Matriks Hak Akses RBAC.',
       palette: PDF_ACCENT_PALETTE.teal,
     },
     {
       badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
       title: 'Pemecahan Masalah Lapangan',
-      desc: 'Solusi cepat short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), konflik kode impor Excel, Checklist Kebersihan Massal per Bulan (28-31 hr), foto Drive, Log_Aktivitas, Apps Script v3.0, stiker T&J 121, & konfirmasi keluar APK.',
+      desc: 'Solusi cepat domain /mast3r/, port 8520, short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), konflik kode Excel, Checklist 28-31 hari, Drive Foto_Aset, Log_Aktivitas, Apps Script v3.0, & T&J 121.',
       palette: PDF_ACCENT_PALETTE.amber,
     },
   ];
@@ -345,7 +345,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFontSize(8.0);
   doc.setTextColor(219, 234, 254);
   doc.text(
-    'Web Desktop · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.0 (Log_Aktivitas) · AppSheet',
+    'Web (/mast3r/ & Port 8520) · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.0 · Semua Role RBAC',
     marginX,
     footerBandY + 23
   );
@@ -478,7 +478,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     'Rincian kewenangan Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah'
   );
 
-  const colWidths = [62, 22, 30, 32, 32]; // sum = 178mm
+  const colWidths = [58, 24, 30, 33, 33]; // sum = 178mm
   const drawMatrixHeader = () => {
     const hdrH = 8;
     ensureSpace(hdrH + 8);

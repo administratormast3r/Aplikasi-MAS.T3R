@@ -14,9 +14,9 @@ export interface GuideScreenshotMeta {
 
 const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
   login: {
-    title: 'Tangkapan Layar: Login, Short Link (s.id), Auto-Hide Tab & Konfirmasi Keluar HP',
+    title: 'Tangkapan Layar: Login (/mast3r/ & Port 8520), Short Link (s.id) & Konfirmasi Keluar HP',
     caption:
-      'Layar Login menampilkan ikon resmi baru MAS.T3R di atas tab Masuk & Daftar Akun (+ No. WA angka 0 terjaga). Tab Link Sheet mendukung input short link (s.id/..., bit.ly/...) untuk Spreadsheet & Apps Script, otomatis menutup saat terhubung, serta aman dengan konfirmasi keluar saat menekan tombol Kembali di HP/APK.',
+      'Layar Login berjalan di http://tarakanita.ddns.net/mast3r/ maupun server lokal port 8520, menampilkan ikon resmi MAS.T3R di atas tab Masuk & Daftar Akun (+ No. WA angka 0 terjaga) untuk seluruh 4 role. Tab Link Sheet mendukung short link (s.id/..., bit.ly/...) & otomatis menutup saat terhubung.',
     callouts: [
       '[1] Panel Kiri: Status Koneksi Database & WA Gateway HTTPS + Tombol Buka Ulang Pengaturan',
       '[2] Panel Kanan: Ikon Baru MAS.T3R & Tab Link Sheet (Short Link s.id/bit.ly) Auto-Hide Saat Aktif',
@@ -24,11 +24,11 @@ const SCREENSHOT_META: Record<string, GuideScreenshotMeta> = {
     ],
   },
   beranda: {
-    title: 'Tangkapan Layar: Beranda 1 Layar, Navigasi 5-Tombol & Konfirmasi Keluar HP/APK',
+    title: 'Tangkapan Layar: Beranda 1 Layar, Navigasi 5-Tombol & Buku Panduan Semua Role',
     caption:
-      'Seluruh halaman menyesuaikan lebar penuh 1 layar. Logo di sidebar tampil sejajar teks, kartu Sinkronisasi Spreadsheet di atas Pindai QR, Sebaran Nilai utuh, bilah navigasi bawah 5-tombol di layar HP, serta dialog konfirmasi keluar saat menekan Back maupun Keluar Akun di HP.',
+      'Seluruh halaman menyesuaikan lebar penuh 1 layar. Logo di sidebar tampil sejajar teks, kartu Sinkronisasi Spreadsheet di atas Pindai QR, Buku Panduan & Tentang Aplikasi tersedia untuk seluruh 4 role (Admin, WKS, Sarpras, Kepsek), bilah bawah 5-tombol di HP, & konfirmasi keluar HP.',
     callouts: [
-      '[1] Sidebar: Logo Seimbang Teks + Kartu Sinkronisasi Sheet di Atas Tombol Pindai QR',
+      '[1] Sidebar: Logo Seimbang Teks + Kartu Sinkronisasi Sheet + Menu Sesuai Role (Panduan untuk Semua Role)',
       '[2] Tampilan Full 1 Layar + Total Semua Aset di Semua Ruangan & 4 Kartu KPI Utama',
       '[3] Sebaran Nilai + Navigasi Bawah 5-Tombol, Laci Bawah & Konfirmasi Keluar Aplikasi/Akun HP',
     ],
@@ -1374,10 +1374,10 @@ export async function renderGuideChapterScreenshot(
     drawButton(ctx, mcX + mcW - 208, bodyY + 9, 192, 28, 'Kirim Pengguna ke Sheets', '#00529B', '#ffffff', undefined, 10);
 
     const roleCards = [
-      { title: 'Admin', desc: 'Kelola Akun + WA + Hapus 1-Klik', bg: '#ffe4e6', fg: '#be123c' },
-      { title: 'Wakasek Sarpras (WKS)', desc: 'Reset Password Pengguna + TTD', bg: '#ede9fe', fg: '#6d28d9' },
-      { title: 'Petugas Sarpras', desc: 'Input Aset/Servis (Pass Sendiri)', bg: '#dbeafe', fg: '#00529B' },
-      { title: 'Kepala Sekolah', desc: 'Pantau & Laporan (Pass Sendiri)', bg: '#d1fae5', fg: '#047857' },
+      { title: 'Admin', desc: 'Penuh + Kelola User + Panduan', bg: '#ffe4e6', fg: '#be123c' },
+      { title: 'Wakasek Sarpras (WKS)', desc: 'Reset Pass + DB + Panduan', bg: '#ede9fe', fg: '#6d28d9' },
+      { title: 'Petugas Sarpras', desc: 'Aset/Servis + Drive + Panduan', bg: '#dbeafe', fg: '#00529B' },
+      { title: 'Kepala Sekolah', desc: 'Beranda + Laporan + Panduan', bg: '#d1fae5', fg: '#047857' },
     ];
     const rcW = (mcW - 56) / 4;
     roleCards.forEach((rc, i) => {

@@ -15,12 +15,25 @@ import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './uti
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
 // MAS.T3R - Google Apps Script Web App v3.0
-// (Database 6-Tab incl. Log_Aktivitas + Rekap_Nama_Aset + Jadwal_Servis, AppSheet, Email/WA, Sync Foto Drive)
+// (Database 6-Tab incl. Log_Aktivitas + Rekap_Nama_Aset + Jadwal_Servis,
+//  AppSheet Multi-Role RBAC, Email/WA Laporan, & Sync Foto Google Drive)
 // =========================================================================
+// Akses Aplikasi Web MAS.T3R:
+// - Publik / Subpath Domain : http://tarakanita.ddns.net/mast3r/
+// - Server Lokal Bawaan     : http://localhost:8520 (atau http://localhost:8520/mast3r/)
+//
+// Role Pengguna (RBAC) yang Didukung Penuh (Tab "Pengguna"):
+// - admin           : Admin (akses penuh seluruh menu, user & database)
+// - wakasek_sarpras : Wakil Kepala Sekolah / WKS (aset, lokasi, laporan, pengaturan, reset pass)
+// - petugas_sarpras : Petugas Sarpras (input aset/ruangan, servis, QR, laporan & sync foto Drive)
+// - kepala_sekolah  : Kepala Sekolah (Beranda eksekutif, laporan PDF/Email/WA, Buku Panduan)
+// - pending         : Akun baru menunggu persetujuan Admin
+//
 // Tata Cara Memasang:
 // 1. Buka Google Spreadsheet sekolah Anda -> klik menu Ekstensi -> Apps Script
 // 2. Hapus kode bawaan, tempel seluruh script ini, lalu Simpan (Ctrl+S)
 // 3. Klik Terapkan -> Deployment baru -> Jenis: Aplikasi web
+//    (Jika memperbarui script lama: Kelola deployment -> Edit -> Versi baru -> Terapkan)
 // 4. "Jalankan sebagai": Saya | "Yang memiliki akses": Siapa saja (Anyone)
 // 5. Klik Terapkan, izinkan akses (Spreadsheet, MailApp, Drive), lalu salin URL Web App (.../exec)
 //
@@ -30,7 +43,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 //
 // Integrasi Opsional WhatsApp Gateway Otomatis:
 // - Di Apps Script, buka Setelan Proyek -> Properti Skrip, tambahkan:
-//   WA_GATEWAY_URL   = URL endpoint gateway (misal Fonnte/Wablas/webhook sendiri)
+//   WA_GATEWAY_URL   = URL endpoint gateway HTTPS (misal Fonnte/Wablas/webhook sendiri)
 //   WA_GATEWAY_TOKEN = Token Authorization gateway (jika diperlukan)
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
@@ -560,6 +573,39 @@ function addDaysYmd_(baseYmd, days) {
   return Utilities.formatDate(d, Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd');
 }
 
+function normalizeUserRole_(raw) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();
+  if (!s) return 'pending';
+  if (s === 'admin' || s === 'administrator') return 'admin';
+  if (s === 'wakasek_sarpras' || s.indexOf('wakasek') !== -1 || s.indexOf('wakil') !== -1 || s === 'wks') {
+    return 'wakasek_sarpras';
+  }
+  if (s === 'kepala_sekolah' || s.indexOf('kepala') !== -1 || s.indexOf('kepsek') !== -1) {
+    return 'kepala_sekolah';
+  }
+  if (
+    s === 'petugas_sarpras' ||
+    s.indexOf('petugas') !== -1 ||
+    s.indexOf('sarpras') !== -1 ||
+    s.indexOf('staff') !== -1
+  ) {
+    return 'petugas_sarpras';
+  }
+  return 'pending';
+}
+
+function normalizeUserStatus_(raw, normalizedRole) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();
+  if (s === 'suspended' || s === 'nonaktif' || s === 'inactive') return 'suspended';
+  if (s === 'pending' || s === 'menunggu') {
+    return normalizedRole === 'pending' ? 'pending' : 'active';
+  }
+  if (s === 'active' || s === 'aktif') {
+    return normalizedRole === 'pending' ? 'pending' : 'active';
+  }
+  return normalizedRole === 'pending' ? 'pending' : 'active';
+}
+
 function onSpreadsheetChangeForAppSheet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -690,11 +736,19 @@ function onSpreadsheetChangeForAppSheet(e) {
           if (fixedPhone && fixedPhone !== rawPhone) {
             phoneCell.setValue(fixedPhone);
           }
-          if (!sh.getRange(rowNum, 5).getValue()) {
-            sh.getRange(rowNum, 5).setValue('pending');
+          var roleCell = sh.getRange(rowNum, 5);
+          var rawRoleVal = String(roleCell.getDisplayValue() || roleCell.getValue() || '').trim();
+          var normalizedRole = normalizeUserRole_(rawRoleVal);
+          roleCell.setNumberFormat('@');
+          if (rawRoleVal !== normalizedRole) {
+            roleCell.setValue(normalizedRole);
           }
-          if (!sh.getRange(rowNum, 6).getValue()) {
-            sh.getRange(rowNum, 6).setValue('pending');
+          var statusCell = sh.getRange(rowNum, 6);
+          var rawStatusVal = String(statusCell.getDisplayValue() || statusCell.getValue() || '').trim();
+          var normalizedStatus = normalizeUserStatus_(rawStatusVal, normalizedRole);
+          statusCell.setNumberFormat('@');
+          if (rawStatusVal !== normalizedStatus) {
+            statusCell.setValue(normalizedStatus);
           }
         } else if (cfg.name === TAB_ACTIVITIES) {
           sh.getRange(rowNum, 1).setNumberFormat('@');
@@ -737,6 +791,7 @@ function doGet(e) {
         version: SCRIPT_VERSION,
         title: ss.getName(),
         spreadsheetId: ss.getId(),
+        rolesSupported: ['admin', 'wakasek_sarpras', 'petugas_sarpras', 'kepala_sekolah'],
         serverTime: new Date().toISOString()
       });
     }

@@ -15,7 +15,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AppSettings } from '../types/inventory';
-import { APP_EXPANSION, APP_TAGLINE } from '../data/seedData';
+import { APP_EXPANSION, APP_TAGLINE, DEFAULT_LOGO_PATH } from '../data/seedData';
 import { GUIDE_FAQ_ITEMS, USER_GUIDE_SECTIONS } from '../data/userGuideData';
 import { exportUserGuidePDF } from '../lib/guidePdf';
 
@@ -85,7 +85,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           <div className="rounded-2xl bg-white p-2.5 shadow-md shrink-0 flex items-center justify-center overflow-hidden">
             <img
-              src="/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg"
+              src={DEFAULT_LOGO_PATH}
               alt="MAS.T3R Logo"
               className="h-16 w-16 sm:h-20 sm:w-20 object-contain"
             />
@@ -108,7 +108,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berjalan di server lokal (port default 8520) &amp; PWA / Android APK berikon baru yang ergonomis (navigasi bawah 5-tombol, laci bawah, serta konfirmasi keluar saat menekan tombol Kembali maupun Keluar Akun di handphone), dukungan input short link (<code>s.id/...</code>) untuk Spreadsheet &amp; Apps Script, kompresi otomatis foto kamera HP hingga 25 MB ke batas akhir 5 MB, Filter Kategori Ruangan pada halaman Aset, Edit Massal kategori aset &amp; atribut, deteksi konflik kode impor Excel, Form Checklist Kebersihan A4 (satuan/terpilih/semua + pemilih Bulan 28–31 hari), simpan &amp; tarik foto Drive (<code>Foto_Aset</code>), rekam jejak <code>Log_Aktivitas</code> 2 arah, Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan {USER_GUIDE_SECTIONS.length} bab ber-Cover &amp; Daftar Isi PDF, serta sinkronisasi Apps Script v3.0.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berjalan di server lokal (port default 8520) maupun subpath publik (<code>http://tarakanita.ddns.net/mast3r/</code>) &amp; PWA / Android APK berikon baru yang ergonomis (navigasi bawah 5-tombol, laci bawah, serta konfirmasi keluar saat menekan tombol Kembali maupun Keluar Akun di handphone), dukungan input short link (<code>s.id/...</code>) untuk Spreadsheet &amp; Apps Script, kompresi otomatis foto kamera HP hingga 25 MB ke batas akhir 5 MB, Filter Kategori Ruangan pada halaman Aset, Edit Massal kategori aset &amp; atribut, deteksi konflik kode impor Excel, Form Checklist Kebersihan A4 (satuan/terpilih/semua + pemilih Bulan 28–31 hari), simpan &amp; tarik foto Drive (<code>Foto_Aset</code>), rekam jejak <code>Log_Aktivitas</code> 2 arah, Barcode TTD pejabat, 9 mode Laporan A4, Buku Panduan {USER_GUIDE_SECTIONS.length} bab ber-Cover &amp; Daftar Isi PDF untuk seluruh role, serta sinkronisasi Apps Script v3.0.
             </p>
           </div>
         </div>
@@ -119,7 +119,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
         <div className="flex flex-col items-center justify-center space-y-3.5">
           <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl bg-white border-2 border-blue-300 shadow-md overflow-hidden p-2">
             <img
-              src="/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg"
+              src={DEFAULT_LOGO_PATH}
               alt="MAS.T3R Logo"
               className="w-full h-full object-contain"
             />
@@ -232,7 +232,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone / Android APK (navigasi bawah 5-tombol dengan tombol Menu, ikon aplikasi baru, konfirmasi keluar aplikasi/akun saat tombol Kembali atau Keluar ditekan, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi IndexedDB v3 (termasuk store <code>activityLogs</code>), Service Worker cache offline, proxy server lokal Node/Express untuk WA Gateway HTTPS &amp; short link (<code>s.id</code> / <code>bit.ly</code>) tervalidasi (port default <code>8520</code>), kompresi foto kamera otomatis (input mentah s.d. 25 MB -&gt; hasil maks. 5 MB), &amp; notifikasi push jadwal perawatan. Seluruh 6 tab inti (termasuk <code>Log_Aktivitas</code> 2 arah), foto aset Google Drive (<code>Foto_Aset</code> kirim &amp; tarik), log servis, akun pengguna, pengaturan, hingga tab rekap (<code>Rekap_Nama_Aset</code>, <code>Jadwal_Servis</code>, &amp; <code>Rekap_Laporan</code>) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v3.0.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone / Android APK (navigasi bawah 5-tombol dengan tombol Menu, ikon aplikasi baru, konfirmasi keluar aplikasi/akun saat tombol Kembali atau Keluar ditekan, daftar vertikal rapi, dialog laci bawah sentuh 44px, serta pengunduhan PDF anti-tumpuk yang andal), dilengkapi IndexedDB v3 (termasuk store <code>activityLogs</code>), Service Worker cache offline, proxy server lokal Node/Express untuk WA Gateway HTTPS &amp; short link (<code>s.id</code> / <code>bit.ly</code>) tervalidasi (port lokal default <code>8520</code> serta subpath <code>/mast3r/</code> untuk domain <code>http://tarakanita.ddns.net/mast3r/</code>), kompresi foto kamera otomatis (input mentah s.d. 25 MB -&gt; hasil maks. 5 MB), &amp; notifikasi push jadwal perawatan. Seluruh 6 tab inti (termasuk <code>Log_Aktivitas</code> 2 arah), foto aset Google Drive (<code>Foto_Aset</code> kirim &amp; tarik), log servis, akun pengguna (mendukung seluruh 4 role RBAC), pengaturan, hingga tab rekap (<code>Rekap_Nama_Aset</code>, <code>Jadwal_Servis</code>, &amp; <code>Rekap_Laporan</code>) disinkronkan ke Google Spreadsheet / Google AppSheet melalui Apps Script v3.0.
           </p>
         </div>
       </section>

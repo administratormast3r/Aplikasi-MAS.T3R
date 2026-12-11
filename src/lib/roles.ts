@@ -33,7 +33,7 @@ export const ROLE_META: Record<UserRole, RoleMetadata> = {
     label: 'Petugas Sarpras',
     shortLabel: 'Sarpras',
     description:
-      'Hanya dapat menginput/memperbarui aset & ruangan, mencetak QR, mencatat perawatan, dan membuat laporan.',
+      'Dapat menginput/memperbarui aset & ruangan, mencetak QR, mencatat perawatan, membuat/mengirim laporan, dan membuka Buku Panduan.',
     badgeClass: 'bg-blue-100 text-[#00529B] border border-blue-200',
     dotClass: 'bg-[#00529B]',
   },
@@ -42,7 +42,7 @@ export const ROLE_META: Record<UserRole, RoleMetadata> = {
     label: 'Kepala Sekolah',
     shortLabel: 'Kepsek',
     description:
-      'Hanya dapat melihat ringkasan Beranda eksekutif dan melihat/mengunduh Laporan sekolah.',
+      'Dapat melihat ringkasan Beranda eksekutif, melihat/mengunduh/mengirim Laporan sekolah, serta membuka Buku Panduan.',
     badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
     dotClass: 'bg-emerald-600',
   },
@@ -143,7 +143,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
       };
     case 'kepala_sekolah':
       return {
-        allowedTabs: ['home', 'reports'],
+        allowedTabs: ['home', 'reports', 'guide', 'about'],
         canWriteAssets: false,
         canDeleteAssets: false,
         canViewReports: true,

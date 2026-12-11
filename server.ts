@@ -236,10 +236,41 @@ function normalizeGatewayTargetPhone(raw: unknown): string {
 async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '10mb' }));
 
+  const rawBasePath = (process.env.APP_BASE_PATH || '/mast3r').trim();
+  const appBasePath =
+    rawBasePath && rawBasePath !== '/'
+      ? `/${rawBasePath.replace(/^\/+|\/+$/g, '')}`
+      : '';
+
+  if (appBasePath) {
+    app.use((req, res, next) => {
+      const qIdx = req.url.indexOf('?');
+      const pathOnly = qIdx === -1 ? req.url : req.url.slice(0, qIdx);
+      const queryPart = qIdx === -1 ? '' : req.url.slice(qIdx);
+
+      if (pathOnly === appBasePath) {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          res.redirect(301, `${appBasePath}/${queryPart}`);
+          return;
+        }
+        req.url = `/${queryPart}`;
+      } else if (pathOnly.startsWith(`${appBasePath}/`)) {
+        const strippedPath = pathOnly.slice(appBasePath.length) || '/';
+        req.url = `${strippedPath}${queryPart}`;
+      }
+      next();
+    });
+  }
+
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, mode: 'spreadsheet-appsheet' });
+    res.json({
+      ok: true,
+      mode: 'spreadsheet-appsheet',
+      basePath: appBasePath || '/',
+    });
   });
 
   app.get('/api/wa-gateway/status', (_req, res) => {

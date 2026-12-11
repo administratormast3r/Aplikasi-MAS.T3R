@@ -51,17 +51,17 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
   {
     id: 'qs-1',
     stepNo: 1,
-    title: 'Buat Akun Admin Pertama atau Hubungkan Database Spreadsheet',
+    title: 'Buka Aplikasi (/mast3r/ atau Port 8520), Buat Admin Pertama atau Hubungkan Spreadsheet',
     description:
-      'Saat pertama kali membuka MAS.T3R tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.0 (bisa langsung menggunakan short link seperti s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
+      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Saat pertama kali membuka tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.0 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun" agar seluruh peran (Admin, WKS, Petugas Sarpras, Kepala Sekolah) siap masuk.',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
     id: 'qs-2',
     stepNo: 2,
-    title: 'Pasang & Uji Google Apps Script v3.0 (Opsional namun Direkomendasikan)',
+    title: 'Pasang & Uji Google Apps Script v3.0 untuk Seluruh Role (Opsional namun Direkomendasikan)',
     description:
-      'Salin kode Apps Script v3.0 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron 6 tab inti (termasuk Log_Aktivitas) dan Drive Foto_Aset.',
+      'Salin kode Apps Script v3.0 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron 6 tab inti (termasuk Log_Aktivitas), Drive Foto_Aset, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
     menuPath: 'Pengaturan -> Kelola Database',
   },
   {
@@ -149,6 +149,13 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
     kepsek: 'Ya',
   },
   {
+    feature: 'Buka Buku Panduan Lengkap, Unduh Panduan PDF & Tentang Aplikasi',
+    admin: 'Ya',
+    wakasek: 'Ya',
+    petugas: 'Ya',
+    kepsek: 'Ya',
+  },
+  {
     feature: 'Ubah Pengaturan Umum, Kategori, Prefix & Pejabat TTD',
     admin: 'Ya',
     wakasek: 'Ya',
@@ -157,10 +164,10 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
   },
   {
     feature: 'Kelola Database Google Spreadsheet & Apps Script v3.0',
-    admin: 'Ya',
-    wakasek: 'Ya',
-    petugas: 'Tidak',
-    kepsek: 'Tidak',
+    admin: 'Ya (Penuh)',
+    wakasek: 'Ya (Penuh)',
+    petugas: 'Auto-Sync & Unggah Foto Drive',
+    kepsek: 'Tarik Akun & Kirim Laporan Sheet/Email/WA',
   },
   {
     feature: 'Backup & Restore (.json / .xlsx 6-Tab), Lihat Log_Aktivitas & Reset Data',
@@ -182,20 +189,20 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'login',
     chapter: 'Bab 1',
-    title: 'Halaman Login, Pendaftaran Akun, Link Sheet & WA Gateway HTTPS',
+    title: 'Halaman Login, Akses Subpath (/mast3r/ & Port 8520), Pendaftaran Akun & Link Sheet',
     summary:
-      'Langkah pertama membuka MAS.T3R: setup Admin pertama, login, pendaftaran akun baru beserta Nomor WhatsApp (angka 0 terjaga), dukungan input short link (s.id/..., bit.ly/...) pada Link Sheet & Apps Script, serta pengaturan tab Link Sheet & WA Gateway yang otomatis tersembunyi saat aktif.',
+      'Langkah pertama membuka MAS.T3R via http://tarakanita.ddns.net/mast3r/ maupun server lokal port 8520: setup Admin pertama, login seluruh role, pendaftaran akun baru beserta Nomor WhatsApp (angka 0 terjaga), dukungan input short link (s.id/..., bit.ly/...) pada Link Sheet & Apps Script, serta tab Link Sheet & WA Gateway yang otomatis tersembunyi saat aktif.',
     accentColor: 'cyan',
     steps: [
       {
-        title: 'Kenali Panel Informasi MAS.T3R, Status Koneksi & Identitas Pengembang',
+        title: 'Akses Subpath /mast3r/ atau Server Lokal Port 8520 & Panel Informasi MAS.T3R',
         description:
-          'Panel kiri layar Login menampilkan identitas resmi MAS.T3R (Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci.), tagline "Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.", kartu Status Koneksi Database Google Spreadsheet & status WA Gateway lengkap dengan tombol buka ulang pengaturan bila tab ditutup, serta informasi pengembang (Antonius Seno Pratomo, S.Kom).',
+          'Buka aplikasi lewat domain sekolah http://tarakanita.ddns.net/mast3r/ atau secara lokal di http://localhost:8520 (maupun http://localhost:8520/mast3r/). Panel kiri layar Login menampilkan identitas resmi MAS.T3R (Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci.), tagline "Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.", kartu Status Koneksi Database Google Spreadsheet & status WA Gateway lengkap dengan tombol buka ulang pengaturan bila tab ditutup, serta informasi pengembang (Antonius Seno Pratomo, S.Kom).',
       },
       {
-        title: 'Setup Admin Pertama atau Masuk ke Akun yang Sudah Ada',
+        title: 'Setup Admin Pertama atau Masuk ke Akun (Admin, WKS, Petugas Sarpras, Kepala Sekolah)',
         description:
-          'Jika aplikasi baru pertama kali dipakai (belum ada pengguna dan belum tersambung ke Google Sheet), layar otomatis membuka tab "Setup Admin" untuk membuat akun Administrator utama (Nama Lengkap, Email, No. WhatsApp opsional, dan Password minimal 6 karakter). Jika akun sekolah sudah tersimpan di Google Spreadsheet, Anda bisa langsung menautkan Link Sheet (termasuk short link s.id/...) lalu menekan "Muat Ulang Akun".',
+          'Jika aplikasi baru pertama kali dipakai (belum ada pengguna dan belum tersambung ke Google Sheet), layar otomatis membuka tab "Setup Admin" untuk membuat akun Administrator utama (Nama Lengkap, Email, No. WhatsApp opsional, dan Password minimal 6 karakter). Jika akun sekolah sudah tersimpan di Google Spreadsheet, seluruh role (Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah) bisa langsung menautkan Link Sheet (termasuk short link s.id/...) lalu menekan "Muat Ulang Akun" dan masuk.',
       },
       {
         title: 'Daftar Akun Baru (+ Nomor WhatsApp Terjaga & Cek Kecocokan Password)',
@@ -229,9 +236,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'teal',
     steps: [
       {
-        title: 'Bilah Samping (Sidebar) Multi-Warna, Kartu Sinkronisasi & Status Foto Drive',
+        title: 'Bilah Samping (Sidebar) Multi-Warna, Kartu Sinkronisasi & Menu di Seluruh Role',
         description:
-          'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" jika ada foto menunggu unggah ke Drive, dan tombol "Kelola Link Sheet") tepat di atas tombol "Pindai QR", lalu daftar menu dengan warna ikon dan aksen aktif yang berbeda-beda tiap menu (Beranda Biru Tarakanita, Aset Indigo, Lokasi Amber, Laporan Violet, Pengaturan Rose, Pejabat & TTD Ungu, Kelola Database Emerald, Backup & Restore Sky, Pengguna & Role Fuchsia, Buku Panduan Teal, Tentang Aplikasi Cyan).',
+          'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" dengan tombol unggah foto ke Drive bagi Admin, WKS, maupun Petugas Sarpras, serta tombol "Kelola Link Sheet" bagi Admin/WKS) tepat di atas tombol "Pindai QR", lalu daftar menu dengan warna berbeda sesuai role. Menu "Buku Panduan" (Teal) dan "Tentang Aplikasi" (Cyan) kini tersedia di bilah samping maupun menu HP untuk seluruh 4 peran (Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah).',
       },
       {
         title: 'Bilah Atas (Top Bar), Navigasi Mobile 5-Tombol & Konfirmasi Keluar di Handphone',
@@ -450,12 +457,12 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Atur Interval Auto-Kirim Bebas & Uji Versi Skrip v3.0 dengan "Cek Koneksi"',
         description:
-          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.0 atau peringatan bila masih versi lama < v3.0 agar tab Log_Aktivitas ikut tersinkron) beserta jumlah aset, ruangan, pengguna, dan aktivitas.',
+          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.0 beserta daftar 4 role RBAC yang didukung atau peringatan bila masih versi lama < v3.0) serta jumlah aset, ruangan, pengguna, dan aktivitas. Saat perubahan terjadi dari peran Petugas Sarpras, auto-kirim aset/perawatan & unggah foto Drive tetap bekerja otomatis sesuai konfigurasi.',
       },
       {
-        title: 'Integrasi Google AppSheet dengan Trigger "onSpreadsheetChangeForAppSheet"',
+        title: 'Integrasi Google AppSheet & Normalisasi Seluruh 4 Role di Tab "Pengguna"',
         description:
-          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode/nomor WA 08, menormalisasi waktu pada tab Log_Aktivitas, dan menghitung Jadwal Servis Berikutnya (s.d. 1095 hari).',
+          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode/nomor WA 08, menormalisasi waktu tab Log_Aktivitas, menghitung Jadwal Servis Berikutnya (s.d. 1095 hari), serta menormalisasi label role di tab Pengguna ke 4 role resmi (admin, wakasek_sarpras, petugas_sarpras, kepala_sekolah) beserta status "active" otomatis.',
       },
       {
         title: 'Unduh File Excel Kosongan (6-Tab) & Excel Database Lengkap (8-Tab .xlsx)',
@@ -549,9 +556,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     accentColor: 'fuchsia',
     steps: [
       {
-        title: 'Pahami 4 Peran RBAC & Persetujuan Akun "Pending"',
+        title: 'Pahami 4 Peran RBAC, Akses Buku Panduan & Persetujuan Akun "Pending"',
         description:
-          'Di menu "Pengaturan -> Pengguna & Role", Admin dapat memantau seluruh akun termasuk pendaftar baru berstatus "Pending". Tetapkan salah satu dari 4 peran: Admin (akses penuh), Wakil Kepala Sekolah (WKS — akses penuh kecuali kelola/hapus role pengguna lain), Petugas Sarpras (input/edit aset, ruangan, catat servis, cetak QR & laporan), atau Kepala Sekolah (eksekutif lihat Beranda & Laporan).',
+          'Di menu "Pengaturan -> Pengguna & Role", Admin dapat memantau seluruh akun termasuk pendaftar baru berstatus "Pending". Tetapkan salah satu dari 4 peran: Admin (akses penuh), Wakil Kepala Sekolah (WKS — akses penuh termasuk kelola database & reset password pengguna lain, kecuali hapus/ubah role user lain), Petugas Sarpras (input/edit aset, ruangan, catat servis, cetak QR, unggah foto Drive & auto-sync perubahan, laporan, serta Buku Panduan), atau Kepala Sekolah (Beranda eksekutif, lihat/unduh/kirim Laporan termasuk Simpan ke Tab Sheet/Email/WA, serta Buku Panduan & Tentang Aplikasi).',
       },
       {
         title: 'Tambah / Edit Pengguna (+ Cek Kecocokan Password & No. WA Angka 0 Terjaga)',
@@ -772,9 +779,9 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     id: 'faq-10',
     category: 'Keamanan & Hak Akses',
     question:
-      'Mengapa tombol Hapus Aset/Ruangan atau menu Pengaturan tidak muncul di akun saya?',
+      'Mengapa tombol Hapus Aset/Ruangan atau menu Pengaturan tidak muncul di akun saya, dan siapa saja yang dapat membuka Buku Panduan atau memakai Apps Script?',
     answer:
-      'Tampilan menu disesuaikan dengan Role akun Anda. Petugas Sarpras tidak memiliki akses hapus data atau mengubah pengaturan sistem, sedangkan Kepala Sekolah khusus melihat Beranda Eksekutif dan Laporan. Jika Anda membutuhkan akses tambahan, hubungi Admin sekolah untuk memperbarui peran Anda.',
+      'Tampilan menu disesuaikan dengan Role akun Anda. Petugas Sarpras tidak memiliki akses hapus data atau mengubah pengaturan sistem, namun tetap dapat menginput aset/ruangan, mencatat servis, mengunggah foto ke Drive, menyinkronkan perubahan, dan mengirim laporan. Kepala Sekolah melihat Beranda Eksekutif serta dapat mencetak/mengirim Laporan (PDF, Excel, Email, WhatsApp, dan Simpan Rekap ke Tab Sheet). Seluruh 4 peran aktif (Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah) dapat membuka Buku Panduan Lengkap (web maupun unduh PDF) serta halaman Tentang Aplikasi.',
   },
   {
     id: 'faq-11',
@@ -823,5 +830,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Apakah Link Google Spreadsheet dan URL Apps Script bisa diisi menggunakan short link seperti s.id atau bit.ly?',
     answer:
       'Ya. Baik pada tab "Link Sheet" di Halaman Login maupun di menu Pengaturan -> Kelola Database, Anda dapat mengetik atau menempelkan short link (misalnya s.id/db-mast3r, s.id/gs-mast3r, atau bit.ly/...) baik dengan maupun tanpa awalan https://. Saat Anda menekan Simpan, Hubungkan, Cek Koneksi, atau Sinkronisasi, server aplikasi otomatis menelusuri short link tersebut menuju URL resmi docs.google.com/spreadsheets atau script.google.com/macros/s/.',
+  },
+  {
+    id: 'faq-17',
+    category: 'Akses & Hosting',
+    question:
+      'Bagaimana cara mengakses MAS.T3R melalui domain sekolah (/mast3r/) maupun server lokal (port 8520)?',
+    answer:
+      'MAS.T3R mendukung akses langsung di server lokal http://localhost:8520 (maupun http://localhost:8520/mast3r/) serta di balik reverse proxy subpath publik http://tarakanita.ddns.net/mast3r/. Seluruh aset antarmuka, ikon PWA, Service Worker, dan rute API otomatis menyesuaikan jalur dasar (/mast3r/ atau /) sehingga short link maupun WA Gateway tetap berfungsi normal di kedua alamat tersebut.',
   },
 ];

@@ -6,6 +6,7 @@ import {
   ReportSignatorySettings,
 } from '../types/inventory';
 import { addDaysISO, todayISO } from '../lib/utils';
+import { resolveAppPath } from '../lib/appUrl';
 
 export const APP_NAME = 'MAS.T3R';
 export const APP_EXPANSION =
@@ -13,8 +14,9 @@ export const APP_EXPANSION =
 export const APP_TAGLINE =
   'Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil.';
 
-export const DEFAULT_LOGO_PATH =
-  '/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg';
+export const DEFAULT_LOGO_PATH = resolveAppPath(
+  'assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg'
+);
 
 export const DEFAULT_ROOM_CATEGORIES: string[] = [
   'Kelas',

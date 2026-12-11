@@ -2,8 +2,11 @@
 
 > *"Kelola Aset Sekolah Lebih Pasti, Hingga ke Detail Terkecil."*
 
-**APLIKASI MAS.T3R** adalah aplikasi manajemen aset & sarana prasarana sekolah bernuansa **Biru ciri khas Tarakanita (`#00529B` / `#003B73`)** yang berjalan secara lokal melalui server Node.js/Express (port bawaan **`8520`**) dan responsif penuh untuk **Web Desktop maupun Handphone** (tabel penuh tanpa terpotong di desktop, sidebar membungkus rapi anti-terpotong di semua ukuran layar, & tampilan daftar vertikal terstruktur di handphone), berbasis **PWA Service Worker** (notifikasi pengingat perawatan push) serta mendukung build APK **Android (Capacitor / GitHub Actions)**, terintegrasi dengan database, penyimpanan foto Google Drive (`Foto_Aset`), & autentikasi **No-Code / Low-Code berbasis Google Spreadsheet & Google AppSheet** dengan interval auto-kirim bebas diatur sesuai kebutuhan (**Menit / Jam hingga 7 hari / 10.080 menit**, atau **0 = Mode Manual**, bawaan **5 menit**).
+**APLIKASI MAS.T3R** adalah aplikasi manajemen aset & sarana prasarana sekolah bernuansa **Biru ciri khas Tarakanita (`#00529B` / `#003B73`)** yang berjalan di server lokal Node.js/Express pada port bawaan **`8520`** (`http://localhost:8520`) maupun subpath publik **`http://tarakanita.ddns.net/mast3r/`** (`/mast3r/`). Responsif penuh untuk **Web Desktop maupun Handphone** (tabel penuh tanpa terpotong di desktop, sidebar membungkus rapi anti-terpotong di semua ukuran layar, & tampilan daftar vertikal terstruktur di handphone), berbasis **PWA Service Worker** (notifikasi pengingat perawatan push) serta mendukung build APK **Android (Capacitor / GitHub Actions)**, terintegrasi dengan database, penyimpanan foto Google Drive (`Foto_Aset`), & autentikasi **No-Code / Low-Code berbasis Google Spreadsheet & Google AppSheet** dengan interval auto-kirim bebas diatur sesuai kebutuhan (**Menit / Jam hingga 7 hari / 10.080 menit**, atau **0 = Mode Manual**, bawaan **5 menit**).
 
+- **Alamat Akses Utama**:
+  - **Publik / Subpath Domain**: `http://tarakanita.ddns.net/mast3r/` (base path `/mast3r/`)
+  - **Server Lokal Bawaan**: `http://localhost:8520` (atau `http://localhost:8520/mast3r/`)
 - **Warna Dasar**: Biru ciri khas Tarakanita (`#00529B` primer, `#003B73` aksen gelap, `#004482` / `#002E5C` gradasi) pada Mode Terang & Mode Gelap.
 - **Ikon Aplikasi**: `/public/assets/aistudio/Gemini_Generated_Image_u2bncbu2bncbu2bn_f7a1d51b.jpg`
 
@@ -64,12 +67,14 @@
 
 ## Hak Akses Role Pengguna
 
-| Role | Hak Akses & Sinkronisasi |
+Seluruh 4 peran aktif (**Admin**, **Wakasek Sarpras**, **Petugas Sarpras**, dan **Kepala Sekolah**) dapat mengakses **Buku Panduan** (web & unduh PDF) serta halaman **Tentang Aplikasi**, dan terintegrasi dengan **Google Apps Script v3.0**:
+
+| Role | Hak Akses Aplikasi, Panduan & Sinkronisasi Apps Script |
 | --- | --- |
-| **Admin** | Akses penuh seluruh menu, tambah/edit/hapus akun + nomor WhatsApp, **reset password pengguna lain**, pengaturan umum, kelola database & Apps Script, pejabat TTD, backup/restore (`.json`/`.xlsx`), laporan + kirim Email/WA, dan auto-save ke Spreadsheet. |
-| **Wakil Kepala Sekolah (WKS)** | Input/kelola aset & ruangan, laporan + kirim Email/WA, pengaturan, kelola database, pejabat TTD, backup/restore, **reset password pengguna lain**, dan auto-save ke Spreadsheet. |
-| **Petugas Sarpras** | Input/perbarui aset (termasuk Input Cepat & Aset Lama), ruangan, cetak QR & kartu servis, catat perawatan, buat laporan + kirim Email/WA, dan auto-save ke Spreadsheet. *(Hanya dapat mengganti password miliknya sendiri.)* |
-| **Kepala Sekolah** | Melihat ringkasan Beranda eksekutif dan melihat/mengunduh/mengirim Laporan (*read-only*). *(Hanya dapat mengganti password miliknya sendiri.)* |
+| **Admin** | Akses penuh seluruh menu (termasuk **Buku Panduan** & **Tentang Aplikasi**), tambah/edit/hapus akun + nomor WhatsApp, **reset password pengguna lain**, pengaturan umum, kelola database & Apps Script v3.0, pejabat TTD, backup/restore (`.json`/`.xlsx`), laporan + kirim Email/WA/Simpan `Rekap_Laporan`, serta auto-sync penuh ke Spreadsheet & Drive `Foto_Aset`. |
+| **Wakil Kepala Sekolah (WKS)** | Input/kelola/hapus aset & ruangan, **Buku Panduan** & **Tentang Aplikasi**, laporan + kirim Email/WA/Simpan `Rekap_Laporan`, pengaturan umum, kelola database & Apps Script v3.0, pejabat TTD, backup/restore, **reset password pengguna lain**, dan auto-sync penuh ke Spreadsheet & Drive `Foto_Aset`. |
+| **Petugas Sarpras** | Input/perbarui aset (termasuk Input Cepat, Aset Lama & upload foto kamera), ruangan, cetak QR & kartu servis, catat perawatan, buat/kirim laporan (PDF, Excel, Email, WA, Simpan `Rekap_Laporan`), **Buku Panduan** & **Tentang Aplikasi**, serta auto-sync perubahan aset/perawatan & unggah foto ke Google Drive `Foto_Aset` via Apps Script v3.0. *(Tidak dapat menghapus data/ubah pengaturan; hanya ganti password sendiri.)* |
+| **Kepala Sekolah** | Melihat ringkasan Beranda eksekutif (*read-only*), melihat/mengunduh/mengirim Laporan (PDF, Excel, Email, WhatsApp, Simpan `Rekap_Laporan` via Apps Script v3.0), serta mengakses **Buku Panduan** & **Tentang Aplikasi**. *(Hanya dapat mengganti password miliknya sendiri.)* |
 
 ---
 
@@ -90,16 +95,16 @@ Gunakan tombol **Unduh Excel Database** (8 tab lengkap dengan rekap) atau **Undu
 
 Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), simpan, lalu **Terapkan → Deployment baru → Aplikasi web** (*Jalankan sebagai: Saya*, *Akses: Siapa saja*). Jika memperbarui skrip dari versi sebelumnya (`< v3.0`), wajib pilih **Terapkan → Kelola deployment → Edit (ikon pensil) → Versi: Versi baru → Terapkan** agar sinkronisasi `Log_Aktivitas`, `writeReportSheet`, `uploadAssetPhoto`, dan `getDrivePhotos` aktif. Jika memakai Google AppSheet, tambahkan juga pemicu (*Trigger*) **On change** untuk fungsi `onSpreadsheetChangeForAppSheet`:
 
-- Sumber kode lengkap & terbaru (`v3.0`) tersedia langsung di dalam aplikasi (di menu **Pengaturan → Kelola Database**) dan didefinisikan di `src/lib/appsScriptTemplate.ts`.
-- Endpoint `doGet` mendukung `?action=ping` untuk cek koneksi sekaligus pelaporan versi skrip (`scriptVersion`) & jumlah `Log_Aktivitas`, `?action=pull` untuk menarik seluruh 6 tab inti (`Ruangan`, `Aset` 22 kolom, `Riwayat_Perawatan`, `Pengaturan`, `Pengguna` 9 kolom termasuk `Nomor WhatsApp` dengan pemulihan angka `0` di depan, serta `Log_Aktivitas` 10 kolom), dan `?action=getDrivePhotos&ids=...` untuk mengunduh foto aset Google Drive.
+- Sumber kode lengkap & terbaru (`v3.0`) tersedia langsung di dalam aplikasi (di menu **Pengaturan → Kelola Database** bagi Admin/WKS) dan didefinisikan di `src/lib/appsScriptTemplate.ts`.
+- Endpoint `doGet` mendukung `?action=ping` untuk cek koneksi sekaligus pelaporan versi skrip (`version: '3.0'`), `rolesSupported` (`['admin', 'wakasek_sarpras', 'petugas_sarpras', 'kepala_sekolah']`), & jumlah data; `?action=pull` untuk menarik seluruh 6 tab inti (`Ruangan`, `Aset` 22 kolom, `Riwayat_Perawatan`, `Pengaturan`, `Pengguna` 9 kolom termasuk `Nomor WhatsApp` dengan pemulihan angka `0` di depan, serta `Log_Aktivitas` 10 kolom); dan `?action=getDrivePhotos&fileIds=...` untuk mengunduh foto aset Google Drive.
 - Endpoint `doPost` mendukung:
   - `action: 'push'`: simpan penuh 6 tab inti (termasuk `Log_Aktivitas`) + 2 tab rekap otomatis (`Rekap_Nama_Aset` & `Jadwal_Servis`) secara atomik, termasuk unggah otomatis foto base64 lokal ke subfolder Google Drive **`MAS.T3R - Database Sekolah / Foto_Aset`** serta format Teks (`@`) pada kode/tanggal/Nomor WhatsApp/waktu log dan format angka `#,##0` pada nominal.
-  - `action: 'uploadAssetPhoto'`: unggah langsung 1 foto aset (dari form **Tambah/Edit Aset**, **Detail Aset**, **Input Cepat**, maupun proses terpadu **Kirim ke Spreadsheet (+X Foto)**) ke folder Google Drive **`MAS.T3R - Database Sekolah / Foto_Aset`** dan mengembalikan `driveFileId` + `driveFileUrl` sekaligus memperbarui kolom `ID Foto Drive` & `Link Foto Drive` di tab `Aset`.
+  - `action: 'uploadAssetPhoto'`: unggah langsung 1 foto aset (dari form **Tambah/Edit Aset**, **Detail Aset**, **Input Cepat**, maupun tombol unggah foto di **Sidebar / Header** untuk Admin, WKS, & Petugas Sarpras) ke folder Google Drive **`MAS.T3R - Database Sekolah / Foto_Aset`** dan mengembalikan `driveFileId` + `driveFileUrl` sekaligus memperbarui kolom `ID Foto Drive` & `Link Foto Drive` di tab `Aset`.
   - `action: 'getDrivePhotos'`: mengunduh gambar foto aset berdasarkan daftar `fileIds` dari Google Drive (`Foto_Aset`) dalam format data URL Base64 sehingga tombol **Tarik dari Spreadsheet** ikut memulihkan foto aset ke perangkat lokal & PDF.
-  - `action: 'writeReportSheet'`: menulis rekap cepat laporan aktif dari menu **Laporan** langsung ke tab `Rekap_Laporan` (`replace` atau `append`) dan mengembalikan verifikasi eksplisit (`written: true`, `sheetId` untuk tautan langsung `#gid=...`, `spreadsheetId`, serta pengecekan kecocokan target Spreadsheet). Juga didukung melalui **Google OAuth** jika login menggunakan akun Google Spreadsheet.
-  - `action: 'sendReportEmail'`: mengirim laporan PDF A4 resmi + ringkasan HTML melalui `MailApp.sendEmail` dengan `replyTo` email pengguna pengirim.
-  - `action: 'sendReportWhatsApp'`: menormalisasi nomor tujuan ke format `62...`, menyimpan lampiran PDF ke folder Drive `'MAS.T3R - Laporan Terkirim'`, mengembalikan status transparan `gatewayConfigured` + tautan `wa.me/62...` untuk diluncurkan langsung oleh aplikasi, atau mengirim langsung melalui `WA_GATEWAY_URL` di Script Properties.
-- Fungsi `onSpreadsheetChangeForAppSheet(e)` otomatis melengkapi kolom `ID`/`UID`, format teks (`@`) pada kode/tanggal/Nomor WhatsApp/waktu `Log_Aktivitas`, menyinkronkan **`ID Ruangan` ↔ `Nama Ruangan`** lewat tab `Ruangan`, memaksa `Harga Satuan = 0` jika `Aset Lama = 'Ya'`, menghitung `Jadwal Servis Berikutnya` otomatis bila `Interval Servis (Hari) > 0` (hingga 1095 hari), normalisasi tanggal `YYYY-MM-DD`, timestamp ISO, serta nilai default apabila ada baris baru yang ditambahkan dari antarmuka **Google AppSheet** maupun edit langsung di Spreadsheet.
+  - `action: 'writeReportSheet'`: menulis rekap cepat laporan aktif dari menu **Laporan** (tersedia bagi seluruh 4 role: Admin, WKS, Petugas Sarpras, & Kepala Sekolah) langsung ke tab `Rekap_Laporan` (`replace` atau `append`) dan mengembalikan verifikasi eksplisit (`written: true`, `sheetId` untuk tautan langsung `#gid=...`, `spreadsheetId`, serta pengecekan kecocokan target Spreadsheet). Juga didukung melalui **Google OAuth** jika login menggunakan akun Google Spreadsheet.
+  - `action: 'sendReportEmail'`: mengirim laporan PDF A4 resmi + ringkasan HTML melalui `MailApp.sendEmail` dengan `replyTo` email pengguna pengirim (tersedia bagi seluruh 4 role).
+  - `action: 'sendReportWhatsApp'`: menormalisasi nomor tujuan ke format `62...`, menyimpan lampiran PDF ke folder Drive `'MAS.T3R - Laporan Terkirim'`, mengembalikan status transparan `gatewayConfigured` + tautan `wa.me/62...` untuk diluncurkan langsung oleh aplikasi, atau mengirim langsung melalui `WA_GATEWAY_URL` di Script Properties (tersedia bagi seluruh 4 role).
+- Fungsi `onSpreadsheetChangeForAppSheet(e)` otomatis melengkapi kolom `ID`/`UID`, format teks (`@`) pada kode/tanggal/Nomor WhatsApp/role/status/waktu `Log_Aktivitas`, **menormalisasi input role manusiawi pada tab `Pengguna`** (`Admin`, `Wakasek` / `WKS`, `Petugas Sarpras`, `Kepala Sekolah` / `Kepsek` → `admin`, `wakasek_sarpras`, `petugas_sarpras`, `kepala_sekolah` + `Status = 'active'`), menyinkronkan **`ID Ruangan` ↔ `Nama Ruangan`** lewat tab `Ruangan`, memaksa `Harga Satuan = 0` jika `Aset Lama = 'Ya'`, menghitung `Jadwal Servis Berikutnya` otomatis bila `Interval Servis (Hari) > 0` (hingga 1095 hari), normalisasi tanggal `YYYY-MM-DD`, timestamp ISO, serta nilai default apabila ada baris baru yang ditambahkan dari antarmuka **Google AppSheet** maupun edit langsung di Spreadsheet.
 
 ---
 
@@ -118,31 +123,57 @@ Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), s
 ## Teknologi yang Digunakan
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React
-- **Backend Lokal**: Express (`server.ts`) berjalan di port bawaan `8520` (endpoint lokal `/api/health`, `/api/wa-gateway`, `/api/wa-gateway/status`)
-- **Database & Auth Sync**: Google Spreadsheet **MAS.T3R** (6 Tab Inti termasuk `Log_Aktivitas` + Tab Rekap `Rekap_Nama_Aset`, `Jadwal_Servis`, & `Rekap_Laporan`), Google Drive (`MAS.T3R - Database Sekolah / Foto_Aset`), Google AppSheet, Google Apps Script Web App v3.0 (`doGet` / `doPost` JSON + `uploadAssetPhoto` + `getDrivePhotos` + `writeReportSheet` + `MailApp` / Drive PDF) & Google OAuth
+- **Backend Lokal & Subpath**: Express (`server.ts`) berjalan di port bawaan `8520` dengan middleware subpath `APP_BASE_PATH` (`/mast3r`) dan aset relatif Vite (`base: './'`) sehingga dapat diakses baik di `http://localhost:8520/`, `http://localhost:8520/mast3r/`, maupun domain reverse proxy `http://tarakanita.ddns.net/mast3r/` (endpoint `/api/health`, `/api/resolve-short-link`, `/api/wa-gateway`, `/api/wa-gateway/status` otomatis tersedia di `/` maupun `/mast3r/`).
+- **Database & Auth Sync**: Google Spreadsheet **MAS.T3R** (6 Tab Inti termasuk `Log_Aktivitas` + Tab Rekap `Rekap_Nama_Aset`, `Jadwal_Servis`, & `Rekap_Laporan`), Google Drive (`MAS.T3R - Database Sekolah / Foto_Aset`), Google AppSheet, Google Apps Script Web App v3.0 (`doGet` / `doPost` JSON + normalisasi 4 role RBAC + `uploadAssetPhoto` + `getDrivePhotos` + `writeReportSheet` + `MailApp` / Drive PDF) & Google OAuth
 - **Offline Cache & Push**: IndexedDB v3 (`idb` termasuk store `activityLogs`), PWA Service Worker (`vite-plugin-pwa`)
 - **Dokumen, Excel & QR**: `jspdf`, `jspdf-autotable`, `exceljs`, `xlsx`, `qrcode`, `jsqr`
 - **Mobile**: Capacitor Android (`@capacitor/android`, build APK otomatis via `.github/workflows/build-android-apk.yml`)
 
 ---
 
-## Menjalankan Proyek Secara Lokal (Port 8520)
+## Menjalankan Proyek Secara Lokal (Port 8520) & Subpath `http://tarakanita.ddns.net/mast3r/`
 
 1. **Instal dependensi**:
    ```bash
    npm install --legacy-peer-deps
    ```
-2. **Jalankan server pengembangan** (`http://localhost:8520`):
+2. **Konfigurasi lingkungan opsional (`.env`)**:
+   Salin `.env.example` menjadi `.env` bila ingin menyesuaikan variabel berikut:
+   ```env
+   PORT=8520
+   APP_BASE_PATH=/mast3r
+   WA_GATEWAY_TOKEN=
+   WA_GATEWAY_URL=
+   ```
+3. **Jalankan server pengembangan** (`http://localhost:8520/` & `http://localhost:8520/mast3r/`):
    ```bash
    npm run dev
    ```
-3. **Cek TypeScript, build produksi, & jalankan server lokal** (`http://localhost:8520`):
+4. **Cek TypeScript, build produksi, & jalankan server lokal** (`http://localhost:8520/` & `http://localhost:8520/mast3r/`):
    ```bash
    npm run lint
    npm run build
    NODE_ENV=production npm start
    ```
-4. **Sinkronisasi build ke proyek Android Capacitor**:
+5. **Contoh Reverse Proxy Nginx untuk Subpath `http://tarakanita.ddns.net/mast3r/`**:
+   Arahkan `/mast3r/` ke server lokal `http://127.0.0.1:8520`:
+   ```nginx
+   location = /mast3r {
+       return 301 /mast3r/;
+   }
+
+   location /mast3r/ {
+       proxy_pass http://127.0.0.1:8520;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Real-IP $remote_addr;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header X-Forwarded-Prefix /mast3r;
+   }
+   ```
+   *(Server Express `server.ts` sudah mendukung baik Nginx yang meneruskan prefix `/mast3r/...` secara utuh maupun yang memotong prefix dengan `proxy_pass http://127.0.0.1:8520/;`.)*
+6. **Sinkronisasi build ke proyek Android Capacitor**:
    ```bash
    npm run android:sync
    ```

@@ -22,6 +22,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { resolveAppPath } from '../lib/appUrl';
 import {
   ActivityCategory,
   AppSettings,
@@ -239,7 +240,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   useEffect(() => {
     let active = true;
-    fetch('/api/wa-gateway/status')
+    fetch(resolveAppPath('api/wa-gateway/status'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { serverConfigured?: boolean } | null) => {
         if (active && data?.serverConfigured) {

@@ -1,3 +1,4 @@
+import { resolveAppPath } from './appUrl';
 import { normalizeWhatsAppInternational } from './utils';
 
 export type WaGatewayProvider = 'fonnte' | 'wablas' | 'custom';
@@ -168,7 +169,7 @@ export async function sendViaWaGatewayDirect(params: {
   // 1. Try server-side Express proxy (/api/wa-gateway) first to avoid browser CORS blocks
   let proxyFailure: string | null = null;
   try {
-    const proxyRes = await fetch('/api/wa-gateway', {
+    const proxyRes = await fetch(resolveAppPath('api/wa-gateway'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

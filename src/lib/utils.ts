@@ -1,4 +1,5 @@
 import { InventoryItem, MaintenanceStatusInfo } from '../types/inventory';
+import { resolveAppPath } from './appUrl';
 
 export function todayISO(): string {
   const now = new Date();
@@ -580,14 +581,16 @@ export function sendMaintenanceNotification(title: string, body: string, id = 10
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
+  const iconPath = resolveAppPath('pwa-192x192.png');
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.ready
       .then((reg) => {
         if (reg && typeof reg.showNotification === 'function') {
           return reg.showNotification(title, {
             body,
-            icon: '/pwa-192x192.png',
-            badge: '/pwa-192x192.png',
+            icon: iconPath,
+            badge: iconPath,
             tag: `mast3r-${id}`,
           });
         }
@@ -597,8 +600,8 @@ export function sendMaintenanceNotification(title: string, body: string, id = 10
         try {
           new Notification(title, {
             body,
-            icon: '/pwa-192x192.png',
-            badge: '/pwa-192x192.png',
+            icon: iconPath,
+            badge: iconPath,
           });
         } catch {
           // Ignore restricted notification contexts (e.g. Android Chrome non-SW)
@@ -610,8 +613,8 @@ export function sendMaintenanceNotification(title: string, body: string, id = 10
   try {
     new Notification(title, {
       body,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
+      icon: iconPath,
+      badge: iconPath,
     });
   } catch {
     // Ignore restricted notification contexts

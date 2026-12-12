@@ -53,15 +53,15 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 1,
     title: 'Buka Aplikasi (/mast3r/ atau Port 8520), Buat Admin Pertama atau Hubungkan Spreadsheet',
     description:
-      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Saat pertama kali membuka tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.0 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun" agar seluruh peran (Admin, WKS, Petugas Sarpras, Kepala Sekolah) siap masuk.',
+      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Saat pertama kali membuka tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.2 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun" agar seluruh peran (Admin, WKS, Petugas Sarpras, Kepala Sekolah) siap masuk.',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
     id: 'qs-2',
     stepNo: 2,
-    title: 'Pasang & Uji Google Apps Script v3.0 untuk Seluruh Role (Opsional namun Direkomendasikan)',
+    title: 'Pasang & Uji Google Apps Script v3.2 untuk Seluruh Role (Opsional namun Direkomendasikan)',
     description:
-      'Salin kode Apps Script v3.0 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron 6 tab inti (termasuk Log_Aktivitas), Drive Foto_Aset, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
+      'Salin kode Apps Script v3.2 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron 6 tab inti (termasuk Log_Aktivitas), Drive Foto_Aset, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
     menuPath: 'Pengaturan -> Kelola Database',
   },
   {

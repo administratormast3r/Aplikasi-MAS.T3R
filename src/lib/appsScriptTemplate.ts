@@ -14,7 +14,7 @@ import {
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v3.1
+// MAS.T3R - Google Apps Script Web App v3.2
 // (Database 6-Tab incl. Log_Aktivitas + Rekap_Nama_Aset + Jadwal_Servis,
 //  AppSheet Multi-Role RBAC, Email/WA Laporan, & Sync Foto Google Drive)
 // =========================================================================
@@ -48,7 +48,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '3.1';
+const SCRIPT_VERSION = '3.2';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';

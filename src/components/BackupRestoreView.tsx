@@ -51,6 +51,7 @@ interface BackupRestoreViewProps {
   onClearAllToZero: () => Promise<void>;
   onResetTemplate: () => Promise<void>;
   onOpenGoogleSheets: () => void;
+  onClearActivityLogs?: () => Promise<void>;
 }
 
 function formatBytes(bytes: number): string {
@@ -91,6 +92,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
   onClearAllToZero,
   onResetTemplate,
   onOpenGoogleSheets,
+  onClearActivityLogs,
 }) => {
   const [pendingBackup, setPendingBackup] = useState<{
     fileName: string;
@@ -596,9 +598,25 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="font-mono-tabular self-start sm:self-center rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:text-teal-200 whitespace-nowrap">
-            {filteredActivities.length} dari {activityLogs.length} catatan
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono-tabular rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:text-teal-200 whitespace-nowrap">
+              {filteredActivities.length} dari {activityLogs.length} catatan
+            </span>
+            {onClearActivityLogs && activityLogs.length > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  if (window.confirm('Yakin ingin menghapus semua data riwayat aktivitas aplikasi?')) {
+                    await onClearActivityLogs();
+                  }
+                }}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Bersihkan Log Aktivitas</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2.5">

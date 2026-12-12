@@ -557,6 +557,26 @@ export default function App() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [topSettingsMenuOpen, setTopSettingsMenuOpen] = useState(false);
   const [syncingSheets, setSyncingSheets] = useState<'push' | 'pull' | null>(null);
+  const [dbOnlineStatus, setDbOnlineStatus] = useState<'online' | 'offline' | 'checking'>('checking');
+
+  useEffect(() => {
+    const checkDbStatus = async () => {
+      try {
+        const res = await fetch('./api/health', { signal: AbortSignal.timeout(5000) });
+        if (res.ok) {
+          setDbOnlineStatus('online');
+        } else {
+          setDbOnlineStatus('offline');
+        }
+      } catch {
+        setDbOnlineStatus('offline');
+      }
+    };
+    checkDbStatus();
+    const interval = window.setInterval(checkDbStatus, 60000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -651,7 +671,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const duration = toast.type === 'error' ? 10000 : 4200;
+    const duration = 5000;
     const timer = window.setTimeout(() => setToast(null), duration);
     return () => window.clearTimeout(timer);
   }, [toast]);
@@ -4947,7 +4967,7 @@ export default function App() {
           {/* Main Content Area */}
           <div className="flex-1 min-w-0 overflow-x-clip lg:h-screen lg:overflow-y-auto flex flex-col">
             {/* Mobile Compact Sticky Top Header */}
-            <header className="sticky top-0 z-30 flex min-h-[56px] pt-safe items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-2.5 backdrop-blur-md shadow-2xs lg:hidden no-print">
+            <header className="sticky top-0 z-30 flex min-h-[60px] pt-safe items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-3.5 sm:px-5 py-3 backdrop-blur-md shadow-2xs lg:hidden no-print">
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <button
                   type="button"
@@ -4984,14 +5004,28 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold ${
+                    dbOnlineStatus === 'online'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : dbOnlineStatus === 'checking'
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                      : 'bg-rose-50 text-rose-800 border border-rose-200'
+                  }`}
+                  title={dbOnlineStatus === 'online' ? 'Database Online' : dbOnlineStatus === 'checking' ? 'Mengecek Database...' : 'Database Offline'}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full animate-ping ${dbOnlineStatus === 'online' ? 'bg-emerald-500' : dbOnlineStatus === 'checking' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                  <span>{dbOnlineStatus === 'online' ? 'DB On' : dbOnlineStatus === 'checking' ? 'Cek' : 'DB Off'}</span>
+                </div>
+
                 {perms.canManageGoogleSheets && isSheetConnected && (
                   <>
                     <button
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPushSheets}
-                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-[#00529B] hover:bg-blue-50 disabled:opacity-60"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[#00529B] hover:bg-blue-50 disabled:opacity-60"
                       aria-label="Kirim ke Spreadsheet"
                       title="Kirim ke Spreadsheet"
                     >
@@ -5003,7 +5037,7 @@ export default function App() {
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPullSheets}
-                      className="hidden min-[420px]:flex h-10 w-10 items-center justify-center rounded-xl text-blue-700 hover:bg-blue-50 disabled:opacity-60"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-blue-700 hover:bg-blue-50 disabled:opacity-60"
                       aria-label="Tarik dari Spreadsheet"
                       title="Tarik dari Spreadsheet"
                     >
@@ -5072,7 +5106,7 @@ export default function App() {
             </header>
 
             {/* Desktop Sticky Top Bar */}
-            <header className="sticky top-0 z-30 hidden lg:flex h-16 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-6 xl:px-8 backdrop-blur-md shadow-2xs no-print">
+            <header className="sticky top-0 z-30 hidden lg:flex h-18 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 px-6 sm:px-8 py-4 backdrop-blur-md shadow-2xs no-print">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
@@ -5120,31 +5154,41 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold ${
+                    dbOnlineStatus === 'online'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : dbOnlineStatus === 'checking'
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                      : 'border-rose-200 bg-rose-50 text-rose-800'
+                  }`}
+                  title={dbOnlineStatus === 'online' ? 'Status Database: Online' : dbOnlineStatus === 'checking' ? 'Mengecek status database...' : 'Status Database: Offline / Terputus'}
+                >
+                  <span className={`h-2 w-2 rounded-full animate-ping ${dbOnlineStatus === 'online' ? 'bg-emerald-500' : dbOnlineStatus === 'checking' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                  <span>{dbOnlineStatus === 'online' ? 'Database Online' : dbOnlineStatus === 'checking' ? 'Cek DB...' : 'Database Offline'}</span>
+                </div>
+
                 {perms.canManageGoogleSheets && isSheetConnected && (
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPushSheets}
-                      title="Kirim seluruh data aplikasi ke Google Spreadsheet"
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-700 bg-[#00529B] px-2.5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
+                      title="Kirim Data ke Spreadsheet"
+                      aria-label="Kirim ke Spreadsheet"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-blue-700 bg-[#00529B] text-white hover:bg-[#003B73] disabled:opacity-60"
                     >
-                      <CloudUpload className="h-3.5 w-3.5" />
-                      <span className="hidden xl:inline">
-                        {syncingSheets === 'push' ? 'Mengirim...' : 'Kirim ke Sheets'}
-                      </span>
+                      <CloudUpload className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       disabled={Boolean(syncingSheets)}
                       onClick={handleHeaderPullSheets}
-                      title="Tarik data terbaru dari Google Spreadsheet"
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-2.5 text-xs font-semibold text-[#00529B] hover:bg-blue-50 disabled:opacity-60 whitespace-nowrap"
+                      title="Tarik Data dari Spreadsheet"
+                      aria-label="Tarik dari Spreadsheet"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-blue-200 bg-white text-[#00529B] hover:bg-blue-50 disabled:opacity-60"
                     >
-                      <CloudDownload className="h-3.5 w-3.5" />
-                      <span className="hidden xl:inline">
-                        {syncingSheets === 'pull' ? 'Menarik...' : 'Tarik dari Sheets'}
-                      </span>
+                      <CloudDownload className="h-4 w-4" />
                     </button>
                   </div>
                 )}

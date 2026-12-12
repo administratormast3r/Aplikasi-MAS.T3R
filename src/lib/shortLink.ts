@@ -219,11 +219,23 @@ async function resolveShortLinkViaCapacitorHttp(startUrl: string): Promise<strin
   return currentUrl !== startUrl ? currentUrl : null;
 }
 
+export const PRESET_SHORT_LINKS: Record<string, string> = {
+  's.id/db-mast3r':
+    'https://docs.google.com/spreadsheets/d/1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI/edit?usp=sharing',
+  's.id/gs-mast3r':
+    'https://script.google.com/macros/s/AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg/exec',
+};
+
 export async function resolveShortLinkUrl(raw: string): Promise<string> {
   const normalized = normalizeShortLinkInput(raw);
   if (!normalized) return '';
   if (!isExternalShortOrHttpUrl(normalized)) {
     return normalized;
+  }
+
+  const cleanNoProto = normalized.replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+  if (PRESET_SHORT_LINKS[cleanNoProto]) {
+    return PRESET_SHORT_LINKS[cleanNoProto];
   }
 
   // 1. Jika berjalan di APK Capacitor (Android/iOS), pakai native HTTP agar bebas CORS & tanpa butuh server lokal

@@ -51,21 +51,27 @@ export function isValidGatewayUrl(url: string): boolean {
   }
 }
 
+export const DEFAULT_WA_GATEWAY_CONFIG: WaGatewayConfig = {
+  provider: 'fonnte',
+  url: WA_GATEWAY_PRESETS.fonnte.defaultUrl,
+  token: 'vVZYo3G7U9T6EEX6rnUL',
+};
+
 export function getStoredWaGatewayConfig(): WaGatewayConfig {
-  const empty: WaGatewayConfig = {
-    provider: 'fonnte',
-    url: WA_GATEWAY_PRESETS.fonnte.defaultUrl,
-    token: '',
-  };
-  if (typeof window === 'undefined') return empty;
+  const fallback: WaGatewayConfig = { ...DEFAULT_WA_GATEWAY_CONFIG };
+  if (typeof window === 'undefined') return fallback;
   try {
     const raw = window.localStorage.getItem(WA_GATEWAY_STORAGE_KEY);
-    if (!raw) return empty;
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<WaGatewayConfig>;
-    const url = typeof parsed.url === 'string' && parsed.url.trim()
-      ? parsed.url.trim()
-      : WA_GATEWAY_PRESETS.fonnte.defaultUrl;
-    const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+    const url =
+      typeof parsed.url === 'string' && parsed.url.trim()
+        ? parsed.url.trim()
+        : DEFAULT_WA_GATEWAY_CONFIG.url;
+    const token =
+      typeof parsed.token === 'string' && parsed.token.trim()
+        ? parsed.token.trim()
+        : DEFAULT_WA_GATEWAY_CONFIG.token;
     const provider: WaGatewayProvider =
       parsed.provider === 'fonnte' ||
       parsed.provider === 'wablas' ||
@@ -79,7 +85,7 @@ export function getStoredWaGatewayConfig(): WaGatewayConfig {
       updatedAt: parsed.updatedAt,
     };
   } catch {
-    return empty;
+    return fallback;
   }
 }
 

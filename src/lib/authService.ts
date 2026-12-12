@@ -276,23 +276,30 @@ export function clearStoredSession(): void {
   }
 }
 
+export const DEFAULT_PERSISTED_SHEET_CONNECTION: PersistedSheetConnection = {
+  spreadsheetId: '1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI',
+  spreadsheetTitle: 'database-spreadsheet-mast3r-2026-11-30',
+  appsScriptUrl:
+    'https://script.google.com/macros/s/AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg/exec',
+};
+
 export function getStoredSheetConnection(): PersistedSheetConnection {
   if (typeof window === 'undefined') {
-    return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+    return { ...DEFAULT_PERSISTED_SHEET_CONNECTION };
   }
   try {
     const raw = window.localStorage.getItem(SHEET_CONN_KEY);
-    if (!raw) return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+    if (!raw) return { ...DEFAULT_PERSISTED_SHEET_CONNECTION };
     const parsed = JSON.parse(raw) as Partial<PersistedSheetConnection>;
     return {
-      spreadsheetId: parsed.spreadsheetId ? String(parsed.spreadsheetId) : null,
+      spreadsheetId: parsed.spreadsheetId ? String(parsed.spreadsheetId) : DEFAULT_PERSISTED_SHEET_CONNECTION.spreadsheetId,
       spreadsheetTitle: parsed.spreadsheetTitle
         ? normalizeLegacyBrandTitle(String(parsed.spreadsheetTitle))
-        : null,
-      appsScriptUrl: parsed.appsScriptUrl ? String(parsed.appsScriptUrl) : null,
+        : DEFAULT_PERSISTED_SHEET_CONNECTION.spreadsheetTitle,
+      appsScriptUrl: parsed.appsScriptUrl ? String(parsed.appsScriptUrl) : DEFAULT_PERSISTED_SHEET_CONNECTION.appsScriptUrl,
     };
   } catch {
-    return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+    return { ...DEFAULT_PERSISTED_SHEET_CONNECTION };
   }
 }
 
@@ -315,25 +322,29 @@ export async function syncSheetConnectionToServer(conn: PersistedSheetConnection
 
 export async function fetchServerSheetConnection(): Promise<PersistedSheetConnection> {
   if (typeof window === 'undefined') {
-    return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+    return { ...DEFAULT_PERSISTED_SHEET_CONNECTION };
   }
   try {
     const res = await fetch('./api/server-config');
-    if (!res.ok) return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+    if (!res.ok) return { ...DEFAULT_PERSISTED_SHEET_CONNECTION };
     const data = await res.json();
     if (data.ok && data.config) {
       return {
-        spreadsheetId: data.config.spreadsheetId ? String(data.config.spreadsheetId) : null,
+        spreadsheetId: data.config.spreadsheetId
+          ? String(data.config.spreadsheetId)
+          : DEFAULT_PERSISTED_SHEET_CONNECTION.spreadsheetId,
         spreadsheetTitle: data.config.spreadsheetTitle
           ? normalizeLegacyBrandTitle(String(data.config.spreadsheetTitle))
-          : null,
-        appsScriptUrl: data.config.appsScriptUrl ? String(data.config.appsScriptUrl) : null,
+          : DEFAULT_PERSISTED_SHEET_CONNECTION.spreadsheetTitle,
+        appsScriptUrl: data.config.appsScriptUrl
+          ? String(data.config.appsScriptUrl)
+          : DEFAULT_PERSISTED_SHEET_CONNECTION.appsScriptUrl,
       };
     }
   } catch {
     // Ignore
   }
-  return { spreadsheetId: null, spreadsheetTitle: null, appsScriptUrl: null };
+  return { ...DEFAULT_PERSISTED_SHEET_CONNECTION };
 }
 
 export function saveStoredSheetConnection(conn: PersistedSheetConnection): void {

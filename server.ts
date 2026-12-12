@@ -288,9 +288,29 @@ async function startServer() {
     res.json({
       ok: true,
       config: {
-        spreadsheetId: fileCfg.spreadsheetId || process.env.SPREADSHEET_ID || '',
-        spreadsheetTitle: fileCfg.spreadsheetTitle || process.env.SPREADSHEET_TITLE || '',
-        appsScriptUrl: fileCfg.appsScriptUrl || process.env.APPS_SCRIPT_URL || '',
+        spreadsheetId:
+          fileCfg.spreadsheetId ||
+          process.env.SPREADSHEET_ID ||
+          '1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI',
+        spreadsheetTitle:
+          fileCfg.spreadsheetTitle ||
+          process.env.SPREADSHEET_TITLE ||
+          'database-spreadsheet-mast3r-2026-11-30',
+        spreadsheetShortUrl: fileCfg.spreadsheetShortUrl || 'https://s.id/db-mast3r',
+        appsScriptUrl:
+          fileCfg.appsScriptUrl ||
+          process.env.APPS_SCRIPT_URL ||
+          'https://script.google.com/macros/s/AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg/exec',
+        appsScriptShortUrl: fileCfg.appsScriptShortUrl || 'https://s.id/gs-mast3r',
+        waGatewayProvider: fileCfg.waGatewayProvider || 'fonnte',
+        waGatewayUrl:
+          fileCfg.waGatewayUrl ||
+          process.env.WA_GATEWAY_URL ||
+          'https://api.fonnte.com/send',
+        waGatewayToken:
+          fileCfg.waGatewayToken ||
+          process.env.WA_GATEWAY_TOKEN ||
+          'vVZYo3G7U9T6EEX6rnUL',
         schoolName: fileCfg.schoolName || process.env.SCHOOL_NAME || '',
         schoolSubtitle: fileCfg.schoolSubtitle || process.env.SCHOOL_SUBTITLE || '',
       },
@@ -391,10 +411,15 @@ async function startServer() {
   });
 
   app.get('/api/wa-gateway/status', (_req, res) => {
-    const serverConfigured = Boolean(
-      process.env.WA_GATEWAY_URL?.trim() && process.env.WA_GATEWAY_TOKEN?.trim()
-    );
-    res.json({ ok: true, serverConfigured });
+    const fileCfg = readServerConfig();
+    const serverToken = String(
+      fileCfg.waGatewayToken ?? process.env.WA_GATEWAY_TOKEN ?? 'vVZYo3G7U9T6EEX6rnUL'
+    ).trim();
+    const serverUrl = String(
+      fileCfg.waGatewayUrl ?? process.env.WA_GATEWAY_URL ?? 'https://api.fonnte.com/send'
+    ).trim();
+    const serverConfigured = Boolean(serverToken && serverUrl);
+    res.json({ ok: true, serverConfigured, provider: 'fonnte' });
   });
 
   const handleResolveShortlinkRequest = async (req: express.Request, res: express.Response) => {
@@ -412,6 +437,28 @@ async function startServer() {
       const normalizedStart = /^https?:\/\//i.test(rawInput)
         ? rawInput
         : `https://${rawInput}`;
+
+      if (/s\.id\/db-mast3r/i.test(normalizedStart)) {
+        res.json({
+          ok: true,
+          originalUrl: normalizedStart,
+          resolvedUrl:
+            'https://docs.google.com/spreadsheets/d/1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI/edit?usp=sharing',
+          spreadsheetId: '1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI',
+        });
+        return;
+      }
+
+      if (/s\.id\/gs-mast3r/i.test(normalizedStart)) {
+        res.json({
+          ok: true,
+          originalUrl: normalizedStart,
+          resolvedUrl:
+            'https://script.google.com/macros/s/AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg/exec',
+          spreadsheetId: null,
+        });
+        return;
+      }
       let currentUrl = normalizedStart;
 
       for (let hop = 0; hop < 10; hop += 1) {
@@ -506,11 +553,18 @@ async function startServer() {
         return;
       }
 
+      const fileCfg = readServerConfig();
       const rawGatewayUrl = String(
-        body.gatewayUrl || process.env.WA_GATEWAY_URL || ''
+        body.gatewayUrl ||
+          fileCfg.waGatewayUrl ||
+          process.env.WA_GATEWAY_URL ||
+          'https://api.fonnte.com/send'
       ).trim();
       const rawGatewayToken = String(
-        body.gatewayToken || process.env.WA_GATEWAY_TOKEN || ''
+        body.gatewayToken ||
+          fileCfg.waGatewayToken ||
+          process.env.WA_GATEWAY_TOKEN ||
+          'vVZYo3G7U9T6EEX6rnUL'
       ).trim();
 
       if (!rawGatewayUrl || !rawGatewayToken) {

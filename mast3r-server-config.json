@@ -1,6 +1,11 @@
 {
-  "spreadsheetId": "",
-  "appsScriptUrl": "",
-  "updatedAt": null,
-  "spreadsheetTitle": ""
+  "spreadsheetId": "1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI",
+  "spreadsheetTitle": "database-spreadsheet-mast3r-2026-11-30",
+  "spreadsheetShortUrl": "https://s.id/db-mast3r",
+  "appsScriptUrl": "https://script.google.com/macros/s/AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg/exec",
+  "appsScriptShortUrl": "https://s.id/gs-mast3r",
+  "waGatewayProvider": "fonnte",
+  "waGatewayUrl": "https://api.fonnte.com/send",
+  "waGatewayToken": "vVZYo3G7U9T6EEX6rnUL",
+  "updatedAt": "2026-12-12T17:05:00.000Z"
 }

@@ -112,11 +112,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const [sheetLinkInput, setSheetLinkInput] = useState(
     settings.spreadsheetId
-      ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`
-      : ''
+      ? settings.spreadsheetId === '1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI'
+        ? 'https://s.id/db-mast3r'
+        : `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`
+      : 'https://s.id/db-mast3r'
   );
   const [appsScriptInput, setAppsScriptInput] = useState(
-    settings.appsScriptUrl || ''
+    settings.appsScriptUrl
+      ? settings.appsScriptUrl.includes('AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg')
+        ? 'https://s.id/gs-mast3r'
+        : settings.appsScriptUrl
+      : 'https://s.id/gs-mast3r'
   );
 
   const [busy, setBusy] = useState(false);
@@ -143,6 +149,33 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const isWaGatewayConfigured =
     isValidGatewayUrl(waGatewayUrl) && Boolean(waGatewayToken.trim());
 
+  const autoPulledRef = useRef(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (
+      !autoPulledRef.current &&
+      users.length === 0 &&
+      (settings.spreadsheetId || settings.appsScriptUrl)
+    ) {
+      autoPulledRef.current = true;
+      onRefreshUsersFromSheet()
+        .then((latest) => {
+          if (isMounted && latest.length > 0) {
+            setInfoMsg(
+              `Terhubung ke database https://s.id/db-mast3r (memuat ${latest.length} akun pengguna).`
+            );
+          }
+        })
+        .catch(() => {
+          // Abaikan jika offline / koneksi lambat
+        });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [users.length, settings.spreadsheetId, settings.appsScriptUrl, onRefreshUsersFromSheet]);
+
   useEffect(() => {
     if (hasExistingUsers && mode === 'setup') {
       setMode('login');
@@ -152,10 +185,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   useEffect(() => {
     setSheetLinkInput(
       settings.spreadsheetId
-        ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`
-        : ''
+        ? settings.spreadsheetId === '1xpsU04z91VYnOVeHaB5Ap6Nkgp5gwMzuaWDRK-NEeKI'
+          ? 'https://s.id/db-mast3r'
+          : `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`
+        : 'https://s.id/db-mast3r'
     );
-    setAppsScriptInput(settings.appsScriptUrl || '');
+    setAppsScriptInput(
+      settings.appsScriptUrl
+        ? settings.appsScriptUrl.includes('AKfycbzluIDq6vX9OEPGHW4Ub5alemtZXNCB6-yr8KErI4dEuDkYzi6RZyQzCTq1ZiLVGDnpYg')
+          ? 'https://s.id/gs-mast3r'
+          : settings.appsScriptUrl
+        : 'https://s.id/gs-mast3r'
+    );
   }, [settings.spreadsheetId, settings.appsScriptUrl]);
 
   useEffect(() => {
@@ -579,7 +620,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       label: 'Masuk',
       activeClass: 'bg-[#00529B] text-white shadow-xs',
     },
-    ...(!isSheetConnected
+    ...((!isSheetConnected || mode === 'connect')
       ? [
           {
             id: 'connect' as AuthMode,
@@ -593,7 +634,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       label: 'Daftar Akun',
       activeClass: 'bg-blue-700 text-white shadow-xs',
     },
-    ...(!isWaGatewaySaved
+    ...((!isWaGatewaySaved || mode === 'wagateway')
       ? [
           {
             id: 'wagateway' as AuthMode,
@@ -602,7 +643,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           },
         ]
       : []),
-    ...(!hasExistingUsers
+    ...(!hasExistingUsers && !isSheetConnected
       ? [
           {
             id: 'setup' as AuthMode,
@@ -704,41 +745,41 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </span>
               </div>
 
-              <div className="space-y-1 text-[11px] text-white/95 leading-relaxed">
-                <p>
-                  Spreadsheet:{' '}
-                  <strong className="text-amber-200 break-all">
-                    {settings.spreadsheetId
-                      ? settings.spreadsheetTitle || settings.spreadsheetId
-                      : 'Belum dihubungkan'}
+              <div className="space-y-2 text-[11px] text-white/95 leading-relaxed">
+                <div>
+                  <span className="text-blue-200">Spreadsheet: </span>
+                  <strong className="text-amber-200 break-all font-semibold">
+                    {settings.spreadsheetTitle || 'database-spreadsheet-mast3r-2026-11-30'}
                   </strong>
-                </p>
-                <p>
-                  {autoSyncMinutes > 0
-                    ? `Auto-Sync (${autoSyncMinutes} Menit): `
-                    : 'Auto-Sync (Mode Manual): '}
-                  <strong className="text-sky-200">
+                  <div className="text-[10px] text-amber-200/90 font-mono mt-0.5">
+                    https://s.id/db-mast3r
+                  </div>
+                </div>
+                <div>
+                  <span className="text-blue-200">Google Apps Script: </span>
+                  <strong className="text-sky-200 font-semibold">
                     {isValidAppsScriptUrl(settings.appsScriptUrl || '')
-                      ? 'Aktif (Apps Script Web App)'
-                      : settings.spreadsheetId
-                      ? 'Baca Publik (perlu Apps Script untuk tulis)'
+                      ? 'Aktif (Auto-Sync & Tulis Otomatis)'
                       : 'Menunggu koneksi'}
                   </strong>
-                </p>
-                <p>
-                  Pengguna tersimpan:{' '}
-                  <strong className="text-emerald-200 font-mono-tabular">
+                  <div className="text-[10px] text-sky-200/90 font-mono mt-0.5">
+                    https://s.id/gs-mast3r
+                  </div>
+                </div>
+                <div>
+                  <span className="text-blue-200">Pengguna tersimpan: </span>
+                  <strong className="text-emerald-200 font-mono-tabular font-semibold">
                     {users.length} akun
                   </strong>
-                </p>
-                <p>
-                  WA Gateway:{' '}
-                  <strong className={isWaGatewaySaved ? 'text-emerald-200' : 'text-amber-200'}>
+                </div>
+                <div>
+                  <span className="text-blue-200">WA Gateway: </span>
+                  <strong className={isWaGatewaySaved ? 'text-emerald-200 font-semibold' : 'text-amber-200 font-semibold'}>
                     {isWaGatewaySaved
-                      ? `Aktif (${WA_GATEWAY_PRESETS[waProvider].label.split(' ')[0]})`
+                      ? `Aktif (Fonnte · Token: ${waGatewayToken ? `${waGatewayToken.slice(0, 4)}••••${waGatewayToken.slice(-4)}` : 'vVZYo3G7U9T6EEX6rnUL'})`
                       : 'Opsional (Pakai wa.me / Belum diatur)'}
                   </strong>
-                </p>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -885,18 +926,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
 
               {users.length === 0 && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-3 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
-                  <p className="font-bold">Belum ada akun pengguna di perangkat ini.</p>
-                  <p>
-                    {isSheetConnected ? (
-                      <>
-                        Klik tombol <strong>Tarik Daftar Pengguna Terbaru</strong> di bawah, atau buka pengaturan Link Sheet dari panel <strong>Status Koneksi Database</strong> di sebelah kiri.
-                      </>
-                    ) : (
-                      <>
-                        Buka tab <strong>Link Sheet</strong> untuk menghubungkan Google Spreadsheet / AppSheet sekolah, atau buka tab <strong>Admin Awal</strong> jika ini adalah perangkat Admin pertama.
-                      </>
-                    )}
+                <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/40 px-3.5 py-3 text-xs text-blue-950 dark:text-blue-200 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-[#00529B] dark:text-blue-300">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>Database Sekolah Terkoneksi (https://s.id/db-mast3r)</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">
+                    Akun pengguna dimuat otomatis dari Google Spreadsheet. Jika baru pertama kali dibuka di peramban ini, klik tombol <strong>Tarik Daftar Pengguna Terbaru dari Spreadsheet</strong> di bawah.
                   </p>
                 </div>
               )}

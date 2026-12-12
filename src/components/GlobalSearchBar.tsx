@@ -93,7 +93,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   return (
     <section
       aria-label="Pencarian aset global"
-      className="relative mb-4 no-print"
+      className="relative no-print"
     >
       <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2.5">
         <div className="relative flex items-center">

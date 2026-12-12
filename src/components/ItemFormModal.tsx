@@ -30,6 +30,7 @@ import {
   generateId,
   generateNextItemCode,
   parseNominalInput,
+  sortLocationsByNumber,
   todayISO,
 } from '../lib/utils';
 import {
@@ -167,6 +168,23 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     return Array.from(set);
   }, [itemCategories, initialItem?.category, copyFromItem?.category, category]);
 
+  const sortedLocations = useMemo(
+    () => sortLocationsByNumber(locations),
+    [locations]
+  );
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!templateNotice) return;
+    const t = window.setTimeout(() => setTemplateNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [templateNotice]);
+
   useEffect(() => {
     if (!isOpen) {
       prevOpenSessionRef.current = null;
@@ -215,7 +233,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setNextMaintenanceDate(initialItem.nextMaintenanceDate || '');
       setNotes(initialItem.notes);
     } else if (copyFromItem) {
-      const targetLocId = copyFromItem.locationId || defaultLocationId || locations[0]?.id || '';
+      const targetLocId =
+        copyFromItem.locationId || defaultLocationId || sortedLocations[0]?.id || '';
       const today = todayISO();
       const ivDays = copyFromItem.maintenanceIntervalDays || 0;
       const nextGen = generateNextItemCode(
@@ -244,7 +263,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setNextMaintenanceDate(ivDays > 0 ? addDaysISO(today, ivDays) : '');
       setNotes(copyFromItem.notes);
     } else {
-      const targetLocId = defaultLocationId || locations[0]?.id || '';
+      const targetLocId = defaultLocationId || sortedLocations[0]?.id || '';
       const today = todayISO();
       const nextGen = generateNextItemCode(
         existingCodes,
@@ -274,7 +293,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     isOpen,
     initialItem,
     copyFromItem,
-    locations,
+    sortedLocations,
     defaultLocationId,
     existingCodes,
     itemCategories,
@@ -716,7 +735,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
                       >
                         <option value="">-- Sesuai Sheet / Kolom Excel --</option>
-                        {locations.map((loc) => (
+                        {sortedLocations.map((loc) => (
                           <option key={loc.id} value={loc.id}>
                             {loc.name} ({loc.code})
                           </option>
@@ -1020,10 +1039,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   required
                 >
-                  {locations.length === 0 && (
+                  {sortedLocations.length === 0 && (
                     <option value="">Belum ada ruangan</option>
                   )}
-                  {locations.map((loc) => (
+                  {sortedLocations.map((loc) => (
                     <option key={loc.id} value={loc.id}>
                       {loc.name} ({loc.code})
                     </option>

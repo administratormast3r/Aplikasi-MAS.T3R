@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -111,6 +111,18 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   // Delete confirmation modal state
   const [deleteTargetUser, setDeleteTargetUser] =
     useState<StoredUserRecord | null>(null);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [feedback]);
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();

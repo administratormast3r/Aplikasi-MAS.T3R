@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -104,9 +104,23 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState<'zero' | 'sample' | null>(null);
+  const [confirmClearLogs, setConfirmClearLogs] = useState(false);
+  const [clearingLogs, setClearingLogs] = useState(false);
   const [activitySearch, setActivitySearch] = useState('');
   const [activityCategory, setActivityCategory] = useState<'all' | ActivityCategory>('all');
   const [activityPage, setActivityPage] = useState(1);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [feedback]);
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
 
   const filteredActivities = useMemo(() => {
     const q = activitySearch.trim().toLowerCase();
@@ -598,19 +612,16 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono-tabular rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:text-teal-200 whitespace-nowrap">
               {filteredActivities.length} dari {activityLogs.length} catatan
             </span>
-            {onClearActivityLogs && activityLogs.length > 0 && (
+            {onClearActivityLogs && activityLogs.length > 0 && !confirmClearLogs && (
               <button
                 type="button"
-                onClick={async () => {
-                  if (window.confirm('Yakin ingin menghapus semua data riwayat aktivitas aplikasi?')) {
-                    await onClearActivityLogs();
-                  }
-                }}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                disabled={clearingLogs}
+                onClick={() => setConfirmClearLogs(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Bersihkan Log Aktivitas</span>
@@ -618,6 +629,46 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
             )}
           </div>
         </div>
+
+        {confirmClearLogs && onClearActivityLogs && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 p-3.5 text-xs">
+            <span className="font-semibold text-rose-800 dark:text-rose-200">
+              Yakin ingin menghapus seluruh {activityLogs.length} catatan log aktivitas aplikasi (termasuk sinkronisasi ke database)?
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={clearingLogs}
+                onClick={async () => {
+                  setClearingLogs(true);
+                  setErrorMsg(null);
+                  try {
+                    await onClearActivityLogs();
+                    setConfirmClearLogs(false);
+                    setFeedback('Seluruh riwayat log aktivitas aplikasi berhasil dibersihkan.');
+                  } catch (err) {
+                    setErrorMsg(
+                      err instanceof Error ? err.message : 'Gagal membersihkan log aktivitas.'
+                    );
+                  } finally {
+                    setClearingLogs(false);
+                  }
+                }}
+                className="min-h-[36px] rounded-lg bg-rose-600 px-3.5 font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {clearingLogs ? 'Menghapus...' : 'Ya, Hapus Semua Log'}
+              </button>
+              <button
+                type="button"
+                disabled={clearingLogs}
+                onClick={() => setConfirmClearLogs(false)}
+                className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-3.5 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">

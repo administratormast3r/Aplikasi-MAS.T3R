@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   Camera,
@@ -76,6 +76,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!photoError) return;
+    const t = window.setTimeout(() => setPhotoError(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [photoError]);
 
   if (!item) return null;
 
@@ -380,9 +386,9 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => void onPrintMaintenanceCard(item)}
-                className="flex-1 min-w-[115px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                className="flex-1 min-w-[115px] inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 dark:!border-amber-800/70 dark:!bg-amber-950/55 px-3 py-2 text-xs font-semibold text-amber-800 dark:!text-amber-200 hover:bg-amber-100 dark:hover:!bg-amber-900/60"
               >
-                <ClipboardList className="h-4 w-4 shrink-0" />
+                <ClipboardList className="h-4 w-4 text-amber-700 dark:!text-amber-300 shrink-0" />
                 <span>Kartu Servis</span>
               </button>
             )}

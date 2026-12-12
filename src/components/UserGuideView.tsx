@@ -161,6 +161,18 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
   }, [checkedQuickStart]);
 
   useEffect(() => {
+    if (!feedback) return;
+    const t = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [feedback]);
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
     let cancelled = false;
     async function generateAllScreenshots() {
       const entries: [string, string][] = [];
@@ -329,7 +341,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               Buku Panduan Pengguna Lengkap {settings.appName}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita yang tersedia untuk <strong>seluruh 4 peran</strong> (<strong>Admin</strong>, <strong>Wakasek Sarpras</strong>, <strong>Petugas Sarpras</strong>, dan <strong>Kepala Sekolah</strong>) baik di akses publik (<code>http://tarakanita.ddns.net/mast3r/</code>) maupun server lokal (port <code>8520</code>): mencakup short link <code>s.id/...</code>, Filter Kategori Ruangan, Edit Massal kategori aset, kompresi otomatis foto kamera HP (mentah s.d. 25 MB ke maks. 5 MB), konfirmasi keluar di HP/APK, deteksi konflik kode impor Excel, Checklist Kebersihan A4 + Bulan dinamis 28–31 hari, foto Drive <code>Foto_Aset</code>, <code>Log_Aktivitas</code> 2 arah, &amp; Apps Script v3.0. Dilengkapi Halaman Cover &amp; Daftar Isi PDF, Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran, {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} FAQ.
+              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita yang tersedia untuk <strong>seluruh 4 peran</strong> (<strong>Admin</strong>, <strong>Wakasek Sarpras</strong>, <strong>Petugas Sarpras</strong>, dan <strong>Kepala Sekolah</strong>) baik di akses publik (<code>http://tarakanita.ddns.net/mast3r/</code>) maupun server lokal (port <code>8520</code>): mencakup koneksi database terpusat lintas perangkat, sinkronisasi langsung tanpa jeda, status DB 1 menit, layar penguncian beranimasi saat kirim/tarik data, notifikasi 5 detik, Filter Lanjutan lipat, Kartu Servis massal berkontras nyaman di Mode Gelap, pembersihan <code>Log_Aktivitas</code>, &amp; Apps Script v3.4. Dilengkapi Halaman Cover &amp; Daftar Isi PDF, Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran, {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} FAQ.
             </p>
           </div>
 
@@ -424,7 +436,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan atau FAQ (misal: /mast3r/, Port 8520, Role RBAC, Short Link s.id, Apps Script v3.0, Checklist Bulanan, Log_Aktivitas)..."
+              placeholder="Cari topik panduan atau FAQ (misal: /mast3r/, Port 8520, Role RBAC, Short Link s.id, Apps Script v3.4, Kartu Servis, Log_Aktivitas)..."
               className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
           </div>

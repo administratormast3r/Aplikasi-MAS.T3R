@@ -13,12 +13,14 @@ import {
   Clock,
   CloudDownload,
   CloudUpload,
+  Database,
   DatabaseBackup,
   FileSignature,
   FileSpreadsheet,
   Home,
   Info,
   KeyRound,
+  Laptop,
   LogOut,
   Menu,
   Moon,
@@ -26,6 +28,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   QrCode,
+  RefreshCw,
   Save,
   Settings,
   Sheet,
@@ -55,6 +58,7 @@ import {
   createDefaultSettings,
 } from './data/seedData';
 import {
+  clearActivityLogsDB,
   clearAllToZeroDB,
   deleteItemDB,
   deleteItemsBatchDB,
@@ -89,9 +93,13 @@ import {
 } from './lib/utils';
 import type { ImportAssignedPrefixSummary } from './lib/excelImportExport';
 import { exportReportToPDF } from './lib/reports';
-import { exportAssetMonitoringCardPDF } from './lib/maintenanceCard';
+import {
+  exportAssetMonitoringCardPDF,
+  exportBulkAssetMonitoringCardsPDF,
+} from './lib/maintenanceCard';
 import { exportRoomCleanlinessChecklistPDF } from './lib/cleanlinessChecklist';
 import { saveTextFile } from './lib/fileDownload';
+import { resolveAppPath } from './lib/appUrl';
 import { BrandLogo } from './components/BrandLogo';
 import { DashboardView } from './components/DashboardView';
 import {
@@ -120,7 +128,7 @@ import { LabelTargetScope } from './lib/batchLabels';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { GoogleSheetsView } from './components/GoogleSheetsView';
-import { GlobalSearchBar, SearchFilterField } from './components/GlobalSearchBar';
+import { SearchFilterField } from './components/GlobalSearchBar';
 import { PullToRefresh } from './components/PullToRefresh';
 import { UserProfileModal } from './components/UserProfileModal';
 import { readDatabaseFromSheet, writeDatabaseToSheet } from './lib/googleSheets';
@@ -558,24 +566,111 @@ export default function App() {
   const [topSettingsMenuOpen, setTopSettingsMenuOpen] = useState(false);
   const [syncingSheets, setSyncingSheets] = useState<'push' | 'pull' | null>(null);
   const [dbOnlineStatus, setDbOnlineStatus] = useState<'online' | 'offline' | 'checking'>('checking');
+  const [dbStatusDetail, setDbStatusDetail] = useState<string>('Mengecek koneksi database...');
+  const [dbLastCheckedAt, setDbLastCheckedAt] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const checkDbStatus = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!active) return;
+        setDbOnlineStatus('offline');
+        setDbStatusDetail('Perangkat sedang offline — tidak dapat menjangkau database.');
+        setDbLastCheckedAt(new Date().toISOString());
+        return;
+      }
+
+      const scriptUrl = (settings.appsScriptUrl || '').trim();
+      const sheetId = (settings.spreadsheetId || '').trim();
+
+      if (Capacitor.isNativePlatform()) {
+        try {
+          if (isValidAppsScriptUrl(scriptUrl)) {
+            const sep = scriptUrl.includes('?') ? '&' : '?';
+            const res = await fetch(`${scriptUrl}${sep}action=ping`, {
+              signal: AbortSignal.timeout(8000),
+            });
+            if (!active) return;
+            setDbOnlineStatus(res.ok ? 'online' : 'offline');
+            setDbStatusDetail(
+              res.ok
+                ? 'Database Apps Script online & siap menerima sinkronisasi.'
+                : `Apps Script mengembalikan HTTP ${res.status}.`
+            );
+          } else if (sheetId) {
+            const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:json&tq=limit%201`;
+            const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+            if (!active) return;
+            setDbOnlineStatus(res.ok ? 'online' : 'offline');
+            setDbStatusDetail(
+              res.ok
+                ? 'Google Spreadsheet dapat dijangkau.'
+                : 'Google Spreadsheet tidak dapat diakses.'
+            );
+          } else {
+            setDbOnlineStatus('offline');
+            setDbStatusDetail('Database belum dihubungkan.');
+          }
+        } catch {
+          if (!active) return;
+          setDbOnlineStatus('offline');
+          setDbStatusDetail('Gagal terhubung ke database.');
+        } finally {
+          if (active) setDbLastCheckedAt(new Date().toISOString());
+        }
+        return;
+      }
+
       try {
-        const res = await fetch('./api/health', { signal: AbortSignal.timeout(5000) });
+        const params = new URLSearchParams();
+        if (scriptUrl) params.set('appsScriptUrl', scriptUrl);
+        if (sheetId) params.set('spreadsheetId', sheetId);
+        const qs = params.toString();
+        const res = await fetch(resolveAppPath(`api/db-status${qs ? `?${qs}` : ''}`), {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!active) return;
         if (res.ok) {
-          setDbOnlineStatus('online');
+          const data = (await res.json()) as { online?: boolean; message?: string };
+          setDbOnlineStatus(data.online ? 'online' : 'offline');
+          setDbStatusDetail(
+            data.message || (data.online ? 'Database Online' : 'Database Offline')
+          );
         } else {
           setDbOnlineStatus('offline');
+          setDbStatusDetail('Server lokal gagal mengecek status database.');
         }
       } catch {
+        if (!active) return;
         setDbOnlineStatus('offline');
+        setDbStatusDetail('Tidak dapat menjangkau server / database.');
+      } finally {
+        if (active) setDbLastCheckedAt(new Date().toISOString());
       }
     };
-    checkDbStatus();
-    const interval = window.setInterval(checkDbStatus, 60000);
-    return () => window.clearInterval(interval);
-  }, []);
+
+    void checkDbStatus();
+    const interval = window.setInterval(() => {
+      void checkDbStatus();
+    }, 60000);
+    const onOnline = () => void checkDbStatus();
+    const onOffline = () => {
+      if (!active) return;
+      setDbOnlineStatus('offline');
+      setDbStatusDetail('Koneksi jaringan terputus.');
+      setDbLastCheckedAt(new Date().toISOString());
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [settings.appsScriptUrl, settings.spreadsheetId]);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
@@ -604,6 +699,8 @@ export default function App() {
     }
   });
 
+  const pushBusyRef = useRef(false);
+  const pushQueuedRef = useRef(false);
   const autoSyncBusyRef = useRef(false);
   const allowBrowserExitRef = useRef(false);
   const exitGuardTimeoutRef = useRef<number | null>(null);
@@ -671,10 +768,15 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const duration = 5000;
-    const timer = window.setTimeout(() => setToast(null), duration);
+    const timer = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (!sigError) return;
+    const timer = window.setTimeout(() => setSigError(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [sigError]);
 
   useEffect(() => {
     const isDark = theme === 'dark';
@@ -730,22 +832,39 @@ export default function App() {
       .then(async (data) => {
         if (!mounted) return;
         let storedConn = getStoredSheetConnection();
-        if (!storedConn.spreadsheetId && !storedConn.appsScriptUrl) {
-          const serverConn = await fetchServerSheetConnection();
-          if (serverConn.spreadsheetId || serverConn.appsScriptUrl) {
-            storedConn = serverConn;
-            saveStoredSheetConnection(storedConn);
-          }
-        }
+        const serverConn = await fetchServerSheetConnection();
+        const hasServerConn = Boolean(serverConn.spreadsheetId || serverConn.appsScriptUrl);
         const dedupedLocs = dedupeById(data.locations);
         const dedupedItems = dedupeById(data.items);
+        const isLocalEmpty = dedupedLocs.length === 0 && dedupedItems.length === 0;
+        const serverDiffersFromLocal =
+          hasServerConn &&
+          (serverConn.spreadsheetId !== storedConn.spreadsheetId ||
+            serverConn.appsScriptUrl !== storedConn.appsScriptUrl);
+
+        if (
+          hasServerConn &&
+          ((!storedConn.spreadsheetId && !storedConn.appsScriptUrl) ||
+            isLocalEmpty ||
+            serverDiffersFromLocal)
+        ) {
+          storedConn = serverConn;
+          saveStoredSheetConnection(storedConn);
+        }
+
+        const preferServerConn = hasServerConn && (isLocalEmpty || serverDiffersFromLocal);
         const mergedSettings = syncCountersWithData(
           {
             ...data.settings,
-            spreadsheetId: data.settings.spreadsheetId ?? storedConn.spreadsheetId ?? null,
-            spreadsheetTitle:
-              data.settings.spreadsheetTitle ?? storedConn.spreadsheetTitle ?? null,
-            appsScriptUrl: data.settings.appsScriptUrl ?? storedConn.appsScriptUrl ?? null,
+            spreadsheetId: preferServerConn
+              ? serverConn.spreadsheetId ?? data.settings.spreadsheetId ?? null
+              : data.settings.spreadsheetId ?? storedConn.spreadsheetId ?? null,
+            spreadsheetTitle: preferServerConn
+              ? serverConn.spreadsheetTitle ?? data.settings.spreadsheetTitle ?? null
+              : data.settings.spreadsheetTitle ?? storedConn.spreadsheetTitle ?? null,
+            appsScriptUrl: preferServerConn
+              ? serverConn.appsScriptUrl ?? data.settings.appsScriptUrl ?? null
+              : data.settings.appsScriptUrl ?? storedConn.appsScriptUrl ?? null,
           },
           dedupedLocs,
           dedupedItems
@@ -791,10 +910,14 @@ export default function App() {
         if (mergedSettings.spreadsheetId || isValidAppsScriptUrl(mergedSettings.appsScriptUrl || '')) {
           try {
             if (isValidAppsScriptUrl(mergedSettings.appsScriptUrl || '')) {
+              const shouldFetchPhotosOnBoot =
+                dedupedItems.length === 0 ||
+                dedupedItems.some((it) => !it.photoDataUrl && Boolean(it.drivePhotoFileId));
               const pulled = await pullDatabaseViaAppsScript(
                 mergedSettings.appsScriptUrl!,
                 dedupedItems,
-                mergedSettings.spreadsheetId
+                mergedSettings.spreadsheetId,
+                { includePhotos: shouldFetchPhotosOnBoot }
               );
               if (!mounted) return;
               const pulledHasUsers = pulled.users.length > 0;
@@ -897,12 +1020,64 @@ export default function App() {
                   }
                 }
               }
-            } else if (mergedSettings.spreadsheetId && data.users.length === 0) {
-              const pubUsers = await readPublicUsersFromSpreadsheet(mergedSettings.spreadsheetId);
-              if (mounted && pubUsers.length > 0) {
-                const deduped = dedupeUsersByUid(pubUsers);
-                await saveUsersBatchDB(deduped, true);
-                setUsers(deduped);
+            } else if (mergedSettings.spreadsheetId) {
+              if (dedupedLocs.length === 0 && dedupedItems.length === 0) {
+                const pulled = await readPublicSpreadsheetById(
+                  mergedSettings.spreadsheetId,
+                  dedupedItems
+                );
+                if (!mounted) return;
+                const nextLocs = dedupeById(pulled.locations);
+                const nextItems = dedupeById(pulled.items);
+                const nextLogs = dedupeById(pulled.maintenanceLogs);
+                const actMerge = mergeActivityLogsList(
+                  dedupedActivities,
+                  pulled.activityLogs,
+                  pulled.hasActivitiesTab
+                );
+                const userMerge = mergeStartupUsers(
+                  data.users,
+                  pulled.users,
+                  mergedSettings.lastSyncedAt,
+                  getStoredSession()?.uid ?? null
+                );
+                const nextUsers = userMerge.users;
+                const merged = mergePulledSettings(mergedSettings, pulled.settingsPatch);
+                const nextSettings = syncCountersWithData(merged, nextLocs, nextItems);
+
+                await restoreFullBackupDB({
+                  version: 1,
+                  exportedAt: new Date().toISOString(),
+                  settings: nextSettings,
+                  locations: nextLocs,
+                  items: nextItems,
+                  maintenanceLogs: nextLogs,
+                  activityLogs: actMerge.logs,
+                  users: nextUsers,
+                });
+                if (!mounted) return;
+                latestSyncRef.current = {
+                  settings: nextSettings,
+                  locations: nextLocs,
+                  items: nextItems,
+                  maintenanceLogs: nextLogs,
+                  activityLogs: actMerge.logs,
+                  users: nextUsers,
+                  hasPendingSync: false,
+                };
+                setSettings(nextSettings);
+                setLocations(nextLocs);
+                setItems(nextItems);
+                setMaintenanceLogs(nextLogs);
+                setActivityLogs(actMerge.logs);
+                setUsers(nextUsers);
+              } else if (data.users.length === 0) {
+                const pubUsers = await readPublicUsersFromSpreadsheet(mergedSettings.spreadsheetId);
+                if (mounted && pubUsers.length > 0) {
+                  const deduped = dedupeUsersByUid(pubUsers);
+                  await saveUsersBatchDB(deduped, true);
+                  setUsers(deduped);
+                }
               }
             }
           } catch {
@@ -1440,7 +1615,57 @@ export default function App() {
     }
   }, [pushSnapshotToSpreadsheet, showToast]);
 
-  // Automatic background save on configurable interval when spreadsheetId or Apps Script URL is linked
+  const triggerImmediatePush = useCallback(async () => {
+    const checkCanWrite = (snap: typeof latestSyncRef.current) => {
+      const hasScript = isValidAppsScriptUrl(snap.settings.appsScriptUrl || '');
+      return hasScript || (Boolean(snap.settings.spreadsheetId) && Boolean(getAccessToken()));
+    };
+
+    if (!checkCanWrite(latestSyncRef.current)) {
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return;
+    }
+
+    if (pushBusyRef.current) {
+      pushQueuedRef.current = true;
+      return;
+    }
+
+    pushBusyRef.current = true;
+    setSyncingSheets('push');
+    try {
+      do {
+        pushQueuedRef.current = false;
+        const snap = latestSyncRef.current;
+        if (!checkCanWrite(snap)) break;
+        await pushSnapshotToSpreadsheet(
+          {
+            settings: snap.settings,
+            locations: snap.locations,
+            items: snap.items,
+            maintenanceLogs: snap.maintenanceLogs,
+            activityLogs: snap.activityLogs,
+            users: snap.users,
+          },
+          { silent: true }
+        );
+      } while (pushQueuedRef.current);
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? `Gagal mengirim perubahan ke database: ${err.message}`
+          : 'Gagal mengirim perubahan ke database.',
+        'error'
+      );
+    } finally {
+      pushBusyRef.current = false;
+      setSyncingSheets((prev) => (prev === 'push' ? null : prev));
+    }
+  }, [pushSnapshotToSpreadsheet, showToast]);
+
+  // Automatic background sync safety net on configurable interval when offline changes queue up
   useEffect(() => {
     const hasScript = isValidAppsScriptUrl(settings.appsScriptUrl || '');
     const hasToken = Boolean(getAccessToken());
@@ -1449,7 +1674,7 @@ export default function App() {
 
     const intervalMs = autoSyncMinutes * 60 * 1000;
     const timer = window.setInterval(async () => {
-      if (autoSyncBusyRef.current) return;
+      if (autoSyncBusyRef.current || pushBusyRef.current) return;
       const snap = latestSyncRef.current;
       const snapHasScript = isValidAppsScriptUrl(snap.settings.appsScriptUrl || '');
       if (!snap.hasPendingSync || (!snap.settings.spreadsheetId && !snapHasScript)) return;
@@ -1470,7 +1695,7 @@ export default function App() {
           { silent: true }
         );
       } catch {
-        // Keep hasPendingSync = true for the next cycle
+        // Silent retry next cycle
       } finally {
         autoSyncBusyRef.current = false;
       }
@@ -1485,12 +1710,18 @@ export default function App() {
     pushSnapshotToSpreadsheet,
   ]);
 
-  const markDirtyOrPush = useCallback((targetSettings?: AppSettings) => {
-    const s = targetSettings ?? latestSyncRef.current.settings;
-    if (s.spreadsheetId || isValidAppsScriptUrl(s.appsScriptUrl || '')) {
-      setHasPendingSync(true);
-    }
-  }, []);
+  const markDirtyOrPush = useCallback(
+    (targetSettings?: AppSettings) => {
+      if (targetSettings) {
+        latestSyncRef.current.settings = targetSettings;
+      }
+      const s = targetSettings ?? latestSyncRef.current.settings;
+      if (s.spreadsheetId || isValidAppsScriptUrl(s.appsScriptUrl || '')) {
+        void triggerImmediatePush();
+      }
+    },
+    [triggerImmediatePush]
+  );
 
   const recordActivity = useCallback(
     (
@@ -1532,12 +1763,11 @@ export default function App() {
       if (!options?.skipDirty) {
         const s = latestSyncRef.current.settings;
         if (s.spreadsheetId || isValidAppsScriptUrl(s.appsScriptUrl || '')) {
-          latestSyncRef.current.hasPendingSync = true;
-          setHasPendingSync(true);
+          void triggerImmediatePush();
         }
       }
     },
-    [userProfile]
+    [userProfile, triggerImmediatePush]
   );
 
   const handleNavigate = (tab: TabView, targetRoomId?: string) => {
@@ -1607,7 +1837,7 @@ export default function App() {
           targetName: targetUser.displayName,
           details: `${targetUser.displayName} (${targetUser.email}) masuk ke aplikasi.`,
         },
-        { actor: targetUser }
+        { actor: targetUser, skipDirty: Boolean(upgradedHash) }
       );
       showToast(`Selamat datang kembali, ${targetUser.displayName}.`);
     }
@@ -1646,13 +1876,14 @@ export default function App() {
         targetName: adminRecord.displayName,
         details: `Akun Admin utama ${adminRecord.displayName} (${adminRecord.email}) dibuat.`,
       },
-      { actor: adminRecord }
+      { actor: adminRecord, skipDirty: true }
     );
     const hasSheetConfig = Boolean(
       latestSyncRef.current.settings.spreadsheetId ||
         isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || '')
     );
     let syncWarning: string | null = null;
+    setSyncingSheets('push');
     try {
       const synced = await pushSnapshotToSpreadsheet(
         {
@@ -1666,16 +1897,16 @@ export default function App() {
         { silent: true }
       );
       if (!synced && hasSheetConfig) {
-        setHasPendingSync(true);
         syncWarning =
           'URL Apps Script Web App belum diisi sehingga akun Admin belum masuk ke tab Pengguna Google Sheets.';
       }
     } catch (err) {
-      markDirtyOrPush();
       syncWarning =
         err instanceof Error
           ? err.message
           : 'Gagal mengirim akun Admin ke Google Sheets.';
+    } finally {
+      setSyncingSheets(null);
     }
     if (syncWarning) {
       showToast(
@@ -1720,7 +1951,7 @@ export default function App() {
         targetName: newUser.displayName,
         details: `Pendaftaran akun baru ${newUser.displayName} (${newUser.email}) menunggu aktivasi.`,
       },
-      { actor: newUser }
+      { actor: newUser, skipDirty: true }
     );
 
     const hasSheetConfig = Boolean(
@@ -1728,6 +1959,7 @@ export default function App() {
         isValidAppsScriptUrl(latestSyncRef.current.settings.appsScriptUrl || '')
     );
     let syncError: string | undefined;
+    setSyncingSheets('push');
     try {
       const synced = await pushSnapshotToSpreadsheet(
         {
@@ -1741,16 +1973,16 @@ export default function App() {
         { silent: true }
       );
       if (!synced && hasSheetConfig) {
-        setHasPendingSync(true);
         syncError =
           'URL Apps Script Web App belum aktif di Spreadsheet ini sehingga pendaftaran baru tersimpan di perangkat ini saja.';
       }
     } catch (err) {
-      markDirtyOrPush();
       syncError =
         err instanceof Error
           ? err.message
           : 'Gagal mengirim pendaftaran pengguna ke Google Spreadsheet.';
+    } finally {
+      setSyncingSheets(null);
     }
     return { user: newUser, syncError };
   };
@@ -2001,7 +2233,7 @@ export default function App() {
     setUserMenuOpen(false);
     setTopSettingsMenuOpen(false);
     setMobileMenuOpen(false);
-    if (isMobileDeviceOrApp() || hasPendingSync) {
+    if (isMobileDeviceOrApp()) {
       setConfirmLogoutOpen(true);
       return;
     }
@@ -2088,6 +2320,7 @@ export default function App() {
     if (!hasTarget) {
       return { syncedToSheet: false };
     }
+    setSyncingSheets('push');
     try {
       const synced = await pushSnapshotToSpreadsheet(
         {
@@ -2101,7 +2334,6 @@ export default function App() {
         { silent: true }
       );
       if (!synced) {
-        setHasPendingSync(true);
         return {
           syncedToSheet: false,
           syncError:
@@ -2110,7 +2342,6 @@ export default function App() {
       }
       return { syncedToSheet: true };
     } catch (err) {
-      markDirtyOrPush(snap.settings);
       return {
         syncedToSheet: false,
         syncError:
@@ -2118,6 +2349,8 @@ export default function App() {
             ? err.message
             : 'Gagal mengirim data pengguna ke Google Spreadsheet.',
       };
+    } finally {
+      setSyncingSheets(null);
     }
   };
 
@@ -2144,14 +2377,17 @@ export default function App() {
     const nextUsers = dedupeUsersByUid([...users, newUser]);
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    recordActivity({
-      category: 'user',
-      action: 'Tambah Pengguna Baru',
-      targetType: 'Akun',
-      targetId: newUser.uid,
-      targetName: newUser.displayName,
-      details: `Membuat akun ${newUser.displayName} (${newUser.email}) dengan role ${ROLE_META[newUser.role].label}.`,
-    });
+    recordActivity(
+      {
+        category: 'user',
+        action: 'Tambah Pengguna Baru',
+        targetType: 'Akun',
+        targetId: newUser.uid,
+        targetName: newUser.displayName,
+        details: `Membuat akun ${newUser.displayName} (${newUser.email}) dengan role ${ROLE_META[newUser.role].label}.`,
+      },
+      { skipDirty: true }
+    );
     return await syncUpdatedUsersToSheet(nextUsers);
   };
 
@@ -2210,14 +2446,17 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    recordActivity({
-      category: 'user',
-      action: 'Perbarui Data Pengguna',
-      targetType: 'Akun',
-      targetId: updatedUser.uid,
-      targetName: updatedUser.displayName,
-      details: `Memperbarui pengguna ${updatedUser.displayName} (${ROLE_META[updatedUser.role].label}, status: ${updatedUser.status}).`,
-    });
+    recordActivity(
+      {
+        category: 'user',
+        action: 'Perbarui Data Pengguna',
+        targetType: 'Akun',
+        targetId: updatedUser.uid,
+        targetName: updatedUser.displayName,
+        details: `Memperbarui pengguna ${updatedUser.displayName} (${ROLE_META[updatedUser.role].label}, status: ${updatedUser.status}).`,
+      },
+      { skipDirty: true }
+    );
     return await syncUpdatedUsersToSheet(nextUsers);
   };
 
@@ -2262,14 +2501,17 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    recordActivity({
-      category: 'user',
-      action: 'Ubah Profil Sendiri',
-      targetType: 'Akun',
-      targetId: updatedUser.uid,
-      targetName: updatedUser.displayName,
-      details: `Memperbarui profil akun pribadi (${updatedUser.displayName}, ${updatedUser.email}).`,
-    });
+    recordActivity(
+      {
+        category: 'user',
+        action: 'Ubah Profil Sendiri',
+        targetType: 'Akun',
+        targetId: updatedUser.uid,
+        targetName: updatedUser.displayName,
+        details: `Memperbarui profil akun pribadi (${updatedUser.displayName}, ${updatedUser.email}).`,
+      },
+      { skipDirty: true }
+    );
     const syncRes = await syncUpdatedUsersToSheet(nextUsers);
     if (syncRes.syncError) {
       showToast(`Profil disimpan lokal, namun gagal kirim ke Sheets: ${syncRes.syncError}`, 'error');
@@ -2303,14 +2545,17 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    recordActivity({
-      category: 'user',
-      action: 'Reset Password Pengguna',
-      targetType: 'Akun',
-      targetId: target.uid,
-      targetName: target.displayName,
-      details: `Mereset kata sandi untuk akun ${target.displayName} (${target.email}).`,
-    });
+    recordActivity(
+      {
+        category: 'user',
+        action: 'Reset Password Pengguna',
+        targetType: 'Akun',
+        targetId: target.uid,
+        targetName: target.displayName,
+        details: `Mereset kata sandi untuk akun ${target.displayName} (${target.email}).`,
+      },
+      { skipDirty: true }
+    );
     return await syncUpdatedUsersToSheet(nextUsers);
   };
 
@@ -2326,20 +2571,22 @@ export default function App() {
     const nextUsers = users.filter((u) => u.uid !== uid);
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    recordActivity({
-      category: 'user',
-      action: 'Hapus Akun Pengguna',
-      targetType: 'Akun',
-      targetId: uid,
-      targetName: target?.displayName || uid,
-      details: `Menghapus akun pengguna ${target ? `${target.displayName} (${target.email})` : uid}.`,
-    });
+    recordActivity(
+      {
+        category: 'user',
+        action: 'Hapus Akun Pengguna',
+        targetType: 'Akun',
+        targetId: uid,
+        targetName: target?.displayName || uid,
+        details: `Menghapus akun pengguna ${target ? `${target.displayName} (${target.email})` : uid}.`,
+      },
+      { skipDirty: true }
+    );
 
-    void syncUpdatedUsersToSheet(nextUsers).then((res) => {
-      if (res.syncError) {
-        showToast(res.syncError, 'error');
-      }
-    });
+    const res = await syncUpdatedUsersToSheet(nextUsers);
+    if (res.syncError) {
+      showToast(res.syncError, 'error');
+    }
   };
 
   const handleChangeOwnPassword = async (
@@ -2366,14 +2613,17 @@ export default function App() {
     );
     latestSyncRef.current.users = nextUsers;
     setUsers(nextUsers);
-    recordActivity({
-      category: 'user',
-      action: 'Ubah Password Sendiri',
-      targetType: 'Akun',
-      targetId: userProfile.uid,
-      targetName: userProfile.displayName,
-      details: `${userProfile.displayName} mengubah kata sandi pribadinya.`,
-    });
+    recordActivity(
+      {
+        category: 'user',
+        action: 'Ubah Password Sendiri',
+        targetType: 'Akun',
+        targetId: userProfile.uid,
+        targetName: userProfile.displayName,
+        details: `${userProfile.displayName} mengubah kata sandi pribadinya.`,
+      },
+      { skipDirty: true }
+    );
     const syncRes = await syncUpdatedUsersToSheet(nextUsers);
     if (syncRes.syncError) {
       showToast(`Password diubah di perangkat, namun gagal kirim ke Sheets: ${syncRes.syncError}`, 'error');
@@ -2428,13 +2678,16 @@ export default function App() {
       spreadsheetTitle: updated.spreadsheetTitle ?? null,
       appsScriptUrl: updated.appsScriptUrl ?? null,
     });
-    recordActivity({
-      category: 'settings',
-      action: 'Simpan Pengaturan Aplikasi',
-      targetType: 'Pengaturan',
-      targetName: updated.schoolName,
-      details: `Memperbarui pengaturan aplikasi & identitas sekolah (${updated.appName} — ${updated.schoolName}).`,
-    });
+    recordActivity(
+      {
+        category: 'settings',
+        action: 'Simpan Pengaturan Aplikasi',
+        targetType: 'Pengaturan',
+        targetName: updated.schoolName,
+        details: `Memperbarui pengaturan aplikasi & identitas sekolah (${updated.appName} — ${updated.schoolName}).`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(updated);
     showToast('Pengaturan aplikasi berhasil diperbarui.');
   };
@@ -2453,7 +2706,6 @@ export default function App() {
       await saveSettingsDB(updatedSettings);
       latestSyncRef.current.settings = updatedSettings;
       setSettings(updatedSettings);
-      markDirtyOrPush(updatedSettings);
     }
   };
 
@@ -2471,7 +2723,6 @@ export default function App() {
       await saveSettingsDB(updatedSettings);
       latestSyncRef.current.settings = updatedSettings;
       setSettings(updatedSettings);
-      markDirtyOrPush(updatedSettings);
     }
   };
 
@@ -2493,19 +2744,22 @@ export default function App() {
       setDetailItem(item);
     }
     await persistItemCodeCounterIfHigher(nextCounter);
-    recordActivity({
-      category: 'item',
-      action: isNew ? 'Tambah Aset Baru' : 'Ubah Data Aset',
-      targetType: 'Aset',
-      targetId: item.id,
-      targetName: `${item.name} (${item.code})`,
-      details: `${isNew ? 'Menambahkan' : 'Memperbarui'} aset "${item.name}" kode ${item.code} (${item.quantity} ${item.unit}, kondisi: ${item.condition}).`,
-    });
+    recordActivity(
+      {
+        category: 'item',
+        action: isNew ? 'Tambah Aset Baru' : 'Ubah Data Aset',
+        targetType: 'Aset',
+        targetId: item.id,
+        targetName: `${item.name} (${item.code})`,
+        details: `${isNew ? 'Menambahkan' : 'Memperbarui'} aset "${item.name}" kode ${item.code} (${item.quantity} ${item.unit}, kondisi: ${item.condition}).`,
+      },
+      { skipDirty: true }
+    );
+    if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
+      await syncSingleAssetPhotoToDrive(item, { silent: true });
+    }
     markDirtyOrPush();
     showToast(`Aset "${item.name}" berhasil disimpan.`);
-    if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
-      void syncSingleAssetPhotoToDrive(item);
-    }
   };
 
   const handleFastRoomSaveItem = async (
@@ -2519,18 +2773,21 @@ export default function App() {
     setItems(nextList);
     setRecentItemIds((prev) => [item.id, ...prev.filter((id) => id !== item.id)].slice(0, 50));
     await persistItemCodeCounterIfHigher(nextCounter);
-    recordActivity({
-      category: 'item',
-      action: 'Input Cepat Aset Ruangan',
-      targetType: 'Aset',
-      targetId: item.id,
-      targetName: `${item.name} (${item.code})`,
-      details: `Input cepat aset "${item.name}" kode ${item.code} (${item.quantity} ${item.unit}) di ${locationMap.get(item.locationId)?.name ?? 'Tanpa Ruangan'}.`,
-    });
-    markDirtyOrPush();
+    recordActivity(
+      {
+        category: 'item',
+        action: 'Input Cepat Aset Ruangan',
+        targetType: 'Aset',
+        targetId: item.id,
+        targetName: `${item.name} (${item.code})`,
+        details: `Input cepat aset "${item.name}" kode ${item.code} (${item.quantity} ${item.unit}) di ${locationMap.get(item.locationId)?.name ?? 'Tanpa Ruangan'}.`,
+      },
+      { skipDirty: true }
+    );
     if (item.photoDataUrl && item.photoDataUrl.startsWith('data:image/') && !item.drivePhotoFileId) {
-      void syncSingleAssetPhotoToDrive(item);
+      await syncSingleAssetPhotoToDrive(item, { silent: true });
     }
+    markDirtyOrPush();
   };
 
   const handleBulkUpdateItems = async (
@@ -2591,6 +2848,7 @@ export default function App() {
     if (updatedList.length === 0) return;
 
     await saveItemsBatchDB(updatedList);
+    latestSyncRef.current.items = nextItems;
     setItems(nextItems);
     if (detailItem && idSet.has(detailItem.id)) {
       const updatedDetail = updatedList.find((u) => u.id === detailItem.id);
@@ -2616,7 +2874,6 @@ export default function App() {
       }
     }
 
-    markDirtyOrPush();
     const changedParts: string[] = [];
     if (updates.locationId !== undefined) {
       const roomName = updates.locationId
@@ -2647,13 +2904,17 @@ export default function App() {
           : 'jadwal servis → Tanpa Jadwal'
       );
     }
-    recordActivity({
-      category: 'item',
-      action: 'Edit Massal Aset',
-      targetType: 'Aset',
-      targetName: `${updatedList.length} aset`,
-      details: `Memperbarui ${updatedList.length} aset secara massal (${changedParts.join(', ')}).`,
-    });
+    recordActivity(
+      {
+        category: 'item',
+        action: 'Edit Massal Aset',
+        targetType: 'Aset',
+        targetName: `${updatedList.length} aset`,
+        details: `Memperbarui ${updatedList.length} aset secara massal (${changedParts.join(', ')}).`,
+      },
+      { skipDirty: true }
+    );
+    markDirtyOrPush();
     showToast(
       `${updatedList.length} aset berhasil diperbarui (${changedParts.join(', ')}).`
     );
@@ -2664,6 +2925,7 @@ export default function App() {
     await deleteItemsBatchDB(itemIds);
     const idSet = new Set(itemIds);
     const remainingItems = items.filter((i) => !idSet.has(i.id));
+    latestSyncRef.current.items = remainingItems;
     setItems(remainingItems);
     if (detailItem && idSet.has(detailItem.id)) {
       setDetailItem(null);
@@ -2678,13 +2940,16 @@ export default function App() {
       latestSyncRef.current.settings = nextSettings;
       setSettings(nextSettings);
     }
-    recordActivity({
-      category: 'item',
-      action: 'Hapus Massal Aset',
-      targetType: 'Aset',
-      targetName: `${itemIds.length} aset`,
-      details: `Menghapus ${itemIds.length} aset secara massal dari database.`,
-    });
+    recordActivity(
+      {
+        category: 'item',
+        action: 'Hapus Massal Aset',
+        targetType: 'Aset',
+        targetName: `${itemIds.length} aset`,
+        details: `Menghapus ${itemIds.length} aset secara massal dari database.`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(nextSettings);
     showToast(`${itemIds.length} aset berhasil dihapus.`);
   };
@@ -2715,6 +2980,42 @@ export default function App() {
     }
   };
 
+  const handlePrintBulkMaintenanceCards = async (
+    targetItems: InventoryItem[],
+    scopeLabel?: string
+  ) => {
+    if (targetItems.length === 0) {
+      showToast('Tidak ada aset yang dipilih untuk dicetak kartu servisnya.', 'error');
+      return;
+    }
+    try {
+      const filename = await exportBulkAssetMonitoringCardsPDF(
+        targetItems,
+        locationMap,
+        maintenanceLogs,
+        settings,
+        scopeLabel
+      );
+      recordActivity({
+        category: 'report',
+        action: 'Cetak Massal Kartu Servis',
+        targetType: 'Kartu Servis PDF',
+        targetName: `${targetItems.length} aset`,
+        details: `Mencetak ${targetItems.length} kartu monitoring servis aset (${scopeLabel || 'Massal'}) -> ${filename}.`,
+      });
+      showToast(
+        `${targetItems.length} kartu servis aset berhasil dibuat dalam 1 PDF: ${filename}`
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Gagal membuat PDF kartu servis massal.',
+        'error'
+      );
+    }
+  };
+
   const handleUpdateItemPhoto = async (
     item: InventoryItem,
     photoDataUrl: string | null
@@ -2737,21 +3038,24 @@ export default function App() {
     if (detailItem?.id === updatedItem.id) {
       setDetailItem(updatedItem);
     }
-    recordActivity({
-      category: 'item',
-      action: photoDataUrl ? 'Unggah Foto Aset' : 'Hapus Foto Aset',
-      targetType: 'Aset',
-      targetId: item.id,
-      targetName: `${item.name} (${item.code})`,
-      details: photoDataUrl
-        ? `Memperbarui foto dokumentasi aset "${item.name}".`
-        : `Menghapus foto aset "${item.name}".`,
-    });
+    recordActivity(
+      {
+        category: 'item',
+        action: photoDataUrl ? 'Unggah Foto Aset' : 'Hapus Foto Aset',
+        targetType: 'Aset',
+        targetId: item.id,
+        targetName: `${item.name} (${item.code})`,
+        details: photoDataUrl
+          ? `Memperbarui foto dokumentasi aset "${item.name}".`
+          : `Menghapus foto aset "${item.name}".`,
+      },
+      { skipDirty: true }
+    );
+    if (photoDataUrl && photoDataUrl.startsWith('data:image/')) {
+      await syncSingleAssetPhotoToDrive(updatedItem, { silent: true });
+    }
     markDirtyOrPush();
     showToast(photoDataUrl ? 'Foto aset berhasil disimpan.' : 'Foto aset dihapus.');
-    if (photoDataUrl && photoDataUrl.startsWith('data:image/')) {
-      void syncSingleAssetPhotoToDrive(updatedItem);
-    }
   };
 
   const handleAddRoomCategory = async (newCategory: string) => {
@@ -2769,13 +3073,16 @@ export default function App() {
     await saveSettingsDB(updated);
     latestSyncRef.current.settings = updated;
     setSettings(updated);
-    recordActivity({
-      category: 'settings',
-      action: 'Tambah Kategori Ruangan',
-      targetType: 'Kategori Ruangan',
-      targetName: trimmed,
-      details: `Menambahkan kategori ruangan "${trimmed}".`,
-    });
+    recordActivity(
+      {
+        category: 'settings',
+        action: 'Tambah Kategori Ruangan',
+        targetType: 'Kategori Ruangan',
+        targetName: trimmed,
+        details: `Menambahkan kategori ruangan "${trimmed}".`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(updated);
     showToast(`Kategori ruangan "${trimmed}" ditambahkan.`);
   };
@@ -2795,13 +3102,16 @@ export default function App() {
     await saveSettingsDB(updated);
     latestSyncRef.current.settings = updated;
     setSettings(updated);
-    recordActivity({
-      category: 'settings',
-      action: 'Tambah Lantai Ruangan',
-      targetType: 'Lantai',
-      targetName: trimmed,
-      details: `Menambahkan daftar lantai "${trimmed}".`,
-    });
+    recordActivity(
+      {
+        category: 'settings',
+        action: 'Tambah Lantai Ruangan',
+        targetType: 'Lantai',
+        targetName: trimmed,
+        details: `Menambahkan daftar lantai "${trimmed}".`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(updated);
     showToast(`Lantai "${trimmed}" ditambahkan.`);
   };
@@ -2821,13 +3131,16 @@ export default function App() {
     await saveSettingsDB(updated);
     latestSyncRef.current.settings = updated;
     setSettings(updated);
-    recordActivity({
-      category: 'settings',
-      action: 'Tambah Kategori Aset',
-      targetType: 'Kategori Aset',
-      targetName: trimmed,
-      details: `Menambahkan kategori aset "${trimmed}".`,
-    });
+    recordActivity(
+      {
+        category: 'settings',
+        action: 'Tambah Kategori Aset',
+        targetType: 'Kategori Aset',
+        targetName: trimmed,
+        details: `Menambahkan kategori aset "${trimmed}".`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(updated);
     showToast(`Kategori aset "${trimmed}" ditambahkan.`);
   };
@@ -2846,23 +3159,28 @@ export default function App() {
     if (!userProfile) return;
     const isNew = !locations.some((l) => l.id === room.id);
     await saveLocationDB(room);
-    setLocations((prev) => {
-      const exists = prev.some((l) => l.id === room.id);
-      const next = exists ? prev.map((l) => (l.id === room.id ? room : l)) : [room, ...prev];
-      return dedupeById(next);
-    });
+    const currentLocs = latestSyncRef.current.locations;
+    const exists = currentLocs.some((l) => l.id === room.id);
+    const nextLocations = dedupeById(
+      exists ? currentLocs.map((l) => (l.id === room.id ? room : l)) : [room, ...currentLocs]
+    );
+    latestSyncRef.current.locations = nextLocations;
+    setLocations(nextLocations);
     if (isNew) {
       setRecentRoomIds((prev) => [room.id, ...prev.filter((id) => id !== room.id)].slice(0, 50));
     }
     await persistRoomCodeCounterIfHigher(nextCounter);
-    recordActivity({
-      category: 'room',
-      action: isNew ? 'Tambah Ruangan Baru' : 'Ubah Data Ruangan',
-      targetType: 'Ruangan',
-      targetId: room.id,
-      targetName: `${room.name} (${room.code})`,
-      details: `${isNew ? 'Menambahkan' : 'Memperbarui'} ruangan "${room.name}" (${room.code}, ${room.category}, ${room.floor}).`,
-    });
+    recordActivity(
+      {
+        category: 'room',
+        action: isNew ? 'Tambah Ruangan Baru' : 'Ubah Data Ruangan',
+        targetType: 'Ruangan',
+        targetId: room.id,
+        targetName: `${room.name} (${room.code})`,
+        details: `${isNew ? 'Menambahkan' : 'Memperbarui'} ruangan "${room.name}" (${room.code}, ${room.category}, ${room.floor}).`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush();
     showToast(`Ruangan "${room.name}" berhasil disimpan.`);
   };
@@ -2898,8 +3216,8 @@ export default function App() {
     if (updatedList.length === 0) return;
 
     await saveLocationsBatchDB(updatedList);
+    latestSyncRef.current.locations = nextLocations;
     setLocations(nextLocations);
-    markDirtyOrPush();
 
     const changedParts: string[] = [];
     if (updates.category !== undefined) changedParts.push(`kategori → ${updates.category}`);
@@ -2907,13 +3225,17 @@ export default function App() {
     if (updates.picName !== undefined) {
       changedParts.push(`PIC → ${updates.picName || '(kosong)'}`);
     }
-    recordActivity({
-      category: 'room',
-      action: 'Edit Massal Ruangan',
-      targetType: 'Ruangan',
-      targetName: `${updatedList.length} ruangan`,
-      details: `Memperbarui ${updatedList.length} ruangan secara massal (${changedParts.join(', ')}).`,
-    });
+    recordActivity(
+      {
+        category: 'room',
+        action: 'Edit Massal Ruangan',
+        targetType: 'Ruangan',
+        targetName: `${updatedList.length} ruangan`,
+        details: `Memperbarui ${updatedList.length} ruangan secara massal (${changedParts.join(', ')}).`,
+      },
+      { skipDirty: true }
+    );
+    markDirtyOrPush();
     showToast(
       `${updatedList.length} ruangan berhasil diperbarui (${changedParts.join(', ')}).`
     );
@@ -2930,7 +3252,9 @@ export default function App() {
   ) => {
     if (!userProfile || importedItems.length === 0) return;
     await saveItemsBatchDB(importedItems);
-    setItems((prev) => dedupeById([...importedItems, ...prev]));
+    const nextItemsList = dedupeById([...importedItems, ...latestSyncRef.current.items]);
+    latestSyncRef.current.items = nextItemsList;
+    setItems(nextItemsList);
     const importedIds = importedItems.map((i) => i.id);
     setRecentItemIds((prev) =>
       [...importedIds, ...prev.filter((id) => !importedIds.includes(id))].slice(0, 100)
@@ -2965,16 +3289,19 @@ export default function App() {
       setSettings(updatedSettings);
     }
 
-    recordActivity({
-      category: 'item',
-      action: 'Impor Batch Aset',
-      targetType: 'Aset',
-      targetName: `${importedItems.length} aset`,
-      details:
-        conflictSummary && conflictSummary.resolvedCount > 0
-          ? `Mengimpor ${importedItems.length} aset (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru).`
-          : `Mengimpor ${importedItems.length} aset baru dari file Excel/Template.`,
-    });
+    recordActivity(
+      {
+        category: 'item',
+        action: 'Impor Batch Aset',
+        targetType: 'Aset',
+        targetName: `${importedItems.length} aset`,
+        details:
+          conflictSummary && conflictSummary.resolvedCount > 0
+            ? `Mengimpor ${importedItems.length} aset (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru).`
+            : `Mengimpor ${importedItems.length} aset baru dari file Excel/Template.`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush();
     if (conflictSummary && conflictSummary.resolvedCount > 0) {
       const prefixNotes = conflictSummary.assignedPrefixes
@@ -3001,7 +3328,9 @@ export default function App() {
   ) => {
     if (!userProfile || importedRooms.length === 0) return;
     await saveLocationsBatchDB(importedRooms);
-    setLocations((prev) => dedupeById([...importedRooms, ...prev]));
+    const nextLocList = dedupeById([...importedRooms, ...latestSyncRef.current.locations]);
+    latestSyncRef.current.locations = nextLocList;
+    setLocations(nextLocList);
     const importedRoomIds = importedRooms.map((r) => r.id);
     setRecentRoomIds((prev) =>
       [...importedRoomIds, ...prev.filter((id) => !importedRoomIds.includes(id))].slice(0, 100)
@@ -3048,16 +3377,19 @@ export default function App() {
       setSettings(updatedSettings);
     }
 
-    recordActivity({
-      category: 'room',
-      action: 'Impor Batch Ruangan',
-      targetType: 'Ruangan',
-      targetName: `${importedRooms.length} ruangan`,
-      details:
-        conflictSummary && conflictSummary.resolvedCount > 0
-          ? `Mengimpor ${importedRooms.length} ruangan (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru).`
-          : `Mengimpor ${importedRooms.length} ruangan baru dari file Excel/Template.`,
-    });
+    recordActivity(
+      {
+        category: 'room',
+        action: 'Impor Batch Ruangan',
+        targetType: 'Ruangan',
+        targetName: `${importedRooms.length} ruangan`,
+        details:
+          conflictSummary && conflictSummary.resolvedCount > 0
+            ? `Mengimpor ${importedRooms.length} ruangan (${conflictSummary.resolvedCount} kode bentrok otomatis diberi prefix baru).`
+            : `Mengimpor ${importedRooms.length} ruangan baru dari file Excel/Template.`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush();
     if (conflictSummary && conflictSummary.resolvedCount > 0) {
       const prefixNotes = conflictSummary.assignedPrefixes
@@ -3077,6 +3409,7 @@ export default function App() {
     await deleteLocationsBatchDB(roomIds);
     const idSet = new Set(roomIds);
     const remainingLocations = locations.filter((l) => !idSet.has(l.id));
+    latestSyncRef.current.locations = remainingLocations;
     setLocations(remainingLocations);
 
     const nowIso = new Date().toISOString();
@@ -3089,6 +3422,7 @@ export default function App() {
     });
     if (affectedItems.length > 0) {
       await saveItemsBatchDB(affectedItems);
+      latestSyncRef.current.items = nextItems;
       setItems(nextItems);
       if (detailItem && idSet.has(detailItem.locationId)) {
         setDetailItem({ ...detailItem, locationId: '', updatedAt: nowIso });
@@ -3106,13 +3440,16 @@ export default function App() {
       setSettings(nextSettings);
     }
 
-    recordActivity({
-      category: 'room',
-      action: 'Hapus Massal Ruangan',
-      targetType: 'Ruangan',
-      targetName: `${roomIds.length} ruangan`,
-      details: `Menghapus ${roomIds.length} ruangan secara massal dari database.`,
-    });
+    recordActivity(
+      {
+        category: 'room',
+        action: 'Hapus Massal Ruangan',
+        targetType: 'Ruangan',
+        targetName: `${roomIds.length} ruangan`,
+        details: `Menghapus ${roomIds.length} ruangan secara massal dari database.`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(nextSettings);
     showToast(`${roomIds.length} ruangan berhasil dihapus.`);
   };
@@ -3139,6 +3476,7 @@ export default function App() {
         const targetItem = items.find((i) => i.id === confirmDelete.id);
         await deleteItemDB(confirmDelete.id);
         const remainingItems = items.filter((i) => i.id !== confirmDelete.id);
+        latestSyncRef.current.items = remainingItems;
         setItems(remainingItems);
         if (detailItem?.id === confirmDelete.id) {
           setDetailItem(null);
@@ -3153,20 +3491,24 @@ export default function App() {
           latestSyncRef.current.settings = nextSettings;
           setSettings(nextSettings);
         }
-        recordActivity({
-          category: 'item',
-          action: 'Hapus Aset',
-          targetType: 'Aset',
-          targetId: confirmDelete.id,
-          targetName: targetItem ? `${targetItem.name} (${targetItem.code})` : confirmDelete.title,
-          details: `Menghapus aset ${targetItem ? `${targetItem.name} (${targetItem.code})` : confirmDelete.id}.`,
-        });
+        recordActivity(
+          {
+            category: 'item',
+            action: 'Hapus Aset',
+            targetType: 'Aset',
+            targetId: confirmDelete.id,
+            targetName: targetItem ? `${targetItem.name} (${targetItem.code})` : confirmDelete.title,
+            details: `Menghapus aset ${targetItem ? `${targetItem.name} (${targetItem.code})` : confirmDelete.id}.`,
+          },
+          { skipDirty: true }
+        );
         showToast('Aset berhasil dihapus.');
       } else {
         const deletedRoomId = confirmDelete.id;
         const targetRoom = locations.find((l) => l.id === deletedRoomId);
         await deleteLocationDB(deletedRoomId);
         const remainingLocations = locations.filter((l) => l.id !== deletedRoomId);
+        latestSyncRef.current.locations = remainingLocations;
         setLocations(remainingLocations);
 
         const nowIso = new Date().toISOString();
@@ -3179,6 +3521,7 @@ export default function App() {
         });
         if (affectedItems.length > 0) {
           await saveItemsBatchDB(affectedItems);
+          latestSyncRef.current.items = nextItems;
           setItems(nextItems);
           if (detailItem && detailItem.locationId === deletedRoomId) {
             setDetailItem({ ...detailItem, locationId: '', updatedAt: nowIso });
@@ -3194,14 +3537,17 @@ export default function App() {
           latestSyncRef.current.settings = nextSettings;
           setSettings(nextSettings);
         }
-        recordActivity({
-          category: 'room',
-          action: 'Hapus Ruangan',
-          targetType: 'Ruangan',
-          targetId: deletedRoomId,
-          targetName: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : confirmDelete.title,
-          details: `Menghapus ruangan ${targetRoom ? `${targetRoom.name} (${targetRoom.code})` : deletedRoomId}.`,
-        });
+        recordActivity(
+          {
+            category: 'room',
+            action: 'Hapus Ruangan',
+            targetType: 'Ruangan',
+            targetId: deletedRoomId,
+            targetName: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : confirmDelete.title,
+            details: `Menghapus ruangan ${targetRoom ? `${targetRoom.name} (${targetRoom.code})` : deletedRoomId}.`,
+          },
+          { skipDirty: true }
+        );
         showToast('Ruangan berhasil dihapus.');
       }
       markDirtyOrPush(nextSettings);
@@ -3219,19 +3565,26 @@ export default function App() {
     if (!userProfile) return;
     await saveMaintenanceLogDB(log);
     await saveItemDB(updatedItem);
-    setMaintenanceLogs((prev) => dedupeById([log, ...prev]));
-    setItems((prev) =>
-      dedupeById(prev.map((i) => (i.id === updatedItem.id ? updatedItem : i)))
+    const nextLogs = dedupeById([log, ...latestSyncRef.current.maintenanceLogs]);
+    const nextItems = dedupeById(
+      latestSyncRef.current.items.map((i) => (i.id === updatedItem.id ? updatedItem : i))
     );
+    latestSyncRef.current.maintenanceLogs = nextLogs;
+    latestSyncRef.current.items = nextItems;
+    setMaintenanceLogs(nextLogs);
+    setItems(nextItems);
     setDetailItem((prev) => (prev && prev.id === updatedItem.id ? updatedItem : prev));
-    recordActivity({
-      category: 'maintenance',
-      action: `Catat Servis (${log.type})`,
-      targetType: 'Aset',
-      targetId: updatedItem.id,
-      targetName: `${updatedItem.name} (${updatedItem.code})`,
-      details: `Perawatan ${log.type} oleh ${log.technician || '-'} (hasil: ${log.resultCondition}, biaya: ${formatRupiah(log.cost || 0)}).`,
-    });
+    recordActivity(
+      {
+        category: 'maintenance',
+        action: `Catat Servis (${log.type})`,
+        targetType: 'Aset',
+        targetId: updatedItem.id,
+        targetName: `${updatedItem.name} (${updatedItem.code})`,
+        details: `Perawatan ${log.type} oleh ${log.technician || '-'} (hasil: ${log.resultCondition}, biaya: ${formatRupiah(log.cost || 0)}).`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush();
     showToast(`Perawatan "${updatedItem.name}" dicatat & jadwal diperbarui.`);
   };
@@ -3398,12 +3751,15 @@ export default function App() {
       setItems(mergedItems);
       setMaintenanceLogs(mergedLogs);
       setActivityLogs(mergedActivities);
-      recordActivity({
-        category: 'backup',
-        action: 'Restore Backup (Gabung)',
-        targetType: 'Backup',
-        details: `Menggabungkan data backup (+${incomingLocs.length} ruangan, +${incomingItems.length} aset, +${incomingActs.length} aktivitas).`,
-      });
+      recordActivity(
+        {
+          category: 'backup',
+          action: 'Restore Backup (Gabung)',
+          targetType: 'Backup',
+          details: `Menggabungkan data backup (+${incomingLocs.length} ruangan, +${incomingItems.length} aset, +${incomingActs.length} aktivitas).`,
+        },
+        { skipDirty: true }
+      );
       markDirtyOrPush(syncedMergedSettings);
       showToast(
         mergeCodeConflicts > 0
@@ -3468,7 +3824,7 @@ export default function App() {
       maintenanceLogs: nextLogs,
       activityLogs: nextActivities,
       users: nextUsers,
-      hasPendingSync: true,
+      hasPendingSync: false,
     };
     setSettings(restoredSettings);
     setLocations(nextLocs);
@@ -3476,12 +3832,15 @@ export default function App() {
     setMaintenanceLogs(nextLogs);
     setActivityLogs(nextActivities);
     setUsers(nextUsers);
-    recordActivity({
-      category: 'backup',
-      action: 'Restore Backup Penuh',
-      targetType: 'Backup',
-      details: `Memulihkan data penuh (${nextLocs.length} ruangan, ${nextItems.length} aset, ${nextActivities.length} aktivitas).`,
-    });
+    recordActivity(
+      {
+        category: 'backup',
+        action: 'Restore Backup Penuh',
+        targetType: 'Backup',
+        details: `Memulihkan data penuh (${nextLocs.length} ruangan, ${nextItems.length} aset, ${nextActivities.length} aktivitas).`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(restoredSettings);
     showToast('Seluruh data dari file cadangan berhasil dipulihkan.');
   };
@@ -3509,12 +3868,15 @@ export default function App() {
     setItems(data.items);
     setMaintenanceLogs(data.maintenanceLogs);
     setActivityLogs([]);
-    recordActivity({
-      category: 'backup',
-      action: 'Kosongkan Database ke 0',
-      targetType: 'Database',
-      details: 'Mengosongkan seluruh ruangan, aset, dan riwayat perawatan menjadi 0.',
-    });
+    recordActivity(
+      {
+        category: 'backup',
+        action: 'Kosongkan Database ke 0',
+        targetType: 'Database',
+        details: 'Mengosongkan seluruh ruangan, aset, dan riwayat perawatan menjadi 0.',
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(preservedSettings);
     showToast('Seluruh data inventaris berhasil dikosongkan ke 0.');
   };
@@ -3545,14 +3907,26 @@ export default function App() {
     setItems(tplItems);
     setMaintenanceLogs(tplLogs);
     setActivityLogs([]);
-    recordActivity({
-      category: 'backup',
-      action: 'Muat Contoh Data Awal',
-      targetType: 'Database',
-      details: `Memuat ulang contoh data sekolah (${tplLocs.length} ruangan, ${tplItems.length} aset).`,
-    });
+    recordActivity(
+      {
+        category: 'backup',
+        action: 'Muat Contoh Data Awal',
+        targetType: 'Database',
+        details: `Memuat ulang contoh data sekolah (${tplLocs.length} ruangan, ${tplItems.length} aset).`,
+      },
+      { skipDirty: true }
+    );
     markDirtyOrPush(preservedSettings);
     showToast('Contoh data awal sekolah berhasil dimuat.');
+  };
+
+  const handleClearActivityLogs = async () => {
+    if (!userProfile) return;
+    await clearActivityLogsDB();
+    latestSyncRef.current.activityLogs = [];
+    setActivityLogs([]);
+    await triggerImmediatePush();
+    showToast('Seluruh data log aktivitas berhasil dibersihkan.');
   };
 
   const handleDownloadRoomPDF = async (roomId: string) => {
@@ -3742,12 +4116,12 @@ export default function App() {
     );
     if (activeMissingFromPulled) {
       showToast(
-        'Data aset/ruangan ditarik dari Spreadsheet. Akun Anda dipertahankan secara lokal karena belum ada di tab Pengguna — klik "Kirim ke Sheets" untuk menyimpannya.',
+        'Data aset/ruangan ditarik dari Spreadsheet dan akun Anda otomatis disinkronkan ke database.',
         'info'
       );
     } else if (data.photoPullUnsupported) {
       showToast(
-        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v3.0 (Kelola deployment -> Versi baru).',
+        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v3.4 (Kelola deployment -> Versi baru).',
         'info'
       );
     } else {
@@ -4091,6 +4465,9 @@ export default function App() {
 
   useEffect(() => {
     backPressHandlerRef.current = () => {
+      if (syncingSheets) {
+        return 'handled_in_app';
+      }
       if (confirmExitAppOpen) {
         handleCancelExitApp();
         return 'dismissed_exit_confirm';
@@ -4183,6 +4560,7 @@ export default function App() {
       return 'opened_exit_confirm';
     };
   }, [
+    syncingSheets,
     confirmExitAppOpen,
     handleCancelExitApp,
     confirmLogoutOpen,
@@ -4327,9 +4705,7 @@ export default function App() {
         </div>
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
           Apakah Anda yakin ingin menutup dan keluar dari aplikasi <strong>{settings.appName}</strong>?
-          {hasPendingSync
-            ? ' Masih ada perubahan data lokal yang belum dikirim ke Google Spreadsheet.'
-            : ' Data lokal Anda tetap tersimpan aman di perangkat.'}
+          Data lokal Anda tetap tersimpan aman di perangkat.
         </p>
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
           <button
@@ -4389,9 +4765,6 @@ export default function App() {
           Anda akan keluar dari sesi akun{' '}
           <strong>{sessionUser?.displayName || sessionUser?.email || 'aktif'}</strong> dan
           kembali ke halaman Login.
-          {hasPendingSync
-            ? ' Perhatian: terdapat perubahan lokal yang belum disinkronkan ke Google Spreadsheet.'
-            : ''}
         </p>
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
           <button
@@ -4413,9 +4786,106 @@ export default function App() {
     </div>
   ) : null;
 
+  const syncLockOverlayNode = syncingSheets ? (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-busy="true"
+      aria-labelledby="sync-lock-title"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 no-print select-none animate-fadeIn"
+    >
+      <div className="w-full max-w-sm rounded-2xl border border-blue-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl text-center space-y-5">
+        {/* Animated Halo + Orbital Ring + Floating Cloud Icon */}
+        <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
+          <span className="absolute inset-1 rounded-full bg-blue-400/25 dark:bg-blue-500/20 animate-[syncPulseRing_1.8s_cubic-bezier(0,0,0.2,1)_infinite]" />
+          <span className="absolute inset-0 rounded-full border-2 border-dashed border-blue-300/80 dark:border-blue-500/40 animate-[spin_5s_linear_infinite]" />
+          <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#00529B] to-[#003B73] text-white shadow-lg shadow-blue-900/25 animate-[syncFloat_1.8s_ease-in-out_infinite]">
+            {syncingSheets === 'pull' ? (
+              <CloudDownload className="h-7 w-7" />
+            ) : (
+              <CloudUpload className="h-7 w-7" />
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <h3
+            id="sync-lock-title"
+            className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100"
+          >
+            {syncingSheets === 'pull'
+              ? 'Sedang Menarik Data dari Database...'
+              : 'Sedang Mengirim Data ke Database...'}
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Mohon tunggu dan jangan menutup halaman atau melakukan aksi lain hingga proses sinkronisasi selesai.
+          </p>
+        </div>
+
+        {/* Visual Data-Transfer Flow & Sliding Progress Bar */}
+        <div className="rounded-xl border border-blue-100 dark:border-slate-800 bg-blue-50/50 dark:bg-slate-800/70 p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+            <span
+              className={`inline-flex items-center gap-1.5 ${
+                syncingSheets === 'push'
+                  ? 'text-[#00529B] dark:text-blue-300'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Laptop className="h-3.5 w-3.5 shrink-0" />
+              <span>Perangkat</span>
+            </span>
+
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-[#00529B] dark:bg-blue-400 animate-bounce"
+                style={{ animationDelay: '0ms' }}
+              />
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-blue-500 dark:bg-sky-400 animate-bounce"
+                style={{ animationDelay: '150ms' }}
+              />
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-sky-500 dark:bg-cyan-300 animate-bounce"
+                style={{ animationDelay: '300ms' }}
+              />
+            </div>
+
+            <span
+              className={`inline-flex items-center gap-1.5 ${
+                syncingSheets === 'pull'
+                  ? 'text-[#00529B] dark:text-blue-300'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <span>Database</span>
+              <Database className="h-3.5 w-3.5 shrink-0" />
+            </span>
+          </div>
+
+          <div className="relative h-2 w-full overflow-hidden rounded-full bg-blue-100 dark:bg-slate-700">
+            <div className="absolute inset-y-0 left-0 w-2/5 rounded-full bg-gradient-to-r from-[#00529B] via-sky-500 to-[#00529B] dark:from-blue-500 dark:via-cyan-400 dark:to-blue-500 animate-[syncProgressSlide_1.35s_ease-in-out_infinite]" />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-[#00529B] dark:text-blue-300">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+          <span>
+            {syncingSheets === 'pull'
+              ? 'Menyelaraskan data terbaru ke perangkat...'
+              : 'Mengunggah & memverifikasi data ke cloud...'}
+          </span>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (!isAuthenticatedActive || !userProfile) {
     return (
-      <PullToRefresh onRefresh={handlePullRefresh} disabled={confirmExitAppOpen || confirmLogoutOpen}>
+      <PullToRefresh
+        onRefresh={handlePullRefresh}
+        disabled={confirmExitAppOpen || confirmLogoutOpen || Boolean(syncingSheets)}
+      >
         <AuthScreen
           settings={settings}
           users={users}
@@ -4430,6 +4900,7 @@ export default function App() {
         />
         {exitAppModalNode}
         {logoutModalNode}
+        {syncLockOverlayNode}
         {toast && (
           <div
             role="status"
@@ -4467,6 +4938,7 @@ export default function App() {
 
   const currentRoleMeta = ROLE_META[userProfile.role];
   const isAnyModalOpen =
+    Boolean(syncingSheets) ||
     itemFormOpen ||
     Boolean(detailItem) ||
     roomFormOpen ||
@@ -5008,15 +5480,33 @@ export default function App() {
                 <div
                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold ${
                     dbOnlineStatus === 'online'
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                       : dbOnlineStatus === 'checking'
-                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                      : 'bg-rose-50 text-rose-800 border border-rose-200'
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                      : 'bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
                   }`}
-                  title={dbOnlineStatus === 'online' ? 'Database Online' : dbOnlineStatus === 'checking' ? 'Mengecek Database...' : 'Database Offline'}
+                  title={`${dbStatusDetail}${
+                    dbLastCheckedAt
+                      ? ` (Cek terakhir: ${new Date(dbLastCheckedAt).toLocaleTimeString('id-ID')})`
+                      : ''
+                  }`}
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full animate-ping ${dbOnlineStatus === 'online' ? 'bg-emerald-500' : dbOnlineStatus === 'checking' ? 'bg-amber-500' : 'bg-rose-500'}`} />
-                  <span>{dbOnlineStatus === 'online' ? 'DB On' : dbOnlineStatus === 'checking' ? 'Cek' : 'DB Off'}</span>
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      dbOnlineStatus === 'online'
+                        ? 'bg-emerald-500'
+                        : dbOnlineStatus === 'checking'
+                        ? 'bg-amber-500 animate-pulse'
+                        : 'bg-rose-500'
+                    }`}
+                  />
+                  <span>
+                    {dbOnlineStatus === 'online'
+                      ? 'DB On'
+                      : dbOnlineStatus === 'checking'
+                      ? 'Cek'
+                      : 'DB Off'}
+                  </span>
                 </div>
 
                 {perms.canManageGoogleSheets && isSheetConnected && (
@@ -5157,15 +5647,33 @@ export default function App() {
                 <div
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold ${
                     dbOnlineStatus === 'online'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                       : dbOnlineStatus === 'checking'
-                      ? 'border-amber-200 bg-amber-50 text-amber-800'
-                      : 'border-rose-200 bg-rose-50 text-rose-800'
+                      ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                      : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                   }`}
-                  title={dbOnlineStatus === 'online' ? 'Status Database: Online' : dbOnlineStatus === 'checking' ? 'Mengecek status database...' : 'Status Database: Offline / Terputus'}
+                  title={`${dbStatusDetail}${
+                    dbLastCheckedAt
+                      ? ` (Update otomatis tiap 1 menit · Terakhir: ${new Date(dbLastCheckedAt).toLocaleTimeString('id-ID')})`
+                      : ' (Update otomatis tiap 1 menit)'
+                  }`}
                 >
-                  <span className={`h-2 w-2 rounded-full animate-ping ${dbOnlineStatus === 'online' ? 'bg-emerald-500' : dbOnlineStatus === 'checking' ? 'bg-amber-500' : 'bg-rose-500'}`} />
-                  <span>{dbOnlineStatus === 'online' ? 'Database Online' : dbOnlineStatus === 'checking' ? 'Cek DB...' : 'Database Offline'}</span>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      dbOnlineStatus === 'online'
+                        ? 'bg-emerald-500'
+                        : dbOnlineStatus === 'checking'
+                        ? 'bg-amber-500 animate-pulse'
+                        : 'bg-rose-500'
+                    }`}
+                  />
+                  <span>
+                    {dbOnlineStatus === 'online'
+                      ? 'Database Online'
+                      : dbOnlineStatus === 'checking'
+                      ? 'Cek DB...'
+                      : 'Database Offline'}
+                  </span>
                 </div>
 
                 {perms.canManageGoogleSheets && isSheetConnected && (
@@ -5178,7 +5686,9 @@ export default function App() {
                       aria-label="Kirim ke Spreadsheet"
                       className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-blue-700 bg-[#00529B] text-white hover:bg-[#003B73] disabled:opacity-60"
                     >
-                      <CloudUpload className="h-4 w-4" />
+                      <CloudUpload
+                        className={`h-4 w-4 ${syncingSheets === 'push' ? 'animate-bounce' : ''}`}
+                      />
                     </button>
                     <button
                       type="button"
@@ -5188,7 +5698,9 @@ export default function App() {
                       aria-label="Tarik dari Spreadsheet"
                       className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-blue-200 bg-white text-[#00529B] hover:bg-blue-50 disabled:opacity-60"
                     >
-                      <CloudDownload className="h-4 w-4" />
+                      <CloudDownload
+                        className={`h-4 w-4 ${syncingSheets === 'pull' ? 'animate-bounce' : ''}`}
+                      />
                     </button>
                   </div>
                 )}
@@ -5275,73 +5787,6 @@ export default function App() {
             {/* Active Page View */}
             <main className="w-full p-3.5 sm:p-5 lg:p-6">
 
-              {(perms.canManageGoogleSheets || perms.canWriteAssets) &&
-                isSheetConnected &&
-                (hasPendingSync || photoSyncStats.readyToSendCount > 0) && (
-                  <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-950 no-print">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span>
-                        Ada perubahan data terbaru yang menunggu dikirim ke Google Spreadsheet{' '}
-                        <strong>{settings.spreadsheetTitle || ''}</strong>
-                        {canAutoSync && autoSyncMinutes > 0
-                          ? ` (otomatis disimpan setiap ${autoSyncMinutes} menit).`
-                          : '.'}
-                      </span>
-                      {photoSyncStats.readyToSendCount > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-amber-900">
-                          <Camera className="h-3 w-3 shrink-0" />
-                          <span>Siap dikirim: {photoSyncStats.readyToSendCount} foto ke Google Drive</span>
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {perms.canManageGoogleSheets && canAutoSync ? (
-                        <button
-                          type="button"
-                          disabled={Boolean(syncingSheets)}
-                          onClick={handleHeaderPushSheets}
-                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
-                        >
-                          <CloudUpload className="h-3.5 w-3.5" />
-                          <span>
-                            {syncingSheets === 'push'
-                              ? 'Mengirim Data & Foto...'
-                              : photoSyncStats.readyToSendCount > 0
-                              ? `Kirim ke Spreadsheet (+${photoSyncStats.readyToSendCount} Foto)`
-                              : 'Kirim Sekarang'}
-                          </span>
-                        </button>
-                      ) : (
-                        photoSyncStats.readyToSendCount > 0 && (
-                          <button
-                            type="button"
-                            disabled={syncingPhotos || Boolean(syncingSheets)}
-                            onClick={() => void handleSyncPendingPhotosToDrive()}
-                            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60 whitespace-nowrap"
-                          >
-                            <Camera className="h-3.5 w-3.5" />
-                            <span>
-                              {syncingPhotos
-                                ? 'Mengirim Foto...'
-                                : `Kirim ${photoSyncStats.readyToSendCount} Foto ke Drive`}
-                            </span>
-                          </button>
-                        )
-                      )}
-                      {perms.canManageGoogleSheets && (
-                        <button
-                          type="button"
-                          onClick={() => handleNavigate('sheets')}
-                          className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3 text-xs font-semibold text-[#00529B] hover:bg-blue-100 whitespace-nowrap"
-                        >
-                          <Sheet className="h-3.5 w-3.5" />
-                          <span>Pengaturan Sheets</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
               {activeTab === 'home' && (
                 <DashboardView
                   settings={settings}
@@ -5386,85 +5831,74 @@ export default function App() {
               )}
 
               {activeTab === 'items' && perms.allowedTabs.includes('items') && (
-                <>
-                  <GlobalSearchBar
-                    query={globalSearchQuery}
-                    onQueryChange={setGlobalSearchQuery}
-                    searchField={searchField}
-                    onSearchFieldChange={setSearchField}
-                    items={items}
-                    locations={locations}
-                    activeTab={activeTab}
-                    onJumpToInventory={() => handleNavigate('items')}
-                    onSelectItem={(item) => setDetailItem(item)}
-                    onOpenQRScanner={() => setQrScannerOpen(true)}
-                  />
-                  <InventoryView
-                    items={items}
-                    locations={locations}
-                    itemCategories={settings.itemCategories}
-                    roomCategories={settings.roomCategories}
-                    reminderDaysBefore={settings.reminderDaysBefore}
-                    searchQuery={globalSearchQuery}
-                    searchField={searchField}
-                    onSearchQueryChange={setGlobalSearchQuery}
-                    roomFilterId={roomFilterId}
-                    onRoomFilterChange={setRoomFilterId}
-                    conditionFilter={conditionFilter}
-                    onConditionFilterChange={setConditionFilter}
-                    maintenanceFilter={maintenanceFilter}
-                    onMaintenanceFilterChange={setMaintenanceFilter}
-                    onAddItem={() => {
-                      setEditingItem(null);
-                      setCopyItem(null);
-                      setItemFormOpen(true);
-                    }}
-                    onOpenFastRoomInput={
-                      perms.canWriteAssets
-                        ? () => {
-                            const selectedRoom =
-                              roomFilterId !== 'ALL'
-                                ? locationMap.get(roomFilterId) ?? null
-                                : null;
-                            setFastInputRoom(selectedRoom);
-                            setFastInputOpen(true);
-                          }
-                        : undefined
-                    }
-                    onSelectItem={(item) => setDetailItem(item)}
-                    onCopyItem={(item) => {
-                      setEditingItem(null);
-                      setCopyItem(item);
-                      setItemFormOpen(true);
-                    }}
-                    onShowQR={(item) => {
-                      const room = locationMap.get(item.locationId);
-                      setQrModal({
-                        title: item.name,
-                        code: item.code,
-                        subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
-                        typeLabel: 'Aset',
-                      });
-                    }}
-                    onPrintMaintenanceCard={handlePrintMaintenanceCard}
-                    onOpenBatchQR={() =>
-                      setBatchQrState({
-                        open: true,
-                        scope: 'items',
-                        roomId: roomFilterId,
-                      })
-                    }
-                    canDelete={perms.canDeleteAssets}
-                    canBulkEdit={perms.canWriteAssets}
-                    onBulkUpdateItems={handleBulkUpdateItems}
-                    onBulkDeleteItems={handleBulkDeleteItems}
-                    onRecordMaintenance={
-                      perms.canWriteAssets ? handleRecordMaintenance : undefined
-                    }
-                    currentUserName={userProfile.displayName}
-                    recentItemIds={recentItemIds}
-                  />
-                </>
+                <InventoryView
+                  items={items}
+                  locations={locations}
+                  itemCategories={settings.itemCategories}
+                  roomCategories={settings.roomCategories}
+                  reminderDaysBefore={settings.reminderDaysBefore}
+                  searchQuery={globalSearchQuery}
+                  searchField={searchField}
+                  onSearchQueryChange={setGlobalSearchQuery}
+                  onSearchFieldChange={setSearchField}
+                  onOpenQRScanner={() => setQrScannerOpen(true)}
+                  roomFilterId={roomFilterId}
+                  onRoomFilterChange={setRoomFilterId}
+                  conditionFilter={conditionFilter}
+                  onConditionFilterChange={setConditionFilter}
+                  maintenanceFilter={maintenanceFilter}
+                  onMaintenanceFilterChange={setMaintenanceFilter}
+                  onAddItem={() => {
+                    setEditingItem(null);
+                    setCopyItem(null);
+                    setItemFormOpen(true);
+                  }}
+                  onOpenFastRoomInput={
+                    perms.canWriteAssets
+                      ? () => {
+                          const selectedRoom =
+                            roomFilterId !== 'ALL'
+                              ? locationMap.get(roomFilterId) ?? null
+                              : null;
+                          setFastInputRoom(selectedRoom);
+                          setFastInputOpen(true);
+                        }
+                      : undefined
+                  }
+                  onSelectItem={(item) => setDetailItem(item)}
+                  onCopyItem={(item) => {
+                    setEditingItem(null);
+                    setCopyItem(item);
+                    setItemFormOpen(true);
+                  }}
+                  onShowQR={(item) => {
+                    const room = locationMap.get(item.locationId);
+                    setQrModal({
+                      title: item.name,
+                      code: item.code,
+                      subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
+                      typeLabel: 'Aset',
+                    });
+                  }}
+                  onPrintMaintenanceCard={handlePrintMaintenanceCard}
+                  onPrintBulkMaintenanceCards={handlePrintBulkMaintenanceCards}
+                  onOpenBatchQR={() =>
+                    setBatchQrState({
+                      open: true,
+                      scope: 'items',
+                      roomId: roomFilterId,
+                    })
+                  }
+                  canDelete={perms.canDeleteAssets}
+                  canBulkEdit={perms.canWriteAssets}
+                  onBulkUpdateItems={handleBulkUpdateItems}
+                  onBulkDeleteItems={handleBulkDeleteItems}
+                  onRecordMaintenance={
+                    perms.canWriteAssets ? handleRecordMaintenance : undefined
+                  }
+                  currentUserName={userProfile.displayName}
+                  recentItemIds={recentItemIds}
+                />
               )}
 
               {activeTab === 'locations' && perms.allowedTabs.includes('locations') && (
@@ -5566,6 +6000,7 @@ export default function App() {
                   onApplyDriveSyncResult={handleApplyDriveSyncResult}
                   onReplaceAllFromSheet={handleReplaceAllFromSheet}
                   onNotify={(msg, type) => showToast(msg, type ?? 'success')}
+                  onSyncStateChange={setSyncingSheets}
                   onUpdateSettings={async (patch) => {
                     await handleSaveSettings({
                       ...settings,
@@ -5590,6 +6025,7 @@ export default function App() {
                   onImportBackup={handleImportBackup}
                   onClearAllToZero={handleClearAllToZero}
                   onResetTemplate={handleResetTemplate}
+                  onClearActivityLogs={handleClearActivityLogs}
                   onOpenGoogleSheets={() => handleNavigate('sheets')}
                 />
               )}
@@ -6001,9 +6437,6 @@ export default function App() {
                 Data ruangan, aset, riwayat perawatan, pengaturan, daftar pengguna, serta <strong>foto aset dari Google Drive (<code>Foto_Aset</code>)</strong> di perangkat ini akan{' '}
                 <strong>diperbarui dengan versi terbaru</strong> dari Google Spreadsheet{' '}
                 <strong>{settings.spreadsheetTitle || ''}</strong>.
-                {hasPendingSync
-                  ? ' Perubahan lokal yang belum dikirim akan tertimpa jika Anda melanjutkan.'
-                  : ''}
               </p>
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                 <button
@@ -6073,6 +6506,7 @@ export default function App() {
 
         {exitAppModalNode}
         {logoutModalNode}
+        {syncLockOverlayNode}
 
         {/* Toast Feedback */}
         {toast && (

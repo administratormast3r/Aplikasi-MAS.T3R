@@ -7,8 +7,10 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Clock,
   Copy,
@@ -21,6 +23,7 @@ import {
   Printer,
   QrCode,
   Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   Wallet,
@@ -39,11 +42,16 @@ import {
   formatRupiah,
   getMaintenanceStatus,
   parseNominalInput,
+  sortLocationsByNumber,
   todayISO,
 } from '../lib/utils';
 import { getItemNameSummaryRecords } from '../lib/reports';
 import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
-import { matchesInventorySearch, SearchFilterField } from './GlobalSearchBar';
+import {
+  GlobalSearchBar,
+  matchesInventorySearch,
+  SearchFilterField,
+} from './GlobalSearchBar';
 import { RowActionItem, RowActionMenu } from './RowActionMenu';
 import { QuickMaintenanceModal } from './QuickMaintenanceModal';
 
@@ -103,6 +111,7 @@ interface InventoryViewProps {
   searchQuery: string;
   searchField: SearchFilterField;
   onSearchQueryChange: (q: string) => void;
+  onSearchFieldChange?: (field: SearchFilterField) => void;
   roomFilterId: string;
   onRoomFilterChange: (roomId: string) => void;
   conditionFilter?: ConditionFilter;
@@ -115,7 +124,12 @@ interface InventoryViewProps {
   onCopyItem: (item: InventoryItem) => void;
   onShowQR: (item: InventoryItem) => void;
   onPrintMaintenanceCard?: (item: InventoryItem) => Promise<void> | void;
+  onPrintBulkMaintenanceCards?: (
+    targetItems: InventoryItem[],
+    scopeLabel: string
+  ) => Promise<void> | void;
   onOpenBatchQR: () => void;
+  onOpenQRScanner?: () => void;
   canDelete?: boolean;
   canBulkEdit?: boolean;
   onBulkUpdateItems?: (
@@ -150,6 +164,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   searchQuery,
   searchField,
   onSearchQueryChange,
+  onSearchFieldChange,
   roomFilterId,
   onRoomFilterChange,
   conditionFilter: controlledConditionFilter,
@@ -162,7 +177,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onCopyItem,
   onShowQR,
   onPrintMaintenanceCard,
+  onPrintBulkMaintenanceCards,
   onOpenBatchQR,
+  onOpenQRScanner,
   canDelete = true,
   canBulkEdit = false,
   onBulkUpdateItems,
@@ -222,6 +239,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [applyingBulk, setApplyingBulk] = useState(false);
   const headerCheckboxRef = useRef<HTMLInputElement | null>(null);
 
+  // Collapsible advanced filter state
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+
+  // Bulk print service cards modal state
+  const [bulkCardModalOpen, setBulkCardModalOpen] = useState(false);
+  const [bulkCardScope, setBulkCardScope] = useState<'filtered' | 'room' | 'all'>('filtered');
+  const [bulkCardRoomId, setBulkCardRoomId] = useState<string>('');
+  const [printingBulkCards, setPrintingBulkCards] = useState(false);
+
   // Quick maintenance input modal (from header or direct row button)
   const [quickMaintOpen, setQuickMaintOpen] = useState(false);
   const [quickMaintTarget, setQuickMaintTarget] = useState<InventoryItem | null>(null);
@@ -230,6 +256,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setQuickMaintTarget(target);
     setQuickMaintOpen(true);
   };
+
+  const sortedLocations = useMemo(() => sortLocationsByNumber(locations), [locations]);
 
   const locationMap = useMemo(
     () => new Map(locations.map((l) => [l.id, l])),
@@ -241,18 +269,18 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     for (const cat of roomCategories) {
       if (cat && !counts.has(cat)) counts.set(cat, 0);
     }
-    for (const loc of locations) {
+    for (const loc of sortedLocations) {
       if (loc.category) {
         counts.set(loc.category, (counts.get(loc.category) ?? 0) + 1);
       }
     }
     return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
-  }, [roomCategories, locations]);
+  }, [roomCategories, sortedLocations]);
 
   const filteredLocationsForSelect = useMemo(() => {
-    if (roomCategoryFilter === 'ALL') return locations;
-    return locations.filter((loc) => loc.category === roomCategoryFilter);
-  }, [locations, roomCategoryFilter]);
+    if (roomCategoryFilter === 'ALL') return sortedLocations;
+    return sortedLocations.filter((loc) => loc.category === roomCategoryFilter);
+  }, [sortedLocations, roomCategoryFilter]);
 
   const availableCategories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -699,16 +727,54 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     },
   ];
 
+  const activeAdvancedFilterCount =
+    (acquiredDateFilter !== 'ALL' ? 1 : 0) +
+    (priceFilter !== 'ALL' ? 1 : 0) +
+    (conditionFilter !== 'ALL' ? 1 : 0) +
+    (maintenanceFilter !== 'ALL' ? 1 : 0);
+
+  const bulkCardTargetItems = useMemo(() => {
+    if (bulkCardScope === 'all') return items;
+    if (bulkCardScope === 'room') {
+      const targetId = bulkCardRoomId || sortedLocations[0]?.id || '';
+      return items.filter((it) => it.locationId === targetId);
+    }
+    return filteredItems;
+  }, [bulkCardScope, bulkCardRoomId, items, filteredItems, sortedLocations]);
+
+  const handleConfirmBulkPrintCards = async () => {
+    if (!onPrintBulkMaintenanceCards || bulkCardTargetItems.length === 0 || printingBulkCards) {
+      return;
+    }
+    const targetRoomId = bulkCardRoomId || sortedLocations[0]?.id || '';
+    const targetRoom = locationMap.get(targetRoomId);
+    const scopeLabel =
+      bulkCardScope === 'all'
+        ? 'Semua Aset'
+        : bulkCardScope === 'room'
+        ? targetRoom
+          ? `Ruang ${targetRoom.name} (${targetRoom.code})`
+          : 'Berdasarkan Ruangan'
+        : 'Sesuai Filter Tabel';
+    setPrintingBulkCards(true);
+    try {
+      await onPrintBulkMaintenanceCards(bulkCardTargetItems, scopeLabel);
+      setBulkCardModalOpen(false);
+    } finally {
+      setPrintingBulkCards(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Header & Filter Controls */}
       <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/85 via-white to-white p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-3.5">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+          <div className="flex items-start gap-3 min-w-0 shrink-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00529B] text-white">
               <Package className="h-5 w-5" />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900">
                 Daftar Aset Inventaris
               </h1>
@@ -727,7 +793,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 2xl:shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap xl:justify-end items-center gap-2 xl:flex-1">
             <button
               type="button"
               onClick={() => {
@@ -738,7 +804,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 }
               }}
               aria-pressed={viewMode === 'name-summary'}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                 viewMode === 'name-summary'
                   ? 'border-[#00529B] bg-[#00529B] text-white hover:bg-[#003B73]'
                   : 'border-blue-200 bg-blue-50/70 text-[#00529B] hover:bg-blue-100'
@@ -757,7 +823,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   toggleBulkMode();
                 }}
                 aria-pressed={bulkMode}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                   bulkMode
                     ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
                     : 'border-blue-200 bg-white text-[#00529B] hover:bg-blue-50'
@@ -774,17 +840,39 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={onOpenBatchQR}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-blue-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-[#00529B] hover:bg-blue-50 whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-[#00529B] hover:bg-blue-50 whitespace-nowrap"
             >
               <Printer className="h-4 w-4 text-[#00529B] shrink-0" />
               <span className="truncate">Cetak Barcode</span>
             </button>
+            {onPrintBulkMaintenanceCards && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBulkCardScope(
+                    filteredItems.length > 0 && filteredItems.length !== items.length
+                      ? 'filtered'
+                      : 'all'
+                  );
+                  setBulkCardRoomId(
+                    roomFilterId !== 'ALL' ? roomFilterId : sortedLocations[0]?.id ?? ''
+                  );
+                  setBulkCardModalOpen(true);
+                }}
+                disabled={items.length === 0}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/75 dark:!border-teal-800/70 dark:!bg-teal-950/65 px-3 py-2 text-xs font-semibold text-teal-800 dark:!text-teal-200 hover:bg-teal-100 dark:hover:!bg-teal-900/65 disabled:opacity-50 whitespace-nowrap"
+                title="Cetak massal kartu pemantauan & riwayat servis aset (PDF)"
+              >
+                <ClipboardList className="h-4 w-4 text-teal-700 dark:!text-teal-300 shrink-0" />
+                <span className="truncate">Kartu Servis</span>
+              </button>
+            )}
             {onOpenFastRoomInput && (
               <button
                 type="button"
                 onClick={onOpenFastRoomInput}
                 disabled={locations.length === 0}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
               >
                 <MapPin className="h-4 w-4 text-amber-600 shrink-0" />
                 <span className="truncate">Input Cepat Ruang</span>
@@ -795,7 +883,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 type="button"
                 onClick={() => openQuickMaintenance(null)}
                 disabled={items.length === 0}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 whitespace-nowrap"
                 title="Input cepat perawatan/servis aset tanpa membuka Detail Aset"
               >
                 <Wrench className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -805,7 +893,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={onAddItem}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-[#00529B] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#003B73] whitespace-nowrap ${
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#00529B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#003B73] whitespace-nowrap ${
                 !onOpenFastRoomInput && !onRecordMaintenance ? 'col-span-2 sm:col-span-1' : ''
               }`}
             >
@@ -853,7 +941,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             >
               <option value="ALL">
                 {roomCategoryFilter === 'ALL'
-                  ? `Semua Ruangan (${locations.length})`
+                  ? `Semua Ruangan (${sortedLocations.length})`
                   : `Semua Ruangan Kategori Ini (${filteredLocationsForSelect.length})`}
               </option>
               {filteredLocationsForSelect.map((loc) => (
@@ -908,94 +996,139 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </div>
 
-        {/* Date & Value Range Filters for Sarpras Managers */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 animate-fadeIn">
-          <div>
-            <select
-              value={acquiredDateFilter}
-              onChange={(e) => setAcquiredDateFilter(e.target.value)}
-              aria-label="Filter berdasarkan tanggal perolehan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
+        {/* Collapsible Filter Lanjutan (Kondisi, Status Perawatan, Tahun & Nilai) */}
+        <div className="space-y-3 border-t border-blue-100/80 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setAdvancedFiltersOpen((prev) => !prev)}
+              aria-expanded={advancedFiltersOpen}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-[#003B73] hover:bg-blue-50 transition-colors"
             >
-              <option value="ALL">Semua Tahun Perolehan</option>
-              <option value="2026">Tahun Perolehan 2026</option>
-              <option value="2025">Tahun Perolehan 2025</option>
-              <option value="2024_older">Tahun Perolehan 2024 &amp; Sebelumnya</option>
-            </select>
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#00529B]" />
+              <span>Filter Lanjutan (Kondisi, Perawatan, Tahun &amp; Harga)</span>
+              {activeAdvancedFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-[#00529B] px-1.5 font-mono-tabular text-[11px] font-bold text-white">
+                  {activeAdvancedFilterCount}
+                </span>
+              )}
+              {advancedFiltersOpen ? (
+                <ChevronUp className="h-4 w-4 text-slate-500" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-slate-500" />
+              )}
+            </button>
+
+            {activeAdvancedFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAcquiredDateFilter('ALL');
+                  setPriceFilter('ALL');
+                  setConditionFilter('ALL');
+                  setMaintenanceFilter('ALL');
+                }}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Reset Filter Lanjutan</span>
+              </button>
+            )}
           </div>
 
-          <div>
-            <select
-              value={priceFilter}
-              onChange={(e) => setPriceFilter(e.target.value)}
-              aria-label="Filter berdasarkan nilai perolehan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
-            >
-              <option value="ALL">Semua Nilai Perolehan / Harga</option>
-              <option value="UNDER_1M">&lt; Rp 1 Juta (&lt; Rp 1.000.000)</option>
-              <option value="1M_10M">Rp 1 Juta – 10 Juta (Rp 1 Jt – 10 Jt)</option>
-              <option value="OVER_10M">&gt; Rp 10 Juta (&gt; Rp 10.000.000)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Interactive Condition Filter Tabs */}
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <span className="shrink-0 text-[11px] font-bold text-slate-500 mr-1">
-              Kondisi:
-            </span>
-            {filterButtons.map((btn) => {
-              const active = conditionFilter === btn.id;
-              return (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => setConditionFilter(btn.id)}
-                  className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#00529B] text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#00529B]'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Maintenance Status Filter Tabs (Overdue / Due Soon / Aman) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-blue-100/80">
-            <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-bold text-[#003B73] mr-1">
-              <Wrench className="h-3.5 w-3.5 text-[#00529B]" />
-              <span>Status Perawatan:</span>
-            </span>
-            {maintenanceFilterButtons.map((btn) => {
-              const active = maintenanceFilter === btn.id;
-              return (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => setMaintenanceFilter(btn.id)}
-                  className={`inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                    active ? btn.activeClass : btn.inactiveClass
-                  }`}
-                >
-                  {btn.id === 'OVERDUE' && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
-                  {btn.id === 'DUE_SOON' && <Clock className="h-3.5 w-3.5 shrink-0" />}
-                  {btn.id === 'AMAN' && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
-                  <span>{btn.label}</span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 font-mono-tabular text-[11px] font-extrabold ${
-                      active ? 'bg-white/25 text-white' : btn.badgeClass
-                    }`}
+          {advancedFiltersOpen && (
+            <div className="space-y-3 pt-1">
+              {/* Date & Value Range Filters */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <select
+                    value={acquiredDateFilter}
+                    onChange={(e) => setAcquiredDateFilter(e.target.value)}
+                    aria-label="Filter berdasarkan tanggal perolehan"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
                   >
-                    {btn.count}
+                    <option value="ALL">Semua Tahun Perolehan</option>
+                    <option value="2026">Tahun Perolehan 2026</option>
+                    <option value="2025">Tahun Perolehan 2025</option>
+                    <option value="2024_older">Tahun Perolehan 2024 &amp; Sebelumnya</option>
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    value={priceFilter}
+                    onChange={(e) => setPriceFilter(e.target.value)}
+                    aria-label="Filter berdasarkan nilai perolehan"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none transition-all duration-200 hover:border-slate-300"
+                  >
+                    <option value="ALL">Semua Nilai Perolehan / Harga</option>
+                    <option value="UNDER_1M">&lt; Rp 1 Juta (&lt; Rp 1.000.000)</option>
+                    <option value="1M_10M">Rp 1 Juta – 10 Juta (Rp 1 Jt – 10 Jt)</option>
+                    <option value="OVER_10M">&gt; Rp 10 Juta (&gt; Rp 10.000.000)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Interactive Condition Filter Tabs */}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <span className="shrink-0 text-[11px] font-bold text-slate-500 mr-1">
+                    Kondisi:
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                  {filterButtons.map((btn) => {
+                    const active = conditionFilter === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        onClick={() => setConditionFilter(btn.id)}
+                        className={`min-h-[40px] sm:min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                          active
+                            ? 'bg-[#00529B] text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#00529B]'
+                        }`}
+                      >
+                        {btn.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Maintenance Status Filter Tabs (Overdue / Due Soon / Aman) */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-blue-100/80">
+                  <span className="inline-flex items-center gap-1 shrink-0 text-[11px] font-bold text-[#003B73] mr-1">
+                    <Wrench className="h-3.5 w-3.5 text-[#00529B]" />
+                    <span>Status Perawatan:</span>
+                  </span>
+                  {maintenanceFilterButtons.map((btn) => {
+                    const active = maintenanceFilter === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        onClick={() => setMaintenanceFilter(btn.id)}
+                        className={`inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                          active ? btn.activeClass : btn.inactiveClass
+                        }`}
+                      >
+                        {btn.id === 'OVERDUE' && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                        {btn.id === 'DUE_SOON' && <Clock className="h-3.5 w-3.5 shrink-0" />}
+                        {btn.id === 'AMAN' && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+                        <span>{btn.label}</span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 font-mono-tabular text-[11px] font-extrabold ${
+                            active ? 'bg-white/25 text-white' : btn.badgeClass
+                          }`}
+                        >
+                          {btn.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1041,10 +1174,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
 
           <p className="text-xs text-[#003B73]">
-            Centang aset di bawah untuk mengubah <strong>lokasi</strong>, <strong>merek</strong>, <strong>kondisi</strong>, atau <strong>hapus massal</strong> sekaligus.
+            Centang aset di bawah untuk mengubah <strong>lokasi</strong>, <strong>merek</strong>, <strong>kondisi</strong>, cetak <strong>Kartu Servis</strong>, atau <strong>hapus massal</strong> sekaligus.
           </p>
         </div>
       )}
+
+      {/* Search Bar Directly Above Asset Table */}
+      <GlobalSearchBar
+        query={searchQuery}
+        onQueryChange={onSearchQueryChange}
+        searchField={searchField}
+        onSearchFieldChange={onSearchFieldChange ?? (() => {})}
+        items={items}
+        locations={locations}
+        activeTab="items"
+        onJumpToInventory={() => {}}
+        onSelectItem={onSelectItem}
+        onOpenQRScanner={onOpenQRScanner}
+      />
 
       {/* View Switcher Tabs: Individual Entries vs Grouped By Identical Asset Name */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2">
@@ -1864,7 +2011,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               >
                 <option value={UNCHANGED_VALUE}>— Tidak ubah lokasi —</option>
                 <option value="">Tanpa Ruangan (Kosongkan Lokasi)</option>
-                {locations.map((loc) => (
+                {sortedLocations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.name} ({loc.code})
                   </option>
@@ -2084,6 +2231,23 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:pt-5">
+              {onPrintBulkMaintenanceCards && (
+                <button
+                  type="button"
+                  disabled={applyingBulk}
+                  onClick={() => {
+                    const selectedItems = items.filter((it) => selectedIds.has(it.id));
+                    void onPrintBulkMaintenanceCards(
+                      selectedItems,
+                      `Pilihan Tercentang (${selectedItems.length} aset)`
+                    );
+                  }}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 dark:!border-teal-800/70 dark:!bg-teal-950/65 px-3 text-xs font-bold text-teal-800 dark:!text-teal-200 hover:bg-teal-100 dark:hover:!bg-teal-900/65 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <ClipboardList className="h-4 w-4 text-teal-700 dark:!text-teal-300 shrink-0" />
+                  <span>Kartu Servis ({selectedIds.size})</span>
+                </button>
+              )}
               {onBulkUpdateItems && (
                 <button
                   type="button"
@@ -2115,6 +2279,165 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
               >
                 Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Print Service Cards Modal */}
+      {bulkCardModalOpen && onPrintBulkMaintenanceCards && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => !printingBulkCards && setBulkCardModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
+                  <ClipboardList className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Cetak Massal Kartu Servis Aset (PDF)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Gabungkan kartu pemantauan &amp; riwayat servis beberapa aset ke dalam satu file PDF A4 siap cetak.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={printingBulkCards}
+                onClick={() => setBulkCardModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Tutup modal cetak kartu servis"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Pilih Cakupan Aset:
+              </p>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkCardScope('filtered')}
+                  className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                    bulkCardScope === 'filtered'
+                      ? 'border-teal-600 bg-teal-50/75 dark:!border-teal-600 dark:!bg-teal-950/55'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      Sesuai Filter &amp; Pencarian Saat Ini
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Mencetak seluruh aset yang lolos filter aktif di halaman ini.
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular rounded-lg bg-teal-100 dark:bg-teal-900/60 px-2.5 py-1 text-xs font-bold text-teal-800 dark:text-teal-200">
+                    {filteredItems.length} aset
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setBulkCardScope('room')}
+                  className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                    bulkCardScope === 'room'
+                      ? 'border-teal-600 bg-teal-50/75 dark:!border-teal-600 dark:!bg-teal-950/55'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      Berdasarkan Satu Ruangan Tertentu
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Pilih ruangan untuk mencetak seluruh kartu servis aset di ruangan tersebut.
+                    </p>
+                  </div>
+                  <MapPin className="h-4 w-4 text-teal-600 shrink-0" />
+                </button>
+
+                {bulkCardScope === 'room' && (
+                  <div className="pl-2">
+                    <select
+                      value={bulkCardRoomId || sortedLocations[0]?.id || ''}
+                      onChange={(e) => setBulkCardRoomId(e.target.value)}
+                      aria-label="Pilih ruangan target kartu servis massal"
+                      className="min-h-[42px] w-full rounded-xl border border-teal-300 dark:border-teal-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:border-teal-600 focus:outline-none"
+                    >
+                      {sortedLocations.map((loc) => (
+                        <option key={loc.id} value={loc.id}>
+                          {loc.name} ({loc.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setBulkCardScope('all')}
+                  className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                    bulkCardScope === 'all'
+                      ? 'border-teal-600 bg-teal-50/75 dark:!border-teal-600 dark:!bg-teal-950/55'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      Semua Aset Sekolah
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Mencetak kartu pemantauan &amp; servis untuk seluruh inventaris terdaftar.
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {items.length} aset
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2.5 text-xs text-slate-700 dark:text-slate-300">
+              Total kartu servis yang akan dicetak:{' '}
+              <strong className="font-mono-tabular text-teal-700 dark:text-teal-300">
+                {bulkCardTargetItems.length} lembar (A4 Portrait)
+              </strong>
+              . Tip: Anda juga dapat memakai fitur <strong>Edit Massal</strong> untuk memilih aset secara manual lalu menekan tombol <strong>Kartu Servis</strong>.
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={printingBulkCards}
+                onClick={() => setBulkCardModalOpen(false)}
+                className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={printingBulkCards || bulkCardTargetItems.length === 0}
+                onClick={() => void handleConfirmBulkPrintCards()}
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+              >
+                <Printer className="h-4 w-4" />
+                <span>
+                  {printingBulkCards
+                    ? 'Menyiapkan PDF...'
+                    : `Cetak ${bulkCardTargetItems.length} Kartu Servis`}
+                </span>
               </button>
             </div>
           </div>

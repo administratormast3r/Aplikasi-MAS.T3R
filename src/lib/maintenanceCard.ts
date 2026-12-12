@@ -63,18 +63,15 @@ async function loadImageForCard(src: string): Promise<LoadedImageInfo | null> {
   });
 }
 
-export async function exportAssetMonitoringCardPDF(
+async function renderAssetMonitoringCardOnDoc(
+  doc: jsPDF,
   item: InventoryItem,
   room: LocationRoom | undefined,
   logs: MaintenanceLog[],
-  settings: AppSettings
-): Promise<string> {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-  });
-
+  settings: AppSettings,
+  sharedLogoImg: LoadedImageInfo | null
+): Promise<void> {
+  const startPage = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
   const marginX = 14;
@@ -97,33 +94,29 @@ export async function exportAssetMonitoringCardPDF(
   // Kop Sekolah + QR Asset
   const headerTop = 22;
   let textStartX = marginX + 2;
-  const logoSrc = settings.customLogo || DEFAULT_LOGO_PATH;
-  const [logoImg, qrDataUrl] = await Promise.all([
-    loadImageForCard(logoSrc),
-    QRCode.toDataURL(
-      JSON.stringify({
-        app: 'MAS.T3R',
-        type: 'asset',
-        code: item.code,
-        id: item.id,
-      }),
-      {
-        width: 240,
-        margin: 1,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      }
-    ).catch(() => ''),
-  ]);
+  const qrDataUrl = await QRCode.toDataURL(
+    JSON.stringify({
+      app: 'MAS.T3R',
+      type: 'asset',
+      code: item.code,
+      id: item.id,
+    }),
+    {
+      width: 240,
+      margin: 1,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    }
+  ).catch(() => '');
 
   let logoBottom = headerTop;
-  if (logoImg) {
+  if (sharedLogoImg) {
     const box = 14;
-    const ratio = logoImg.width / logoImg.height;
+    const ratio = sharedLogoImg.width / sharedLogoImg.height;
     const drawW = ratio >= 1 ? box : box * ratio;
     const drawH = ratio >= 1 ? box / ratio : box;
     doc.addImage(
-      logoImg.dataUrl,
-      logoImg.format,
+      sharedLogoImg.dataUrl,
+      sharedLogoImg.format,
       marginX + 2 + (box - drawW) / 2,
       headerTop + (box - drawH) / 2,
       drawW,
@@ -413,11 +406,12 @@ export async function exportAssetMonitoringCardPDF(
     margin: { left: marginX + 2, right: marginX + 2, bottom: 20 },
   });
 
-  // Card Footer
-  const pageCount = doc.getNumberOfPages();
-  for (let p = 1; p <= pageCount; p++) {
+  // Card Footer for this item's pages
+  const endPage = doc.getNumberOfPages();
+  const itemPageCount = endPage - startPage + 1;
+  for (let p = startPage; p <= endPage; p++) {
     doc.setPage(p);
-    if (p > 1) {
+    if (p > startPage) {
       doc.setDrawColor(0, 59, 115);
       doc.setLineWidth(0.7);
       doc.roundedRect(marginX - 2, 8, contentWidth + 4, pageHeight - 16, 3, 3, 'S');
@@ -430,13 +424,84 @@ export async function exportAssetMonitoringCardPDF(
       marginX + 2,
       pageHeight - 11.5
     );
-    doc.text(`Hal ${p}/${pageCount}`, pageWidth - marginX - 2, pageHeight - 11.5, {
-      align: 'right',
-    });
+    doc.text(
+      `Hal ${p - startPage + 1}/${itemPageCount}`,
+      pageWidth - marginX - 2,
+      pageHeight - 11.5,
+      {
+        align: 'right',
+      }
+    );
   }
+}
+
+export async function exportAssetMonitoringCardPDF(
+  item: InventoryItem,
+  room: LocationRoom | undefined,
+  logs: MaintenanceLog[],
+  settings: AppSettings
+): Promise<string> {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+  const logoSrc = settings.customLogo || DEFAULT_LOGO_PATH;
+  const sharedLogoImg = await loadImageForCard(logoSrc);
+  await renderAssetMonitoringCardOnDoc(doc, item, room, logs, settings, sharedLogoImg);
 
   const slug = item.code.replace(/[^a-zA-Z0-9_-]/g, '-').toLowerCase();
   const filename = `kartu-monitoring-servis-${slug}-${todayISO()}.pdf`;
+  const pdfBytes = doc.output('arraybuffer');
+  saveBytesFile(pdfBytes, filename, 'application/pdf');
+  return filename;
+}
+
+export async function exportBulkAssetMonitoringCardsPDF(
+  targetItems: InventoryItem[],
+  locationMap: Map<string, LocationRoom>,
+  allLogs: MaintenanceLog[],
+  settings: AppSettings,
+  labelSlug = 'massal'
+): Promise<string> {
+  if (targetItems.length === 0) {
+    throw new Error('Tidak ada aset yang dipilih untuk dicetak kartu servis.');
+  }
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+  const logoSrc = settings.customLogo || DEFAULT_LOGO_PATH;
+  const sharedLogoImg = await loadImageForCard(logoSrc);
+
+  const logsByItem = new Map<string, MaintenanceLog[]>();
+  for (const log of allLogs) {
+    const arr = logsByItem.get(log.itemId);
+    if (arr) {
+      arr.push(log);
+    } else {
+      logsByItem.set(log.itemId, [log]);
+    }
+  }
+
+  for (let i = 0; i < targetItems.length; i += 1) {
+    if (i > 0) {
+      doc.addPage();
+    }
+    const item = targetItems[i];
+    await renderAssetMonitoringCardOnDoc(
+      doc,
+      item,
+      locationMap.get(item.locationId),
+      logsByItem.get(item.id) ?? [],
+      settings,
+      sharedLogoImg
+    );
+  }
+
+  const safeSlug = labelSlug.replace(/[^a-zA-Z0-9_-]/g, '-').toLowerCase() || 'massal';
+  const filename = `kartu-monitoring-servis-${safeSlug}-${targetItems.length}-aset-${todayISO()}.pdf`;
   const pdfBytes = doc.output('arraybuffer');
   saveBytesFile(pdfBytes, filename, 'application/pdf');
   return filename;

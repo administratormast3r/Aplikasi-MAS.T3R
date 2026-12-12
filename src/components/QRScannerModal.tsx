@@ -312,6 +312,18 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     handleDecodedValue(manualCode.trim());
   };
 
+  useEffect(() => {
+    if (!notFoundInfo) return;
+    const t = window.setTimeout(() => setNotFoundInfo(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [notFoundInfo]);
+
+  useEffect(() => {
+    if (!cameraError || cameraState !== 'active') return;
+    const t = window.setTimeout(() => setCameraError(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [cameraError, cameraState]);
+
   if (!isOpen) return null;
 
   return (

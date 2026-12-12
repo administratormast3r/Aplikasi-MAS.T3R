@@ -772,3 +772,25 @@ export function normalizeLegacyBrandTitle(raw: string | null | undefined, fallba
   return trimmed;
 }
 
+export function sortLocationsByNumber<T extends { code: string; name: string }>(
+  list: T[]
+): T[] {
+  return [...list].sort((a, b) => {
+    const codeA = (a.code || '').trim();
+    const codeB = (b.code || '').trim();
+    if (codeA && !codeB) return -1;
+    if (!codeA && codeB) return 1;
+    if (codeA && codeB) {
+      const codeCmp = codeA.localeCompare(codeB, 'id', {
+        numeric: true,
+        sensitivity: 'base',
+      });
+      if (codeCmp !== 0) return codeCmp;
+    }
+    return (a.name || '').localeCompare(b.name || '', 'id', {
+      numeric: true,
+      sensitivity: 'base',
+    });
+  });
+}
+

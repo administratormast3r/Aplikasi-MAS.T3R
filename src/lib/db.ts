@@ -346,6 +346,17 @@ export async function saveActivityLogsBatchDB(
   });
 }
 
+export async function clearActivityLogsDB(): Promise<void> {
+  const db = await openDatabase();
+  if (!db.objectStoreNames.contains(STORES.ACTIVITIES)) return;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORES.ACTIVITIES, 'readwrite');
+    tx.objectStore(STORES.ACTIVITIES).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export async function saveUserDB(user: StoredUserRecord): Promise<void> {
   const db = await openDatabase();
   await putToStore(db, STORES.USERS, user);

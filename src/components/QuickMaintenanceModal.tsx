@@ -143,6 +143,12 @@ export const QuickMaintenanceModal: React.FC<QuickMaintenanceModalProps> = ({
     [items, selectedItemId]
   );
 
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
   if (!isOpen) return null;
 
   const selectedRoom = selectedItem ? locationMap.get(selectedItem.locationId) : undefined;

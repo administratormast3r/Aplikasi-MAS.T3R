@@ -158,6 +158,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setAppsScriptInput(settings.appsScriptUrl || '');
   }, [settings.spreadsheetId, settings.appsScriptUrl]);
 
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!infoMsg) return;
+    const t = window.setTimeout(() => setInfoMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [infoMsg]);
+
   const handleToggleConnectFromStatus = () => {
     setErrorMsg(null);
     setInfoMsg(null);

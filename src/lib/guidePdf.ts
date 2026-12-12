@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Short Link s.id & konfirmasi keluar HP), Beranda, Lokasi (Checklist Massal 28-31 Hari), Aset (Edit Massal & Foto Kamera), Kartu Servis, QR T&J 121, Spreadsheet v3.0, Pejabat TTD, Backup, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
+      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Server Terpusat & Short Link s.id), Beranda (Status DB 1 Menit & Animasi Sync), Lokasi (Filter Lanjutan & Checklist 28-31 Hari), Aset (Kartu Servis Massal & Mode Gelap), QR T&J 121, Spreadsheet v3.4, Pejabat TTD, Backup & Bersihkan Log, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {
@@ -281,7 +281,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
       title: 'Pemecahan Masalah Lapangan',
-      desc: 'Solusi cepat domain /mast3r/, port 8520, short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), konflik kode Excel, Checklist 28-31 hari, Drive Foto_Aset, Log_Aktivitas, Apps Script v3.0, & T&J 121.',
+      desc: 'Solusi cepat domain /mast3r/, port 8520, DB terpusat lintas perangkat, animasi kirim data, short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), konflik kode Excel, Checklist 28-31 hari, Drive Foto_Aset, Log_Aktivitas, Apps Script v3.4, & T&J 121.',
       palette: PDF_ACCENT_PALETTE.amber,
     },
   ];
@@ -345,7 +345,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFontSize(8.0);
   doc.setTextColor(219, 234, 254);
   doc.text(
-    'Web (/mast3r/ & Port 8520) · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.0 · Semua Role RBAC',
+    'Web (/mast3r/ & Port 8520) · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.4 · Semua Role RBAC',
     marginX,
     footerBandY + 23
   );

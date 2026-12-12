@@ -67,6 +67,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     userProfile.whatsappNumber,
   ]);
 
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!successMsg) return;
+    const t = window.setTimeout(() => setSuccessMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [successMsg]);
+
   if (!isOpen) return null;
 
   const roleMeta = ROLE_META[userProfile.role];

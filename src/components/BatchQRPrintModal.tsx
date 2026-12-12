@@ -21,6 +21,7 @@ import {
   paginateLabelsForSheets,
   renderSheetToPngDataUrl,
 } from '../lib/batchLabels';
+import { sortLocationsByNumber } from '../lib/utils';
 
 interface BatchQRPrintModalProps {
   isOpen: boolean;
@@ -155,6 +156,23 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
     );
   };
 
+  const sortedLocations = useMemo(
+    () => sortLocationsByNumber(locations),
+    [locations]
+  );
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [feedback]);
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
   if (!isOpen) return null;
 
   return (
@@ -240,8 +258,8 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                   }}
                   className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
-                  <option value="ALL">Semua Ruangan ({locations.length})</option>
-                  {locations.map((loc) => (
+                  <option value="ALL">Semua Ruangan ({sortedLocations.length})</option>
+                  {sortedLocations.map((loc) => (
                     <option key={loc.id} value={loc.id}>
                       {loc.name} ({loc.code})
                     </option>

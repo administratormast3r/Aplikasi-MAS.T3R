@@ -53,15 +53,15 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 1,
     title: 'Buka Aplikasi (/mast3r/ atau Port 8520), Buat Admin Pertama atau Hubungkan Spreadsheet',
     description:
-      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Saat pertama kali membuka tanpa pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.2 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun" agar seluruh peran (Admin, WKS, Petugas Sarpras, Kepala Sekolah) siap masuk.',
+      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Jika server lokal sudah terhubung ke database Google Spreadsheet, komputer/perangkat lain di jaringan yang sama otomatis mengadopsi database tersebut saat dibuka. Bila baru pertama kali tanpa database/pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.4 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
     id: 'qs-2',
     stepNo: 2,
-    title: 'Pasang & Uji Google Apps Script v3.2 untuk Seluruh Role (Opsional namun Direkomendasikan)',
+    title: 'Pasang & Uji Google Apps Script v3.4 untuk Seluruh Role (Direkomendasikan)',
     description:
-      'Salin kode Apps Script v3.2 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron 6 tab inti (termasuk Log_Aktivitas), Drive Foto_Aset, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
+      'Salin kode Apps Script v3.4 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron real-time 6 tab inti (termasuk Log_Aktivitas), Drive Foto_Aset, cek status Database Online/Offline tiap 1 menit, layar kunci beranimasi saat kirim/tarik data, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
     menuPath: 'Pengaturan -> Kelola Database',
   },
   {
@@ -163,18 +163,18 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
     kepsek: 'Tidak',
   },
   {
-    feature: 'Kelola Database Google Spreadsheet & Apps Script v3.0',
-    admin: 'Ya (Penuh)',
-    wakasek: 'Ya (Penuh)',
-    petugas: 'Auto-Sync & Unggah Foto Drive',
-    kepsek: 'Tarik Akun & Kirim Laporan Sheet/Email/WA',
+    feature: 'Kelola Database Google Spreadsheet, Server Terpusat & Apps Script v3.4',
+    admin: 'Ya (Penuh + Auto-Push Langsung Beranimasi)',
+    wakasek: 'Ya (Penuh + Auto-Push Langsung Beranimasi)',
+    petugas: 'Auto-Sync Langsung Beranimasi & Unggah Foto Drive (v3.4)',
+    kepsek: 'Status DB Real-Time 1 Menit, Tarik Akun & Simpan Rekap via Apps Script v3.4',
   },
   {
-    feature: 'Backup & Restore (.json / .xlsx 6-Tab), Lihat Log_Aktivitas & Reset Data',
-    admin: 'Ya',
-    wakasek: 'Ya',
-    petugas: 'Tidak (Aktivitas Tetap Tercatat Otomatis)',
-    kepsek: 'Tidak (Aktivitas Tetap Tercatat Otomatis)',
+    feature: 'Backup & Restore (.json / .xlsx 6-Tab), Lihat & Bersihkan Log_Aktivitas, Reset Data',
+    admin: 'Ya (Penuh + Bersihkan Log)',
+    wakasek: 'Ya (Penuh + Bersihkan Log)',
+    petugas: 'Tidak (Aktivitas Tetap Tercatat & Auto-Sync)',
+    kepsek: 'Tidak (Aktivitas Tetap Tercatat & Auto-Sync)',
   },
   {
     feature: 'Kelola Akun Pengguna (Tambah, Ubah Role, Setujui Pending, Hapus)',
@@ -241,9 +241,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Di Desktop/Tablet, bilah samping kiri menampilkan logo sekolah sejajar tinggi teks MAS.T3R, kartu ringkas "Sinkronisasi Sheet" (menunjukkan status koneksi, mode Auto/Manual, indikator "Siap dikirim X foto" dengan tombol unggah foto ke Drive bagi Admin, WKS, maupun Petugas Sarpras, serta tombol "Kelola Link Sheet" bagi Admin/WKS) tepat di atas tombol "Pindai QR", lalu daftar menu dengan warna berbeda sesuai role. Menu "Buku Panduan" (Teal) dan "Tentang Aplikasi" (Cyan) kini tersedia di bilah samping maupun menu HP untuk seluruh 4 peran (Admin, Wakasek Sarpras, Petugas Sarpras, dan Kepala Sekolah).',
       },
       {
-        title: 'Bilah Atas (Top Bar), Navigasi Mobile 5-Tombol & Konfirmasi Keluar di Handphone',
+        title: 'Bilah Atas (Top Bar), Indikator Database Online/Offline, Sinkron Ikon & Layar Kunci Beranimasi',
         description:
-          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), tombol cepat "Kirim ke Sheets" dan "Tarik dari Sheets" bagi Admin/WKS, ikon Lonceng Notifikasi Servis, tombol ganti Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Di handphone, bilah bawah menampilkan 5 tombol ergonomis (Beranda, Aset, Lokasi, Laporan, Menu). Khusus di handphone / PWA / Android APK, menekan tombol Kembali (Back) akan terlebih dahulu menutup jendela yang terbuka atau kembali ke Beranda; jika sudah di Beranda, muncul dialog konfirmasi "Keluar dari Aplikasi?" (beserta peringatan bila ada data belum tersinkron). Menekan "Keluar Akun" di handphone juga menampilkan konfirmasi "Keluar dari Akun?" agar tidak keluar karena sentuhan tak sengaja.',
+          'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), indikator status "Database Online / Database Offline" (diperbarui otomatis setiap 1 menit), tombol ikon cepat "Kirim ke Database" & "Tarik dari Database" bagi Admin/WKS, ikon Lonceng Notifikasi Servis, tombol Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Setiap perubahan data di seluruh 4 role langsung dikirim otomatis ke database tanpa banner pengingat tertunda; saat proses kirim atau tarik berlangsung, layar menampilkan penguncian penuh dengan animasi transfer data (cincin berdenyut, alur perangkat ke database, dan bilah progres berjalan) hingga selesai, dan seluruh notifikasi hasil proses menutup otomatis dalam 5 detik. Di handphone, bilah bawah menampilkan 5 tombol ergonomis (Beranda, Aset, Lokasi, Laporan, Menu) dilengkapi konfirmasi tombol Kembali & Keluar Akun.',
       },
       {
         title: 'Hero Biru Tarakanita, Banner Total Aset & 4 KPI Multi-Warna',
@@ -290,9 +290,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Agar tampilan tabel tetap lapang, seluruh tindakan tiap ruangan—Lihat Aset di Ruangan, Edit Ruangan, Salin/Duplikat, Cetak Label QR Ruangan, Cetak Checklist Kebersihan A4, Unduh PDF Daftar Aset Ruangan, hingga Hapus Ruangan—diringkas ke dalam 1 tombol "Action ▾" di ujung baris (atau tombol penuh lebar 44px di kartu HP).',
       },
       {
-        title: 'Filter Kategori, Lantai, Pencarian PIC & Pengurutan Header Kolom',
+        title: 'Urutan Ruangan Numerik, Bilah Pencarian di Atas Tabel & Filter Lanjutan Lipat',
         description:
-          'Gunakan bilah pencarian adaptif di atas halaman untuk mencari berdasarkan Semua, Nama Ruangan, Kode Ruangan, atau Nama PIC, serta tombol "Pindai QR" untuk membuka ruangan langsung dari stikernya. Di tabel desktop, klik header kolom (Ruangan, Kode, Kategori, PIC, Total Aset, Nilai Aset) untuk mengurutkan naik/turun.',
+          'Seluruh dropdown pemilihan ruangan di aplikasi otomatis diurutkan secara numerik berdasarkan nomor ruangan. Pada halaman Lokasi, Filter Lanjutan (Kategori Ruangan, Lantai, dan tab kategori cepat) dapat dilipat/minimize agar layar tetap ringkas, sementara bilah pencarian ruangan diletakkan tepat di atas tabel/daftar ruangan dan tombol aksi utama tersusun rapi di sebelah kanan. Di tabel desktop, klik header kolom (Ruangan, Kode, Kategori, PIC, Total Aset, Nilai Aset) untuk mengurutkan naik/turun.',
       },
       {
         title: 'Edit Massal Lokasi: Ubah Atribut, Cetak Checklist Terpilih/Semua & Hapus Massal',
@@ -345,9 +345,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Beralihlah antara tab "Daftar Entri" dan "Jumlah per Nama Sama" (atau klik tombol "Rekap Nama Aset"). Mode rekap otomatis mengelompokkan barang bernama sama lintas ruangan, menghitung jumlah entri, daftar ruangan penyebarannya, total unit fisik, rincian kondisi (Baik/Perawatan/Rusak), dan total nilai aset—lengkap dengan sakelar cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
       },
       {
-        title: 'Filter Berlapis, Pencarian Global & Edit Massal (Kategori, Lokasi, Kondisi, Harga & Jadwal)',
+        title: 'Tombol Aksi Rata Kanan, Cetak Kartu Servis Massal & Filter Lanjutan Lipat',
         description:
-          'Saring daftar aset berdasarkan Kategori Ruangan, Ruangan, Kategori Aset, Kondisi, Status Perawatan (Semua / Overdue / Due Soon / Aman), maupun rentang Tanggal & Nilai Perolehan. Klik "Edit Massal" untuk mencentang banyak barang dan memperbarui Kategori Aset Baru (termasuk pilihan "+ Ketik kategori baru..." yang otomatis tersimpan ke Pengaturan), Lokasi Ruangan, Kondisi, Merek/Tipe, Harga Satuan (atau tandai Aset Lama Rp 0), serta Jadwal Servis (interval s.d. 1095 hari, Servis Terakhir & Berikutnya) secara serentak, atau lakukan Bulk Delete.',
+          'Seluruh tombol aksi halaman Aset (Rekap Nama Aset, Edit Massal, Cetak Barcode, Kartu Servis, Input Cepat Ruang, Catat Servis, dan Tambah Aset) tersusun berbaris rapi di sebelah kanan. Tersedia fitur Cetak Kartu Servis PDF A4 massal (lewat tombol "Kartu Servis" di header maupun tombol "Kartu Servis (N)" pada bilah Edit Massal untuk aset terpilih) dengan pewarnaan tombol yang disesuaikan lembut agar tetap nyaman di Mode Terang maupun Mode Gelap. Saring data dengan dropdown ruangan urut numerik dan bagian "Filter Lanjutan" (Tanggal Perolehan, Nilai Aset, Kondisi, Status Perawatan) yang dapat dilipat/minimize, sementara bilah pencarian nama/kode aset/ruangan diletakkan tepat di atas tabel aset.',
       },
       {
         title: 'Impor Batch Excel (.xlsx) dengan Deteksi Konflik Penomoran & Prefix Baru Otomatis',
@@ -356,8 +356,8 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Gunakan filter Status Perawatan "Overdue" atau "Due Soon" untuk melihat daftar prioritas servis minggu ini.',
-      'Pada daftar tabel Aset, kolom dan baris dirancang kontras tinggi baik untuk Mode Terang maupun Mode Gelap tanpa teks silau.',
+      'Gunakan Filter Lanjutan dengan Status Perawatan "Overdue" atau "Due Soon" untuk melihat daftar prioritas servis minggu ini, lalu cetak Kartu Servis massal dalam 1 klik.',
+      'Pada daftar tabel Aset maupun tombol Kartu Servis (di header, Edit Massal, & Detail Aset), kontras warna disesuaikan nyaman baik untuk Mode Terang maupun Mode Gelap tanpa tombol silau.',
     ],
   },
   {
@@ -376,7 +376,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Unggah & Auto-Kompres Foto Kamera/Galeri -> Simpan Otomatis ke Google Drive',
         description:
-          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), ambil foto langsung lewat tombol Kamera HP atau pilih dari Galeri. Aplikasi menerima file mentah hingga 25 MB lalu otomatis mengecilkan dimensi (maks. lebar 800px) dan menyesuaikan kualitas kompresi sebelum memvalidasi batas akhir 5 MB, sehingga foto kamera smartphone beresolusi tinggi langsung masuk tanpa error kapasitas. Gambar otomatis diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v3.0 atau Google OAuth terhubung—atau masuk antrean "Siap dikirim X foto" saat offline.',
+          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), ambil foto langsung lewat tombol Kamera HP atau pilih dari Galeri. Aplikasi menerima file mentah hingga 25 MB lalu otomatis mengecilkan dimensi (maks. lebar 800px) dan menyesuaikan kualitas kompresi sebelum memvalidasi batas akhir 5 MB, sehingga foto kamera smartphone beresolusi tinggi langsung masuk tanpa error kapasitas. Gambar otomatis diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v3.4 atau Google OAuth terhubung—atau masuk antrean "Siap dikirim X foto" saat offline.',
       },
       {
         title: 'Catat Riwayat Perawatan & Hitung Jadwal Servis Berikutnya Otomatis',
@@ -384,9 +384,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Klik "+ Catat Servis / Perawatan" di dalam Detail Aset untuk mencatat tanggal pengerjaan, jenis servis (Rutin, Perbaikan, atau Inspeksi), nama teknisi/vendor, biaya servis (Rp), kondisi barang setelah servis, dan catatan pekerjaan. Sistem otomatis menyimpan riwayat log, memperbarui tanggal servis terakhir, kondisi aset, serta menghitung tanggal Jadwal Servis Berikutnya sesuai interval aset.',
       },
       {
-        title: 'Cetak Kartu Pemeliharaan / Kartu Servis PDF A4 Resmi',
+        title: 'Cetak Kartu Pemeliharaan / Kartu Servis PDF A4 (Satuan maupun Massal)',
         description:
-          'Klik tombol "Kartu Servis PDF" di dalam Detail Aset (atau melalui "Action ▾ -> Cetak Kartu Servis PDF A4" langsung dari tabel Aset). Dokumen PDF A4 berisi kop identitas sekolah, informasi lengkap aset, posisi ruangan, seluruh tabel riwayat perawatan beserta biaya dan teknisi, serta kolom tanda tangan siap tempel di map arsip atau di samping unit mesin/AC/komputer.',
+          'Klik tombol "Kartu Servis PDF" di dalam Detail Aset (atau melalui "Action ▾ -> Cetak Kartu Servis PDF A4"), maupun gunakan tombol "Kartu Servis" di header Aset / Edit Massal untuk mencetak beberapa aset atau satu ruangan sekaligus dalam 1 PDF A4. Dokumen PDF A4 berisi kop identitas sekolah, informasi lengkap aset, posisi ruangan, seluruh tabel riwayat perawatan beserta biaya dan teknisi, serta kolom tanda tangan siap tempel di map arsip atau di samping unit mesin/AC/komputer.',
       },
     ],
     tips: [
@@ -429,35 +429,35 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'spreadsheet',
     chapter: 'Bab 7',
-    title: 'Kelola Database MAS.T3R, Foto Google Drive, Apps Script v3.0 & AppSheet',
+    title: 'Kelola Database MAS.T3R Terpusat, Sinkron Beranimasi, Foto Drive & Apps Script v3.4',
     summary:
-      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: koneksi Link Spreadsheet & Apps Script v3.0 (6 tab inti termasuk Log_Aktivitas 10 kolom, Aset 22 kolom, serta Rekap_Nama_Aset & Jadwal_Servis), simpan & tarik foto otomatis Google Drive (Foto_Aset) terpadu di tombol "Kirim ke Spreadsheet (+X Foto)" dan "Tarik dari Spreadsheet", interval auto-kirim bebas, & ekspor Excel 6-Tab/8-Tab.',
+      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: konfigurasi database server lokal terbagi otomatis antar komputer/perangkat, sinkron langsung dengan layar kunci beranimasi setelah setiap perubahan, indikator Database Online/Offline tiap 1 menit, serta Google Apps Script v3.4 (6 tab inti termasuk Log_Aktivitas, Foto_Aset Drive, & Rekap_Laporan).',
     accentColor: 'emerald',
     steps: [
       {
-        title: 'Buka Kelola Database, Mode Koneksi & Input Short Link (s.id / bit.ly)',
+        title: 'Koneksi Database Terpusat Lintas Perangkat & Layar Kunci Beranimasi Selama Sync',
         description:
-          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Kolom Link Google Spreadsheet maupun URL Apps Script Web App mendukung input tautan penuh maupun short link seperti s.id/db-mast3r dan s.id/gs-mast3r (otomatis diselesaikan ke tujuan asli). Mode yang paling direkomendasikan adalah Apps Script Web App v3.0 (tanpa login OAuth berulang, mendukung 6 tab inti termasuk Log_Aktivitas, foto Google Drive, tulis Rekap_Laporan, Email & WA).',
+          'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Ketika server lokal sudah tersambung dengan Google Spreadsheet & Apps Script, komputer atau handphone lain yang membuka aplikasi di jaringan/server yang sama otomatis menggunakan konfigurasi database yang sama tanpa perlu menautkan ulang. Setiap perubahan data di menu mana pun langsung dikirim otomatis ke database, bilah atas memantau status Database Online/Offline tiap 1 menit, dan selama proses kirim atau tarik data berlangsung antarmuka menampilkan overlay animasi transfer data dan terkunci aman hingga sinkronisasi selesai.',
       },
       {
-        title: 'Cara Memasang atau Memperbarui Google Apps Script v3.0 di Spreadsheet Sekolah',
+        title: 'Cara Memasang atau Memperbarui Google Apps Script v3.4 di Spreadsheet Sekolah',
         description:
-          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama (< v3.0): wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v3.0 beserta sinkronisasi Log_Aktivitas, uploadAssetPhoto, dan getDrivePhotos.',
+          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama (< v3.4): wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v3.4 beserta sinkronisasi real-time, Log_Aktivitas, uploadAssetPhoto, dan getDrivePhotos.',
       },
       {
         title: 'Sinkronisasi Foto Google Drive ("Foto_Aset") Terpadu di Kirim & Tarik Spreadsheet',
         description:
-          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v3.0 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
+          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v3.4 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
       },
       {
         title: 'Struktur 8 Tab Spreadsheet (6 Tab Inti + 2 Tab Rekap Otomatis)',
         description:
-          'Setiap kali menekan "Kirim ke Spreadsheet", Apps Script v3.0 menulis 6 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan, ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), dan (6) Log_Aktivitas (10 kolom berisi rekam jejak aktivitas operasional aplikasi hingga 2.500 entri terbaru siap ditarik ulang antar perangkat), ditambah 2 tab rekap otomatis yang selalu diperbarui: (7) Rekap_Nama_Aset dan (8) Jadwal_Servis.',
+          'Setiap kali menyimpan ke Spreadsheet, Apps Script v3.4 menulis 6 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan, ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), dan (6) Log_Aktivitas (10 kolom berisi rekam jejak aktivitas operasional aplikasi hingga 2.500 entri terbaru siap ditarik ulang atau dibersihkan antar perangkat), ditambah 2 tab rekap otomatis yang selalu diperbarui: (7) Rekap_Nama_Aset dan (8) Jadwal_Servis.',
       },
       {
-        title: 'Atur Interval Auto-Kirim Bebas & Uji Versi Skrip v3.0 dengan "Cek Koneksi"',
+        title: 'Cek Koneksi & Pemantauan Status Online/Offline 1 Menit',
         description:
-          'Ketik angka interval sinkronisasi otomatis sesuai kebutuhan (satuan Menit atau Jam, maksimal 7 hari / 10.080 menit), atau isi 0 untuk Mode Manual. Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.0 beserta daftar 4 role RBAC yang didukung atau peringatan bila masih versi lama < v3.0) serta jumlah aset, ruangan, pengguna, dan aktivitas. Saat perubahan terjadi dari peran Petugas Sarpras, auto-kirim aset/perawatan & unggah foto Drive tetap bekerja otomatis sesuai konfigurasi.',
+          'Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.4 beserta daftar 4 role RBAC yang didukung atau peringatan bila masih versi lama < v3.4) serta jumlah aset, ruangan, pengguna, dan aktivitas. Bilah atas juga terus memeriksa status koneksi database setiap 1 menit secara otomatis. Saat perubahan terjadi dari peran Petugas Sarpras, auto-kirim aset/perawatan & unggah foto Drive langsung dikirim ke database secara real-time dengan tampilan animasi proses kirim.',
       },
       {
         title: 'Integrasi Google AppSheet & Normalisasi Seluruh 4 Role di Tab "Pengguna"',
@@ -471,10 +471,10 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       },
     ],
     tips: [
-      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v3.0 (mendukung Log_Aktivitas 2 arah serta upload & tarik foto Google Drive).',
+      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v3.4 (mendukung sinkron langsung, pembersihan Log_Aktivitas, serta upload & tarik foto Google Drive).',
     ],
     importantNote:
-      'Tombol "Tarik dari Spreadsheet" akan menyelaraskan data lokal browser dengan isi Spreadsheet (termasuk tab Log_Aktivitas terbaru dan foto aset dari Google Drive "Foto_Aset"). Pastikan Anda sudah menekan "Kirim ke Spreadsheet" atau membuat Backup JSON jika ada perubahan lokal yang belum tersimpan di cloud.',
+      'Tombol "Tarik dari Spreadsheet" (ikon awan panah bawah di bilah atas atau tombol di Kelola Database) akan menyelaraskan data lokal browser dengan isi Spreadsheet dan mengunci UI sementara hingga proses tuntas.',
   },
   {
     id: 'pengaturan',
@@ -610,13 +610,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Seret atau pilih file cadangan .json maupun file Excel (.xlsx/.XLSX) yang dihasilkan oleh menu Kelola Database (mendukung 6 tab inti termasuk Log_Aktivitas dengan pencocokan nama tab fleksibel dan tidak sensitif huruf besar/kecil, seperti Aset/Barang atau Pengguna/Users). Tinjau ringkasan isi file pada pratinjau sebelum menjalankan pemulihan.',
       },
       {
-        title: 'Tinjau Riwayat Aktivitas Aplikasi, Pilih Mode Restore & Opsi Reset Aman',
+        title: 'Tinjau & Bersihkan Riwayat Aktivitas Aplikasi, Pilih Mode Restore & Opsi Reset Aman',
         description:
-          'Di halaman Backup & Restore juga tersedia panel "Riwayat Aktivitas Aplikasi (Log_Aktivitas)" yang dapat dicari serta disaring per kategori (Akses, Pengguna, Aset, Ruangan, Checklist, Perawatan, Laporan, Pengaturan, Backup, Sinkronisasi) lengkap dengan nama pelaku, peran, dan waktunya. Untuk restore, pilih "Timpa Semua Data" atau "Gabung Data (Merge)" (dilengkapi deteksi konflik penomoran otomatis misal R-IMP / INV-SKL-IMP), sementara zona paling bawah menyediakan konfirmasi ganda "Reset ke Data Contoh" atau "Kosongkan Semua ke 0".',
+          'Di halaman Backup & Restore tersedia panel "Riwayat Aktivitas Aplikasi (Log_Aktivitas)" yang dapat dicari serta disaring per kategori (Akses, Pengguna, Aset, Ruangan, Checklist, Perawatan, Laporan, Pengaturan, Backup, Sinkronisasi) lengkap dengan nama pelaku, peran, dan waktunya. Tersedia pula tombol "Bersihkan Log Aktivitas" (dengan konfirmasi aman di halaman) untuk menghapus seluruh riwayat log aktivitas secara instan sekaligus menyinkronkan ke database. Untuk restore, pilih "Timpa Semua Data" atau "Gabung Data (Merge)" (dilengkapi deteksi konflik penomoran otomatis misal R-IMP / INV-SKL-IMP), sementara zona paling bawah menyediakan konfirmasi ganda "Reset ke Data Contoh" atau "Kosongkan Semua ke 0".',
       },
     ],
     tips: [
-      'Lakukan unduh Backup JSON secara rutin (misalnya setiap akhir bulan atau sebelum pembersihan data massal) dan simpan di komputer atau Google Drive arsip sekolah.',
+      'Lakukan unduh Backup JSON secara rutin (misalnya sebelum membersihkan Log Aktivitas atau sebelum pembersihan data massal) dan simpan di komputer atau Google Drive arsip sekolah.',
     ],
     importantNote:
       'File cadangan Excel (.xlsx) tidak memuat foto perangkat beresolusi besar atau gambar TTD; untuk mencadangkan foto dan TTD secara lengkap tanpa Google Drive, gunakan Backup JSON (.json).',
@@ -626,13 +626,13 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 12',
     title: '9 Mode Laporan Resmi A4 PDF, Checklist Bulanan (28–31 Hari), Simpan ke Sheet, Email & WA',
     summary:
-      'Mencetak 9 mode laporan terpadu dalam grid 3x3 (Normal multi-halaman atau 1 Lembar Siap Bingkai anti-tumpuk), Form Checklist Kebersihan A4 per jenis ruang + pemilih Bulan dinamis (28–31 hari), menyimpan rekap ke tab Rekap_Laporan Spreadsheet via Apps Script v3.0 / OAuth, serta mengirim laporan via Email & WhatsApp.',
+      'Mencetak 9 mode laporan terpadu dalam grid 3x3 (Normal multi-halaman atau 1 Lembar Siap Bingkai anti-tumpuk), tombol ekspor rata kanan, Form Checklist Kebersihan A4 per jenis ruang + pemilih Bulan dinamis (28–31 hari), menyimpan rekap ke tab Rekap_Laporan Spreadsheet via Apps Script v3.4 / OAuth, serta mengirim laporan via Email & WhatsApp.',
     accentColor: 'violet',
     steps: [
       {
-        title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Checklist Kebersihan Bulanan',
+        title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Tombol Ekspor Rata Kanan',
         description:
-          'Di menu "Laporan", tersedia tombol aksi cepat "Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" (mendukung cetak 1 ruangan, ruangan terpilih, maupun semua ruangan sekaligus dengan pemilih Bulan agar tabel otomatis 28/29/30/31 hari serta 11 template jenis ruangan + kustomisasi 7 poin checklist), serta 9 mode laporan: (1) Laporan Per Ruangan, (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori (bisa tampilkan seluruh aset atau saring 1 kategori), (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis (filter jenis servis & rentang tanggal), (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
+          'Di menu "Laporan", seluruh tombol aksi ekspor cepat ("Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" untuk cetak 1 ruangan, ruangan terpilih, maupun semua ruangan sekaligus dengan pemilih Bulan otomatis 28/29/30/31 hari) tersusun berbaris rapi di sebelah kanan judul. Tersedia 9 mode laporan: (1) Laporan Per Ruangan (dropdown urut nomor ruangan), (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori, (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis, (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
       },
       {
         title: 'Atur Pilihan Kolom Laporan (Preset Ringkas / Standar / Semua Kolom)',
@@ -647,7 +647,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Unduh PDF, Unduh Excel & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
         description:
-          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v3.0 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Setiap aksi dilengkapi dialog konfirmasi laci bawah agar tidak salah tekan.',
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v3.4 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Seluruh notifikasi berhasil maupun gagal menutup otomatis setelah 5 detik.',
       },
       {
         title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
@@ -663,9 +663,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'aktivitas',
     chapter: 'Bab 13',
-    title: 'Rekam Jejak Aktivitas Aplikasi (Log_Aktivitas) & Sinkronisasi Dua Arah',
+    title: 'Rekam Jejak Aktivitas Aplikasi (Log_Aktivitas), Pembersihan Log & Sinkronisasi Dua Arah',
     summary:
-      'Setiap tindakan operasional di MAS.T3R otomatis tercatat ke database lokal IndexedDB (v3), dapat ditinjau & dicari di Backup & Restore, disinkronkan dua arah ke tab Log_Aktivitas Google Spreadsheet via Apps Script v3.0 / OAuth, serta disertakan pada cadangan JSON dan Excel 6-Tab.',
+      'Setiap tindakan operasional di MAS.T3R otomatis tercatat ke database lokal IndexedDB (v3), dapat ditinjau, dicari, atau dibersihkan di Backup & Restore, disinkronkan langsung dua arah ke tab Log_Aktivitas Google Spreadsheet via Apps Script v3.4 / OAuth, serta disertakan pada cadangan JSON dan Excel 6-Tab.',
     accentColor: 'emerald',
     steps: [
       {
@@ -676,17 +676,17 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Penyimpanan Lokal IndexedDB (v3) yang Tahan Offline & Muat Ulang Halaman',
         description:
-          'Seluruh catatan aktivitas disimpan secara lokal pada store activityLogs di IndexedDB browser (versi 3). Bahkan saat perangkat sedang offline atau halaman dimuat ulang, jejak aktivitas tetap tersimpan aman dan ikut disinkronkan ke cloud begitu koneksi tersedia.',
+          'Seluruh catatan aktivitas disimpan secara lokal pada store activityLogs di IndexedDB browser (versi 3). Bahkan saat perangkat sedang offline atau halaman dimuat ulang, jejak aktivitas tetap tersimpan aman dan langsung disinkronkan ke cloud saat perubahan terjadi.',
       },
       {
-        title: 'Telusuri, Cari & Filter Riwayat Aktivitas di Menu Backup & Restore',
+        title: 'Telusuri, Cari, Filter & Bersihkan Riwayat Aktivitas di Backup & Restore',
         description:
-          'Buka "Pengaturan -> Backup & Restore" lalu gulir ke bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Gunakan kotak pencarian untuk melacak berdasarkan nama pengguna, aksi, nama barang/ruangan, atau detail aktivitas, serta klik chip filter kategori (Semua, Akses, Pengguna, Aset, Ruangan, Checklist, Perawatan, Laporan, Pengaturan, Backup, Sinkronisasi) dengan penomoran halaman yang rapi.',
+          'Buka "Pengaturan -> Backup & Restore" lalu gulir ke bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Gunakan kotak pencarian untuk melacak berdasarkan nama pengguna, aksi, nama barang/ruangan, atau detail aktivitas, klik chip filter kategori, atau gunakan tombol "Bersihkan Log Aktivitas" (dengan konfirmasi aman) bila ingin mengosongkan seluruh log aktivitas di perangkat maupun database.',
       },
       {
-        title: 'Sinkronisasi Dua Arah dengan Tab "Log_Aktivitas" Google Spreadsheet (Apps Script v3.0)',
+        title: 'Sinkronisasi Dua Arah dengan Tab "Log_Aktivitas" Google Spreadsheet (Apps Script v3.4)',
         description:
-          'Saat menekan "Kirim ke Spreadsheet", hingga 2.500 entri Log_Aktivitas terbaru otomatis dikirim ke tab Log_Aktivitas (10 kolom: ID, Waktu, Pengguna, Role, Kategori, Aksi, Jenis Objek, Nama Target, ID Target, Detail Aktivitas). Sebaliknya, saat menekan "Tarik dari Spreadsheet" (atau menghubungkan Link Sheet baru di perangkat lain), MAS.T3R otomatis menarik dan menggabungkan entri Log_Aktivitas dari Spreadsheet tanpa duplikasi ID sehingga riwayat historis lintas perangkat tetap utuh.',
+          'Saat sinkronisasi ke Spreadsheet berjalan, hingga 2.500 entri Log_Aktivitas terbaru otomatis dikirim ke tab Log_Aktivitas (10 kolom: ID, Waktu, Pengguna, Role, Kategori, Aksi, Jenis Objek, Nama Target, ID Target, Detail Aktivitas). Sebaliknya, saat menekan "Tarik dari Spreadsheet" (atau membuka aplikasi di perangkat baru dengan database server terpusat), MAS.T3R otomatis menarik dan menggabungkan entri Log_Aktivitas dari Spreadsheet tanpa duplikasi ID.',
       },
       {
         title: 'Ekspor & Pemulihan Lewat Backup JSON (.json) serta Excel Database (6-Tab / 8-Tab .xlsx)',
@@ -696,7 +696,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       'Gunakan filter kategori "Checklist" atau "Laporan" di Riwayat Aktivitas untuk menelusuri siapa yang terakhir mencetak Checklist Kebersihan bulanan atau mengirim laporan PDF ke Kepala Sekolah.',
-      'Pastikan Google Apps Script sudah diperbarui ke versi v3.0 (Terapkan -> Kelola deployment -> Edit -> Versi baru -> Terapkan) agar proses Tarik & Kirim tab Log_Aktivitas berjalan penuh.',
+      'Pastikan Google Apps Script sudah diperbarui ke versi v3.4 (Terapkan -> Kelola deployment -> Edit -> Versi baru -> Terapkan) agar proses sinkronisasi langsung beranimasi, cek status 1 menit, & pembersihan Log_Aktivitas berjalan penuh.',
     ],
     importantNote:
       'Aktivitas sinkronisasi latar belakang yang baru selesai tidak kembali menandai data sebagai "belum disinkron" agar tidak memicu pengulangan pengiriman otomatis secara terus-menerus.',
@@ -789,7 +789,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Mengapa tombol "Simpan Rekap ke Tab Sheet" atau "Log_Aktivitas" menampilkan peringatan versi lama di Spreadsheet?',
     answer:
-      'Fitur tulis tab "Rekap_Laporan", sinkronisasi 2 arah tab "Log_Aktivitas", unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v3.0 (atau koneksi Google OAuth untuk tab Spreadsheet). Jika kode di Google Apps Script masih versi lama (< v3.0) atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v3.0 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama.',
+      'Fitur tulis tab "Rekap_Laporan", sinkronisasi langsung 2 arah tab "Log_Aktivitas", cek status Database Online/Offline, unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v3.4 (atau koneksi Google OAuth untuk tab Spreadsheet). Jika kode di Google Apps Script masih versi lama (< v3.4) atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v3.4 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama.',
   },
   {
     id: 'faq-12',
@@ -797,7 +797,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Bagaimana cara kerja simpan & tarik foto aset Google Drive serta arti indikator "Siap dikirim X foto"?',
     answer:
-      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v3.0 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto" (tampil di sidebar, header, Daftar Aset, Detail Aset, & Kelola Database). Setelah terhubung, cukup klik tombol terpadu "Kirim ke Spreadsheet (+X Foto)" untuk mengirim seluruh data beserta foto tertunda—dan sebaliknya saat menekan "Tarik dari Spreadsheet", foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
+      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v3.4 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto". Setelah terhubung, perubahan langsung tersinkronisasi atau dapat dipicu lewat ikon Kirim ke Database—dan sebaliknya saat menekan ikon Tarik dari Database, foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
   },
   {
     id: 'faq-13',
@@ -819,9 +819,9 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     id: 'faq-15',
     category: 'Aktivitas & Sinkronisasi',
     question:
-      'Apakah seluruh aktivitas di aplikasi tercatat dan bisa ditarik kembali dari Google Spreadsheet di perangkat lain?',
+      'Apakah seluruh aktivitas di aplikasi tercatat, bisa ditarik antar perangkat/komputer, atau dibersihkan?',
     answer:
-      'Ya. Mulai versi Apps Script v3.0, seluruh aktivitas operasional (Login/Logout, Aset, Ruangan, Checklist Kebersihan, Perawatan, Laporan, Pengguna, Pengaturan, Backup, hingga Sinkronisasi) tercatat otomatis di IndexedDB lokal perangkat serta dapat dilihat dan dicari di menu Pengaturan -> Backup & Restore pada bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Ketika Anda menekan "Kirim ke Spreadsheet", hingga 2.500 aktivitas terbaru ikut tersimpan ke tab Log_Aktivitas (10 kolom). Jika Anda membuka MAS.T3R di perangkat lain lalu menekan "Tarik dari Spreadsheet", seluruh data inventaris dan catatan Log_Aktivitas ikut tertarik dan digabungkan ke perangkat baru.',
+      'Ya. Mulai versi Apps Script v3.4, seluruh aktivitas operasional tercatat otomatis di IndexedDB lokal, langsung dikirim ke tab Log_Aktivitas (10 kolom) dengan layar kunci animasi transfer data saat terjadi perubahan, serta dibagikan otomatis jika server lokal sudah terhubung ke database untuk dibuka dari komputer/perangkat berbeda. Anda juga dapat membersihkan seluruh log aktivitas melalui tombol "Bersihkan Log Aktivitas" di menu Pengaturan -> Backup & Restore.',
   },
   {
     id: 'faq-16',

@@ -83,6 +83,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setRoomPrefixInput(settings.roomCodePrefix || 'R');
   }, [settings]);
 
+  useEffect(() => {
+    if (!feedback) return;
+    const t = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [feedback]);
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
   const highestItemSeq = useMemo(
     () => extractHighestSequentialNumber(itemCodes, itemPrefixInput),
     [itemCodes, itemPrefixInput]

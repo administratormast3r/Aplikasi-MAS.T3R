@@ -5,8 +5,10 @@ import {
   ArrowUpDown,
   Building2,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
   Copy,
   Edit3,
@@ -18,6 +20,7 @@ import {
   Printer,
   QrCode,
   Search,
+  SlidersHorizontal,
   Tag,
   Trash2,
   UserCheck,
@@ -113,6 +116,8 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const prevRecentTopRef = useRef<string | undefined>(recentRoomIds[0]);
 
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+
   // Bulk Edit & Delete state
   const [bulkMode, setBulkMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -172,7 +177,11 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
         counts.set(floor, (counts.get(floor) ?? 0) + 1);
       }
     }
-    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, 'id', { numeric: true, sensitivity: 'base' })
+      );
   }, [roomFloors, locations]);
 
   const recentRoomSet = useMemo(() => new Set(recentRoomIds), [recentRoomIds]);
@@ -452,9 +461,284 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
 
   const trimmedSearch = search.trim();
 
+  const activeAdvancedFilterCount =
+    (catFilter !== 'ALL' ? 1 : 0) + (floorFilter !== 'ALL' ? 1 : 0);
+
   return (
     <div className="space-y-4">
-      {/* Search Bar Matching Menu Aset */}
+      {/* Header & Filter Controls */}
+      <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900">
+                Daftar Lokasi &amp; Ruangan
+              </h1>
+              <p className="text-xs text-slate-600">
+                Menampilkan{' '}
+                <strong className="font-mono-tabular text-amber-700">
+                  {filteredRooms.length === 0 ? 0 : `${startIdx + 1}–${endIdx}`}
+                </strong>{' '}
+                dari <strong className="font-mono-tabular">{filteredRooms.length}</strong> hasil
+                {filteredRooms.length !== locations.length && (
+                  <span> (total {locations.length} ruangan)</span>
+                )}
+                {trimmedSearch && <span> · Kata kunci: &ldquo;{trimmedSearch}&rdquo;</span>}
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap xl:justify-end items-center gap-2 xl:shrink-0">
+            {(canBulkEdit && (onBulkUpdateRooms || (canDelete && onBulkDeleteRooms))) && (
+              <button
+                type="button"
+                onClick={toggleBulkMode}
+                aria-pressed={bulkMode}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                  bulkMode
+                    ? 'border-blue-300 bg-blue-50 text-[#003B73] hover:bg-blue-100'
+                    : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50'
+                }`}
+              >
+                {bulkMode ? (
+                  <X className="h-4 w-4 text-[#00529B] shrink-0" />
+                ) : (
+                  <ListChecks className="h-4 w-4 text-amber-600 shrink-0" />
+                )}
+                <span className="truncate">{bulkMode ? 'Selesai Pilih' : 'Edit Massal'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenBatchQR}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-amber-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-amber-900 hover:bg-amber-50 whitespace-nowrap"
+            >
+              <Printer className="h-4 w-4 text-amber-600 shrink-0" />
+              <span className="truncate">Cetak Barcode</span>
+            </button>
+            {onOpenCleanlinessChecklistModal && (
+              <button
+                type="button"
+                onClick={onOpenCleanlinessChecklistModal}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-teal-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-teal-900 hover:bg-teal-50 whitespace-nowrap"
+              >
+                <ClipboardCheck className="h-4 w-4 text-teal-600 shrink-0" />
+                <span className="truncate">Checklist Kebersihan A4</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onAddRoom}
+              className="col-span-2 sm:col-span-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-amber-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Tambah Ruangan</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Sort Bar + Collapsible Filter Lanjutan (Kategori Ruangan & Lantai) */}
+        <div className="space-y-3 border-t border-amber-100 pt-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAdvancedFiltersOpen((prev) => !prev)}
+                aria-expanded={advancedFiltersOpen}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-50 transition-colors"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600" />
+                <span>Filter Lanjutan (Kategori Ruangan &amp; Lantai)</span>
+                {activeAdvancedFilterCount > 0 && (
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-amber-600 px-1.5 font-mono-tabular text-[11px] font-bold text-white">
+                    {activeAdvancedFilterCount}
+                  </span>
+                )}
+                {advancedFiltersOpen ? (
+                  <ChevronUp className="h-4 w-4 text-slate-500" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-slate-500" />
+                )}
+              </button>
+
+              {activeAdvancedFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatFilter('ALL');
+                    setFloorFilter('ALL');
+                  }}
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Reset Filter</span>
+                </button>
+              )}
+            </div>
+
+            <div className="sm:w-72">
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  const next = e.target.value as RoomSortBy;
+                  setSortBy(next);
+                  setSortDir(
+                    next === 'newest' || next === 'updated' || next === 'units' || next === 'value'
+                      ? 'desc'
+                      : 'asc'
+                  );
+                }}
+                aria-label="Urutkan ruangan"
+                className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
+              >
+                <option value="newest">Urutkan: Terbaru Didaftarkan</option>
+                <option value="updated">Urutkan: Terbaru Diubah</option>
+                <option value="name">Urutkan: Nama Ruangan</option>
+                <option value="code">Urutkan: Kode Ruangan</option>
+                <option value="category">Urutkan: Kategori &amp; Lantai</option>
+                <option value="pic">Urutkan: Penanggung Jawab (PIC)</option>
+                <option value="units">Urutkan: Unit Aset</option>
+                <option value="value">Urutkan: Estimasi Nilai</option>
+              </select>
+            </div>
+          </div>
+
+          {advancedFiltersOpen && (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <select
+                    value={catFilter}
+                    onChange={(e) => setCatFilter(e.target.value)}
+                    aria-label="Filter berdasarkan kategori ruangan"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Kategori ({availableCategories.length})</option>
+                    {availableCategories.map((cat) => (
+                      <option key={cat.name} value={cat.name}>
+                        {cat.name} ({cat.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    value={floorFilter}
+                    onChange={(e) => setFloorFilter(e.target.value)}
+                    aria-label="Filter berdasarkan lantai"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Lantai ({availableFloors.length})</option>
+                    {availableFloors.map((fl) => (
+                      <option key={fl.name} value={fl.name}>
+                        {fl.name} ({fl.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Interactive Category Tabs */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <span className="shrink-0 text-[11px] font-bold text-slate-500 mr-1">
+                  Kategori:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCatFilter('ALL')}
+                  className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    catFilter === 'ALL'
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-800'
+                  }`}
+                >
+                  Semua
+                </button>
+                {availableCategories.map((cat) => {
+                  const active = catFilter === cat.name;
+                  return (
+                    <button
+                      key={cat.name}
+                      type="button"
+                      onClick={() => setCatFilter(cat.name)}
+                      className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-800'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bulk Selection Strip */}
+      {bulkMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              disabled={paginatedRooms.length === 0}
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-amber-200 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100/60 disabled:opacity-50"
+            >
+              <span
+                className={`flex h-4 w-4 items-center justify-center rounded border ${
+                  allVisibleSelected
+                    ? 'border-amber-600 bg-amber-600 text-white'
+                    : 'border-slate-300 bg-white'
+                }`}
+              >
+                {allVisibleSelected && <Check className="h-3 w-3" />}
+              </span>
+              <span>
+                {allVisibleSelected
+                  ? `Batal Pilih Halaman Ini (${paginatedRooms.length})`
+                  : `Pilih Semua yang Tampil (${paginatedRooms.length})`}
+              </span>
+            </button>
+
+            <span className="inline-flex items-center rounded-lg bg-amber-600 px-2.5 py-1 font-mono-tabular text-xs font-bold text-white">
+              {selectedIds.size} dipilih
+            </span>
+
+            {selectedIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="text-xs font-semibold text-amber-800 hover:underline"
+              >
+                Bersihkan Pilihan
+              </button>
+            )}
+
+            {onOpenChecklistForAll && locations.length > 0 && (
+              <button
+                type="button"
+                onClick={onOpenChecklistForAll}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 text-xs font-bold text-teal-800 hover:bg-teal-50 transition-colors"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                <span>Cetak Checklist Semua ({locations.length})</span>
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-amber-950">
+            Centang ruangan untuk mengubah <strong>kategori/lantai/PIC</strong>, <strong>cetak checklist terpilih/semua</strong>, atau <strong>hapus massal</strong>.
+          </p>
+        </div>
+      )}
+
+      {/* Search Bar Directly Above Locations Table / Cards */}
       <section aria-label="Pencarian lokasi dan ruangan" className="relative no-print">
         <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2.5">
           <div className="relative flex items-center">
@@ -523,234 +807,6 @@ export const LocationsView: React.FC<LocationsViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* Header & Filter Controls */}
-      <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white">
-              <Building2 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-                Daftar Lokasi &amp; Ruangan
-              </h1>
-              <p className="text-xs text-slate-600">
-                Menampilkan{' '}
-                <strong className="font-mono-tabular text-amber-700">
-                  {filteredRooms.length === 0 ? 0 : `${startIdx + 1}–${endIdx}`}
-                </strong>{' '}
-                dari <strong className="font-mono-tabular">{filteredRooms.length}</strong> hasil
-                {filteredRooms.length !== locations.length && (
-                  <span> (total {locations.length} ruangan)</span>
-                )}
-                {trimmedSearch && <span> · Kata kunci: &ldquo;{trimmedSearch}&rdquo;</span>}
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 xl:shrink-0">
-            {(canBulkEdit && (onBulkUpdateRooms || (canDelete && onBulkDeleteRooms))) && (
-              <button
-                type="button"
-                onClick={toggleBulkMode}
-                aria-pressed={bulkMode}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                  bulkMode
-                    ? 'border-blue-300 bg-blue-50 text-[#003B73] hover:bg-blue-100'
-                    : 'border-amber-200 bg-white text-amber-900 hover:bg-amber-50'
-                }`}
-              >
-                {bulkMode ? (
-                  <X className="h-4 w-4 text-[#00529B] shrink-0" />
-                ) : (
-                  <ListChecks className="h-4 w-4 text-amber-600 shrink-0" />
-                )}
-                <span className="truncate">{bulkMode ? 'Selesai Pilih' : 'Edit Massal'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenBatchQR}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-amber-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-amber-900 hover:bg-amber-50 whitespace-nowrap"
-            >
-              <Printer className="h-4 w-4 text-amber-600 shrink-0" />
-              <span className="truncate">Cetak Barcode</span>
-            </button>
-            {onOpenCleanlinessChecklistModal && (
-              <button
-                type="button"
-                onClick={onOpenCleanlinessChecklistModal}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-teal-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-teal-900 hover:bg-teal-50 whitespace-nowrap"
-              >
-                <ClipboardCheck className="h-4 w-4 text-teal-600 shrink-0" />
-                <span className="truncate">Checklist Kebersihan A4</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onAddRoom}
-              className="col-span-2 sm:col-span-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-amber-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              <span>Tambah Ruangan</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Category, Floor & Sort Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <select
-              value={catFilter}
-              onChange={(e) => setCatFilter(e.target.value)}
-              aria-label="Filter berdasarkan kategori ruangan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
-            >
-              <option value="ALL">Semua Kategori ({availableCategories.length})</option>
-              {availableCategories.map((cat) => (
-                <option key={cat.name} value={cat.name}>
-                  {cat.name} ({cat.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <select
-              value={floorFilter}
-              onChange={(e) => setFloorFilter(e.target.value)}
-              aria-label="Filter berdasarkan lantai"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
-            >
-              <option value="ALL">Semua Lantai ({availableFloors.length})</option>
-              {availableFloors.map((fl) => (
-                <option key={fl.name} value={fl.name}>
-                  {fl.name} ({fl.count})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                const next = e.target.value as RoomSortBy;
-                setSortBy(next);
-                setSortDir(
-                  next === 'newest' || next === 'updated' || next === 'units' || next === 'value'
-                    ? 'desc'
-                    : 'asc'
-                );
-              }}
-              aria-label="Urutkan ruangan"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 focus:border-[#00529B] focus:outline-none"
-            >
-              <option value="newest">Urutkan: Terbaru Didaftarkan</option>
-              <option value="updated">Urutkan: Terbaru Diubah</option>
-              <option value="name">Urutkan: Nama Ruangan</option>
-              <option value="code">Urutkan: Kode Ruangan</option>
-              <option value="category">Urutkan: Kategori &amp; Lantai</option>
-              <option value="pic">Urutkan: Penanggung Jawab (PIC)</option>
-              <option value="units">Urutkan: Unit Aset</option>
-              <option value="value">Urutkan: Estimasi Nilai</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Interactive Category Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="shrink-0 text-[11px] font-bold text-slate-500 mr-1">
-            Kategori:
-          </span>
-          <button
-            type="button"
-            onClick={() => setCatFilter('ALL')}
-            className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              catFilter === 'ALL'
-                ? 'bg-amber-600 text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-800'
-            }`}
-          >
-            Semua
-          </button>
-          {availableCategories.map((cat) => {
-            const active = catFilter === cat.name;
-            return (
-              <button
-                key={cat.name}
-                type="button"
-                onClick={() => setCatFilter(cat.name)}
-                className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-800'
-                }`}
-              >
-                {cat.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Bulk Selection Strip */}
-      {bulkMode && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleSelectAllVisible}
-              disabled={paginatedRooms.length === 0}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-amber-200 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100/60 disabled:opacity-50"
-            >
-              <span
-                className={`flex h-4 w-4 items-center justify-center rounded border ${
-                  allVisibleSelected
-                    ? 'border-amber-600 bg-amber-600 text-white'
-                    : 'border-slate-300 bg-white'
-                }`}
-              >
-                {allVisibleSelected && <Check className="h-3 w-3" />}
-              </span>
-              <span>
-                {allVisibleSelected
-                  ? `Batal Pilih Halaman Ini (${paginatedRooms.length})`
-                  : `Pilih Semua yang Tampil (${paginatedRooms.length})`}
-              </span>
-            </button>
-
-            <span className="inline-flex items-center rounded-lg bg-amber-600 px-2.5 py-1 font-mono-tabular text-xs font-bold text-white">
-              {selectedIds.size} dipilih
-            </span>
-
-            {selectedIds.size > 0 && (
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="text-xs font-semibold text-amber-800 hover:underline"
-              >
-                Bersihkan Pilihan
-              </button>
-            )}
-
-            {onOpenChecklistForAll && locations.length > 0 && (
-              <button
-                type="button"
-                onClick={onOpenChecklistForAll}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 text-xs font-bold text-teal-800 hover:bg-teal-50 transition-colors"
-              >
-                <ClipboardCheck className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-                <span>Cetak Checklist Semua ({locations.length})</span>
-              </button>
-            )}
-          </div>
-
-          <p className="text-xs text-amber-950">
-            Centang ruangan untuk mengubah <strong>kategori/lantai/PIC</strong>, <strong>cetak checklist terpilih/semua</strong>, atau <strong>hapus massal</strong>.
-          </p>
-        </div>
-      )}
 
       {/* Results List */}
       {filteredRooms.length === 0 ? (

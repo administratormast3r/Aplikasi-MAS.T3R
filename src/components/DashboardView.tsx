@@ -19,7 +19,12 @@ import {
   LocationRoom,
   TabView,
 } from '../types/inventory';
-import { formatDateID, formatRupiah, getMaintenanceStatus } from '../lib/utils';
+import {
+  formatDateID,
+  formatRupiah,
+  getMaintenanceStatus,
+  sortLocationsByNumber,
+} from '../lib/utils';
 import { APP_EXPANSION, APP_TAGLINE } from '../data/seedData';
 import { BrandLogo } from './BrandLogo';
 import {
@@ -1622,7 +1627,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="min-h-[38px] rounded-xl border border-indigo-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-indigo-500 focus:outline-none"
             >
               <option value="ALL">Semua Ruangan ({locations.length})</option>
-              {locations.map((loc) => (
+              {sortLocationsByNumber(locations).map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name} ({loc.code})
                 </option>

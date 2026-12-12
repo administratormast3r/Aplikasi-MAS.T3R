@@ -201,6 +201,18 @@ export const RoomFormModal: React.FC<RoomFormModalProps> = ({
     effectiveBaseCounter,
   ]);
 
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!templateNotice) return;
+    const t = window.setTimeout(() => setTemplateNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [templateNotice]);
+
   if (!isOpen) return null;
 
   const handleConfirmAddCategory = async () => {

@@ -81,6 +81,7 @@
 .dark .bg-teal-50\/50,
 .dark .bg-teal-50\/60,
 .dark .bg-teal-50\/70,
+.dark .bg-teal-50\/75,
 .dark .bg-teal-50\/80,
 .dark .bg-teal-50\/90,
 .dark .bg-indigo-50,
@@ -111,6 +112,7 @@
 .dark .bg-violet-50\/40,
 .dark .bg-violet-50\/60,
 .dark .bg-violet-50\/70,
+.dark .bg-violet-50\/75,
 .dark .bg-violet-50\/80,
 .dark .bg-violet-50\/90,
 .dark .bg-sky-50,
@@ -595,6 +597,42 @@
 
 .animate-fadeIn {
   animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes syncPulseRing {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes syncFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes syncProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(85%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
 }
 
 @media print {

@@ -324,6 +324,72 @@ async function startServer() {
     });
   });
 
+  app.get('/api/db-status', async (req, res) => {
+    const fileCfg = readServerConfig();
+    const rawScriptUrl = String(
+      req.query.appsScriptUrl ?? fileCfg.appsScriptUrl ?? process.env.APPS_SCRIPT_URL ?? ''
+    ).trim();
+    const rawSheetId = String(
+      req.query.spreadsheetId ?? fileCfg.spreadsheetId ?? process.env.SPREADSHEET_ID ?? ''
+    ).trim();
+
+    if (!rawScriptUrl && !rawSheetId) {
+      res.json({ ok: true, configured: false, online: false });
+      return;
+    }
+
+    try {
+      if (rawScriptUrl) {
+        const safeScriptUrl = await validatePublicUrl(rawScriptUrl, {
+          allowHttp: false,
+          label: 'URL Apps Script',
+        });
+        const host = safeScriptUrl.hostname.toLowerCase();
+        if (host !== 'script.google.com' && host !== 'script.googleusercontent.com') {
+          res.json({ ok: true, configured: true, online: false });
+          return;
+        }
+        const pingUrl = new URL(safeScriptUrl.toString());
+        pingUrl.searchParams.set('action', 'ping');
+        if (/^[a-zA-Z0-9-_]{10,}$/.test(rawSheetId)) {
+          pingUrl.searchParams.set('spreadsheetId', rawSheetId);
+        }
+        const pingRes = await fetch(pingUrl.toString(), {
+          method: 'GET',
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!pingRes.ok) {
+          res.json({ ok: true, configured: true, online: false });
+          return;
+        }
+        const contentType = pingRes.headers.get('content-type') || '';
+        if (contentType.toLowerCase().includes('json')) {
+          const data = (await pingRes.json()) as { ok?: boolean };
+          res.json({ ok: true, configured: true, online: data.ok !== false });
+          return;
+        }
+        res.json({ ok: true, configured: true, online: true });
+        return;
+      }
+
+      if (/^[a-zA-Z0-9-_]{10,}$/.test(rawSheetId)) {
+        const gvizUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+          rawSheetId
+        )}/gviz/tq?tqx=out:json&tq=SELECT%20A%20LIMIT%201`;
+        const gvizRes = await fetch(gvizUrl, {
+          method: 'GET',
+          signal: AbortSignal.timeout(8000),
+        });
+        res.json({ ok: true, configured: true, online: gvizRes.ok });
+        return;
+      }
+
+      res.json({ ok: true, configured: false, online: false });
+    } catch {
+      res.json({ ok: true, configured: true, online: false });
+    }
+  });
+
   app.get('/api/wa-gateway/status', (_req, res) => {
     const serverConfigured = Boolean(
       process.env.WA_GATEWAY_URL?.trim() && process.env.WA_GATEWAY_TOKEN?.trim()

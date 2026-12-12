@@ -26,6 +26,7 @@ import {
   generateId,
   generateNextItemCode,
   parseNominalInput,
+  sortLocationsByNumber,
   todayISO,
 } from '../lib/utils';
 
@@ -113,10 +114,27 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
     return Array.from(set);
   }, [itemCategories, category]);
 
+  const sortedLocations = useMemo(
+    () => sortLocationsByNumber(locations),
+    [locations]
+  );
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = window.setTimeout(() => setErrorMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!successBanner) return;
+    const t = window.setTimeout(() => setSuccessBanner(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [successBanner]);
+
   useEffect(() => {
     if (!isOpen) return;
     const today = todayISO();
-    const targetRoomId = initialRoom?.id || locations[0]?.id || '';
+    const targetRoomId = initialRoom?.id || sortedLocations[0]?.id || '';
     const startCounter = Math.max(
       0,
       itemCodeCounter,
@@ -345,10 +363,10 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
               onChange={(e) => handleRoomSwitch(e.target.value)}
               className="min-h-[44px] w-full rounded-xl border border-blue-300 bg-white px-3.5 text-sm font-semibold text-slate-900 focus:border-[#00529B] focus:outline-none"
             >
-              {locations.length === 0 && (
+              {sortedLocations.length === 0 && (
                 <option value="">Belum ada ruangan terdaftar</option>
               )}
-              {locations.map((loc) => (
+              {sortedLocations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name} ({loc.code}) — {loc.floor || 'Lt. 1'}
                   {loc.picName ? ` · PIC: ${loc.picName}` : ''}

@@ -58,6 +58,7 @@ import {
   getMaintenanceStatus,
   normalizePhonePreserveLeadingZero,
   normalizeWhatsAppInternational,
+  sortLocationsByNumber,
   todayISO,
 } from '../lib/utils';
 import {
@@ -255,23 +256,56 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (!lastExportMsg) return;
+    const t = window.setTimeout(() => setLastExportMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [lastExportMsg]);
+
+  useEffect(() => {
+    if (!exportError) return;
+    const t = window.setTimeout(() => setExportError(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [exportError]);
+
+  useEffect(() => {
+    if (!sigError) return;
+    const t = window.setTimeout(() => setSigError(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [sigError]);
+
+  useEffect(() => {
+    if (!sendError) return;
+    const t = window.setTimeout(() => setSendError(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [sendError]);
+
+  useEffect(() => {
+    if (!sendSuccess) return;
+    const t = window.setTimeout(() => setSendSuccess(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [sendSuccess]);
+
+  useEffect(() => {
+    if (!gatewayFeedback) return;
+    const t = window.setTimeout(() => setGatewayFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [gatewayFeedback]);
+
   const locationMap = useMemo(
     () => new Map(locations.map((l) => [l.id, l])),
     [locations]
   );
 
   const sortedLocations = useMemo(
-    () =>
-      [...locations].sort(
-        (a, b) => a.code.localeCompare(b.code, 'id') || a.name.localeCompare(b.name, 'id')
-      ),
+    () => sortLocationsByNumber(locations),
     [locations]
   );
 
   const effectiveRoomId =
-    selectedRoomId && locations.some((l) => l.id === selectedRoomId)
+    selectedRoomId && sortedLocations.some((l) => l.id === selectedRoomId)
       ? selectedRoomId
-      : (locations[0]?.id ?? '');
+      : (sortedLocations[0]?.id ?? '');
 
   const availableItemCategories = useMemo(() => {
     const set = new Set<string>(settings.itemCategories || []);
@@ -1095,8 +1129,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/75 via-white to-white p-5 space-y-5">
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0 shrink-0 xl:max-w-lg">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
@@ -1109,12 +1143,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 2xl:shrink-0">
+          <div className="flex flex-wrap items-center xl:justify-end gap-2 xl:flex-1">
             <button
               type="button"
               disabled={exportingType !== null}
               onClick={() => requestConfirmReportAction('room-summary-pdf')}
-              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-[#00529B] px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#00529B] px-3.5 text-xs font-semibold text-white hover:bg-[#003B73] disabled:opacity-60 whitespace-nowrap"
             >
               <FileText className="h-4 w-4 shrink-0" />
               <span>
@@ -1126,7 +1160,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={onOpenBatchQR}
-              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3.5 sm:px-4 text-xs font-semibold text-violet-800 hover:bg-violet-50 whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3.5 text-xs font-semibold text-violet-800 hover:bg-violet-50 whitespace-nowrap"
             >
               <Printer className="h-4 w-4 text-violet-600 shrink-0" />
               <span>Cetak Barcode (T&amp;J 121)</span>
@@ -1135,7 +1169,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenCleanlinessChecklistModal}
-                className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-3.5 sm:px-4 text-xs font-semibold text-teal-900 hover:bg-teal-50 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-3.5 text-xs font-semibold text-teal-900 hover:bg-teal-50 whitespace-nowrap"
               >
                 <ClipboardCheck className="h-4 w-4 text-teal-600 shrink-0" />
                 <span>Checklist Kebersihan A4</span>
@@ -1144,7 +1178,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={() => requestConfirmReportAction('send-email')}
-              className="inline-flex min-h-[42px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 sm:px-4 text-xs font-semibold text-sky-800 hover:bg-sky-100 whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 whitespace-nowrap"
             >
               <Send className="h-4 w-4 text-sky-600 shrink-0" />
               <span>Kirim Email / WA</span>
@@ -1153,7 +1187,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={openSignaturesModal}
-                className="inline-flex min-h-[42px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-violet-600 px-3.5 sm:px-4 text-xs font-semibold text-white hover:bg-violet-700 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-violet-600 px-3.5 text-xs font-semibold text-white hover:bg-violet-700 whitespace-nowrap"
               >
                 <FileSignature className="h-4 w-4 shrink-0" />
                 <span>Atur Nama &amp; TTD Pejabat</span>
@@ -1399,8 +1433,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onChange={(e) => setSelectedRoomId(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
               >
-                {locations.length === 0 && <option value="">Belum ada ruangan</option>}
-                {locations.map((loc) => (
+                {sortedLocations.length === 0 && <option value="">Belum ada ruangan</option>}
+                {sortedLocations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.name} ({loc.code}) — {loc.floor || '-'}
                   </option>

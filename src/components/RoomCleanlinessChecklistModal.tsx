@@ -25,6 +25,7 @@ import {
   detectChecklistTemplateForRoom,
   getCleanlinessTemplateById,
 } from '../lib/cleanlinessTemplates';
+import { sortLocationsByNumber } from '../lib/utils';
 
 export type ChecklistPrintScope = 'single' | 'selected' | 'all';
 
@@ -57,8 +58,13 @@ export const RoomCleanlinessChecklistModal: React.FC<RoomCleanlinessChecklistMod
   initialSelectedRoomIds = [],
   onPrinted,
 }) => {
+  const sortedLocations = useMemo(
+    () => sortLocationsByNumber(locations),
+    [locations]
+  );
+
   const [scope, setScope] = useState<ChecklistPrintScope>(initialScope);
-  const [selectedRoomId, setSelectedRoomId] = useState<string>(locations[0]?.id || '');
+  const [selectedRoomId, setSelectedRoomId] = useState<string>(sortedLocations[0]?.id || '');
   const [selectedMultiRoomIds, setSelectedMultiRoomIds] = useState<Set<string>>(() => new Set());
   const [multiSearch, setMultiSearch] = useState('');
   const [selectedTemplateMode, setSelectedTemplateMode] = useState<'auto' | CleanlinessTemplateId>('auto');
@@ -73,31 +79,31 @@ export const RoomCleanlinessChecklistModal: React.FC<RoomCleanlinessChecklistMod
   // Sync incoming scope & selection whenever modal opens
   useEffect(() => {
     if (!isOpen) return;
-    const validIds = new Set(locations.map((l) => l.id));
+    const validIds = new Set(sortedLocations.map((l) => l.id));
     const filteredInitial = initialSelectedRoomIds.filter((id) => validIds.has(id));
 
     setScope(initialScope);
     if (filteredInitial.length > 0) {
       setSelectedRoomId(filteredInitial[0]);
       setSelectedMultiRoomIds(new Set(filteredInitial));
-    } else if (locations.length > 0) {
+    } else if (sortedLocations.length > 0) {
       if (!selectedRoomId || !validIds.has(selectedRoomId)) {
-        setSelectedRoomId(locations[0].id);
+        setSelectedRoomId(sortedLocations[0].id);
       }
       setSelectedMultiRoomIds((prev) => {
         const kept = Array.from(prev).filter((id) => validIds.has(id));
-        return kept.length > 0 ? new Set(kept) : new Set([locations[0].id]);
+        return kept.length > 0 ? new Set(kept) : new Set([sortedLocations[0].id]);
       });
     }
     setMultiSearch('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialScope, initialSelectedRoomIds.join(','), locations.length]);
+  }, [isOpen, initialScope, initialSelectedRoomIds.join(','), sortedLocations.length]);
 
   const daysInMonth = useMemo(() => getDaysInMonthFromYYYYMM(monthValue), [monthValue]);
 
   const selectedRoom = useMemo(
-    () => locations.find((l) => l.id === selectedRoomId) ?? locations[0],
-    [locations, selectedRoomId]
+    () => sortedLocations.find((l) => l.id === selectedRoomId) ?? sortedLocations[0],
+    [sortedLocations, selectedRoomId]
   );
 
   const detectedTemplate = useMemo(
@@ -118,23 +124,23 @@ export const RoomCleanlinessChecklistModal: React.FC<RoomCleanlinessChecklistMod
   }, [activeTemplate]);
 
   const targetRooms = useMemo(() => {
-    if (scope === 'all') return locations;
+    if (scope === 'all') return sortedLocations;
     if (scope === 'selected') {
-      return locations.filter((room) => selectedMultiRoomIds.has(room.id));
+      return sortedLocations.filter((room) => selectedMultiRoomIds.has(room.id));
     }
     return selectedRoom ? [selectedRoom] : [];
-  }, [scope, locations, selectedMultiRoomIds, selectedRoom]);
+  }, [scope, sortedLocations, selectedMultiRoomIds, selectedRoom]);
 
   const filteredMultiRooms = useMemo(() => {
     const q = multiSearch.trim().toLowerCase();
-    if (!q) return locations;
-    return locations.filter(
+    if (!q) return sortedLocations;
+    return sortedLocations.filter(
       (r) =>
         r.name.toLowerCase().includes(q) ||
         r.code.toLowerCase().includes(q) ||
         r.category.toLowerCase().includes(q)
     );
-  }, [locations, multiSearch]);
+  }, [sortedLocations, multiSearch]);
 
   if (!isOpen) return null;
 
@@ -334,7 +340,7 @@ export const RoomCleanlinessChecklistModal: React.FC<RoomCleanlinessChecklistMod
                   }}
                   className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:border-teal-500 focus:outline-none"
                 >
-                  {locations.map((room) => (
+                  {sortedLocations.map((room) => (
                     <option key={room.id} value={room.id}>
                       {room.name} ({room.code}) - {room.category}
                     </option>

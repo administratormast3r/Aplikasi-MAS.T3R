@@ -99,6 +99,9 @@ async function renderAssetMonitoringCardOnDoc(
       app: 'MAS.T3R',
       type: 'asset',
       code: item.code,
+      ...(item.foundationCode?.trim()
+        ? { foundationCode: item.foundationCode.trim() }
+        : {}),
       id: item.id,
     }),
     {
@@ -133,18 +136,29 @@ async function renderAssetMonitoringCardOnDoc(
   if (qrDataUrl) {
     const qrImg = await loadImageForCard(qrDataUrl);
     if (qrImg) {
+      const foundationTrimmed = item.foundationCode?.trim() || '';
+      const extraQrH = foundationTrimmed ? 10 : 6.5;
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.3);
-      doc.roundedRect(qrX - 1.5, headerTop - 1, qrSize + 3, qrSize + 6.5, 1.5, 1.5, 'S');
+      doc.roundedRect(qrX - 1.5, headerTop - 1, qrSize + 3, qrSize + extraQrH, 1.5, 1.5, 'S');
       doc.addImage(qrImg.dataUrl, qrImg.format, qrX, headerTop, qrSize, qrSize);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.5);
       doc.setTextColor(15, 23, 42);
       const qrCodeLabel = fitPdfSingleLine(doc, item.code, qrSize + 1.5);
-      doc.text(qrCodeLabel, qrX + qrSize / 2, headerTop + qrSize + 3.5, {
+      doc.text(qrCodeLabel, qrX + qrSize / 2, headerTop + qrSize + 3.4, {
         align: 'center',
       });
-      qrBoxBottom = headerTop + qrSize + 5.5;
+      if (foundationTrimmed) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.5);
+        doc.setTextColor(67, 56, 202);
+        const yysQrLabel = fitPdfSingleLine(doc, `YYS: ${foundationTrimmed}`, qrSize + 2.0);
+        doc.text(yysQrLabel, qrX + qrSize / 2, headerTop + qrSize + 6.8, {
+          align: 'center',
+        });
+      }
+      qrBoxBottom = headerTop + qrSize + extraQrH - 1;
     }
   }
 
@@ -232,6 +246,7 @@ async function renderAssetMonitoringCardOnDoc(
   const leftFields = measureFields(
     [
       { label: 'Kode Aset', val: item.code },
+      { label: 'Kode Yayasan', val: item.foundationCode?.trim() || '-' },
       { label: 'Nama Aset', val: item.name },
       { label: 'Merek / Tipe', val: item.brandModel || '-' },
       { label: 'Kategori', val: item.category },

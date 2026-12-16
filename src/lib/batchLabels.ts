@@ -12,6 +12,7 @@ export interface PrintableLabelEntry {
   id: string;
   typeLabel: 'Aset' | 'Ruangan';
   code: string;
+  foundationCode?: string;
   title: string;
   subtitle: string;
 }
@@ -89,18 +90,32 @@ export function buildLabelEntries(
     selectedItemIds?: Set<string>;
     selectedRoomIds?: Set<string>;
     multiplyByQuantity?: boolean;
+    includeFoundationCode?: boolean;
+    onlyWithFoundationCode?: boolean;
+    searchQuery?: string;
   }
 ): PrintableLabelEntry[] {
   const locationMap = new Map(locations.map((l) => [l.id, l]));
   const result: PrintableLabelEntry[] = [];
+  const normalizedQuery = options?.searchQuery?.trim().toLowerCase() || '';
 
   if (scope === 'items' || scope === 'both') {
     const filteredItems = items.filter((item) => {
       if (options?.roomFilterId && options.roomFilterId !== 'ALL' && item.locationId !== options.roomFilterId) {
         return false;
       }
-      if (options?.selectedItemIds && !options.selectedItemIds.has(item.id)) {
+      if (options?.selectedItemIds && options.selectedItemIds.size > 0 && !options.selectedItemIds.has(item.id)) {
         return false;
+      }
+      if (options?.onlyWithFoundationCode && !item.foundationCode?.trim()) {
+        return false;
+      }
+      if (normalizedQuery) {
+        const room = locationMap.get(item.locationId);
+        const hay = `${item.code} ${item.foundationCode || ''} ${item.name} ${item.brandModel || ''} ${room?.name || ''} ${room?.code || ''}`.toLowerCase();
+        if (!hay.includes(normalizedQuery)) {
+          return false;
+        }
       }
       return true;
     });
@@ -110,11 +125,16 @@ export function buildLabelEntries(
       const copies = options?.multiplyByQuantity
         ? Math.min(50, Math.max(1, item.quantity))
         : 1;
+      const foundationCode =
+        options?.includeFoundationCode === false
+          ? undefined
+          : item.foundationCode?.trim() || undefined;
       for (let c = 0; c < copies; c++) {
         result.push({
           id: `${item.id}-${c}`,
           typeLabel: 'Aset',
           code: item.code,
+          foundationCode,
           title: item.name,
           subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
         });
@@ -129,6 +149,12 @@ export function buildLabelEntries(
       }
       if (options?.selectedRoomIds && !options.selectedRoomIds.has(room.id)) {
         return false;
+      }
+      if (normalizedQuery) {
+        const hay = `${room.code} ${room.name} ${room.category} ${room.floor}`.toLowerCase();
+        if (!hay.includes(normalizedQuery)) {
+          return false;
+        }
       }
       return true;
     });
@@ -177,6 +203,7 @@ async function generateQrDataUrl(
   const payload = JSON.stringify({
     jenis: entry.typeLabel,
     kode: entry.code,
+    ...(entry.foundationCode ? { kodeYayasan: entry.foundationCode } : {}),
     nama: entry.title,
     sekolah: schoolName,
   });
@@ -190,22 +217,61 @@ async function generateQrDataUrl(
   });
 }
 
-function wrapTextLines(text: string, maxCharsPerLine: number, maxLines = 2): string[] {
-  const words = text.trim().split(/\s+/);
+function fitCanvasSingleLine(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  fontPrefix: string,
+  fontSizes: number[],
+  fontSuffix: string
+): { text: string; font: string } {
+  const clean = text.trim();
+  for (const size of fontSizes) {
+    const font = `${fontPrefix} ${size}px ${fontSuffix}`.trim();
+    ctx.font = font;
+    if (ctx.measureText(clean).width <= maxWidth) {
+      return { text: clean, font };
+    }
+  }
+  const minSize = fontSizes[fontSizes.length - 1] ?? 16;
+  const font = `${fontPrefix} ${minSize}px ${fontSuffix}`.trim();
+  ctx.font = font;
+  let out = clean;
+  while (out.length > 3 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return {
+    text: out.length < clean.length ? `${out}…` : out,
+    font,
+  };
+}
+
+function wrapCanvasTextByWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 2
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
   const lines: string[] = [];
   let current = '';
 
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxCharsPerLine) {
+    if (ctx.measureText(candidate).width <= maxWidth) {
       current = candidate;
     } else {
       if (current) {
         lines.push(current);
         current = word;
       } else {
-        lines.push(word.slice(0, maxCharsPerLine));
-        current = word.slice(maxCharsPerLine);
+        let clipped = word;
+        while (clipped.length > 1 && ctx.measureText(clipped).width > maxWidth) {
+          clipped = clipped.slice(0, -1);
+        }
+        lines.push(clipped);
+        current = '';
       }
       if (lines.length === maxLines) break;
     }
@@ -213,11 +279,40 @@ function wrapTextLines(text: string, maxCharsPerLine: number, maxLines = 2): str
   if (current && lines.length < maxLines) {
     lines.push(current);
   }
-  return lines.slice(0, maxLines).map((l, idx) =>
-    idx === maxLines - 1 && l.length > maxCharsPerLine
-      ? `${l.slice(0, maxCharsPerLine - 1)}…`
-      : l
-  );
+  const result = lines.slice(0, maxLines);
+  const lastIdx = result.length - 1;
+  if (lastIdx >= 0 && ctx.measureText(result[lastIdx]).width > maxWidth) {
+    let last = result[lastIdx];
+    while (last.length > 3 && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, -1);
+    }
+    result[lastIdx] = `${last}…`;
+  }
+  return result;
+}
+
+function fitPdfFontAndText(
+  doc: jsPDF,
+  text: string,
+  maxWidth: number,
+  fontName: 'helvetica' | 'courier',
+  fontStyle: 'normal' | 'bold',
+  sizes: number[]
+): { text: string; fontSize: number } {
+  const clean = sanitizePdfText(text).trim();
+  doc.setFont(fontName, fontStyle);
+  for (const size of sizes) {
+    doc.setFontSize(size);
+    if (doc.getTextWidth(clean) <= maxWidth) {
+      return { text: clean, fontSize: size };
+    }
+  }
+  const minSize = sizes[sizes.length - 1] ?? 5.5;
+  doc.setFontSize(minSize);
+  return {
+    text: fitPdfSingleLine(doc, clean, maxWidth),
+    fontSize: minSize,
+  };
 }
 
 export async function exportBatchLabelsPDF(
@@ -232,10 +327,10 @@ export async function exportBatchLabelsPDF(
     format: [geom.pageW, geom.pageH],
   });
 
-  // Pre-generate unique QR codes by code+type
+  // Pre-generate unique QR codes by code+foundationCode+type
   const qrCache = new Map<string, string>();
   for (const entry of options.entries) {
-    const cacheKey = `${entry.typeLabel}:${entry.code}`;
+    const cacheKey = `${entry.typeLabel}:${entry.code}:${entry.foundationCode || ''}`;
     if (!qrCache.has(cacheKey)) {
       qrCache.set(cacheKey, await generateQrDataUrl(entry, options.schoolName));
     }
@@ -287,7 +382,9 @@ export async function exportBatchLabelsPDF(
       });
 
       // QR Code on left (26.5x26.5mm)
-      const qrDataUrl = qrCache.get(`${entry.typeLabel}:${entry.code}`);
+      const qrDataUrl = qrCache.get(
+        `${entry.typeLabel}:${entry.code}:${entry.foundationCode || ''}`
+      );
       const qrSize = 26.5;
       const qrX = x + 2.2;
       const qrY = y + headerH + 2.8;
@@ -298,31 +395,61 @@ export async function exportBatchLabelsPDF(
       // Text details on right
       const textX = qrX + qrSize + 2.6;
       const maxTextW = geom.labelW - (textX - x) - 2.2;
+      const hasFoundation = Boolean(entry.foundationCode?.trim());
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.8);
       doc.setTextColor(100, 116, 139);
-      doc.text(`LABEL ${typeUpper}`, textX, y + headerH + 4.8);
+      doc.text(`LABEL ${typeUpper}`, textX, y + headerH + (hasFoundation ? 4.3 : 4.8));
 
+      const fittedCodeInfo = fitPdfFontAndText(
+        doc,
+        entry.code,
+        maxTextW,
+        'courier',
+        'bold',
+        hasFoundation ? [8.0, 7.2, 6.4] : [8.4, 7.6, 6.8]
+      );
       doc.setFont('courier', 'bold');
-      doc.setFontSize(8.4);
+      doc.setFontSize(fittedCodeInfo.fontSize);
       doc.setTextColor(15, 23, 42);
-      const fittedCode = fitPdfSingleLine(doc, entry.code, maxTextW);
-      doc.text(fittedCode, textX, y + headerH + 9.2);
+      doc.text(fittedCodeInfo.text, textX, y + headerH + (hasFoundation ? 8.1 : 9.2));
+
+      if (hasFoundation) {
+        const yysLabel = `Kd. Yayasan: ${entry.foundationCode!.trim()}`;
+        const fittedYysInfo = fitPdfFontAndText(
+          doc,
+          yysLabel,
+          maxTextW,
+          'helvetica',
+          'bold',
+          [6.5, 6.0, 5.4, 4.9]
+        );
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(fittedYysInfo.fontSize);
+        doc.setTextColor(67, 56, 202);
+        doc.text(fittedYysInfo.text, textX, y + headerH + 11.7);
+      }
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.6);
+      doc.setFontSize(hasFoundation ? 7.2 : 7.6);
       doc.setTextColor(15, 23, 42);
       const titleLines = wrapPdfMaxLines(doc, entry.title, maxTextW, 2);
-      doc.text(titleLines[0] || '', textX, y + headerH + 14.3);
+      doc.text(titleLines[0] || '', textX, y + headerH + (hasFoundation ? 15.7 : 14.3));
       if (titleLines[1]) {
-        doc.text(titleLines[1], textX, y + headerH + 18.0);
+        doc.text(titleLines[1], textX, y + headerH + (hasFoundation ? 19.2 : 18.0));
       }
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.4);
+      doc.setFontSize(6.3);
       doc.setTextColor(71, 85, 105);
-      const subY = titleLines[1] ? y + headerH + 22.8 : y + headerH + 20.5;
+      const subY = hasFoundation
+        ? titleLines[1]
+          ? y + headerH + 23.5
+          : y + headerH + 21.5
+        : titleLines[1]
+        ? y + headerH + 22.8
+        : y + headerH + 20.5;
       const fittedSub = fitPdfSingleLine(doc, entry.subtitle, maxTextW);
       doc.text(fittedSub, textX, subY);
     }
@@ -360,7 +487,7 @@ export async function renderSheetToPngDataUrl(
   const qrCache = new Map<string, string>();
   for (const entry of sheetSlots) {
     if (!entry) continue;
-    const key = `${entry.typeLabel}:${entry.code}`;
+    const key = `${entry.typeLabel}:${entry.code}:${entry.foundationCode || ''}`;
     if (!qrCache.has(key)) {
       qrCache.set(key, await generateQrDataUrl(entry, settings.schoolName));
     }
@@ -388,15 +515,27 @@ export async function renderSheetToPngDataUrl(
     ctx.fillRect(x + 6, y + 6, w - 12, headerH);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText(settings.schoolName.slice(0, 32), x + 24, y + 45);
+    ctx.font = 'bold 20px sans-serif';
+    const typeUpper = entry.typeLabel.toUpperCase();
+    const typeW = ctx.measureText(typeUpper).width;
+    const schoolFitted = fitCanvasSingleLine(
+      ctx,
+      settings.schoolName,
+      w - 58 - typeW,
+      'bold',
+      [24, 21, 18],
+      'sans-serif'
+    );
+    ctx.font = schoolFitted.font;
+    ctx.fillText(schoolFitted.text, x + 24, y + 45);
 
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(entry.typeLabel.toUpperCase(), x + w - 24, y + 44);
+    ctx.fillText(typeUpper, x + w - 24, y + 44);
     ctx.textAlign = 'left';
 
-    const qrDataUrl = qrCache.get(`${entry.typeLabel}:${entry.code}`) ?? '';
+    const qrDataUrl =
+      qrCache.get(`${entry.typeLabel}:${entry.code}:${entry.foundationCode || ''}`) ?? '';
     await new Promise<void>((resolve) => {
       const img = new Image();
       img.onload = () => {
@@ -406,25 +545,77 @@ export async function renderSheetToPngDataUrl(
         ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
 
         const textX = qrX + qrSize + 26;
+        const maxTextW = x + w - 22 - textX;
+        const hasFoundation = Boolean(entry.foundationCode?.trim());
+
         ctx.fillStyle = '#64748b';
         ctx.font = 'bold 20px sans-serif';
-        ctx.fillText(`LABEL ${entry.typeLabel.toUpperCase()}`, textX, y + headerH + 52);
+        ctx.fillText(
+          `LABEL ${entry.typeLabel.toUpperCase()}`,
+          textX,
+          y + headerH + (hasFoundation ? 44 : 52)
+        );
 
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 31px monospace';
-        ctx.fillText(entry.code.slice(0, 18), textX, y + headerH + 96);
+        const fittedCode = fitCanvasSingleLine(
+          ctx,
+          entry.code,
+          maxTextW,
+          'bold',
+          hasFoundation ? [28, 25, 22] : [31, 27, 24],
+          'monospace'
+        );
+        ctx.font = fittedCode.font;
+        ctx.fillText(
+          fittedCode.text,
+          textX,
+          y + headerH + (hasFoundation ? 83 : 96)
+        );
 
-        ctx.font = 'bold 26px sans-serif';
-        const lines = wrapTextLines(entry.title, 22, 2);
-        ctx.fillText(lines[0] || '', textX, y + headerH + 146);
+        if (hasFoundation) {
+          ctx.fillStyle = '#4338ca';
+          const fittedYys = fitCanvasSingleLine(
+            ctx,
+            `Kd. Yayasan: ${entry.foundationCode!.trim()}`,
+            maxTextW,
+            'bold',
+            [21, 19, 17, 15],
+            'sans-serif'
+          );
+          ctx.font = fittedYys.font;
+          ctx.fillText(
+            fittedYys.text,
+            textX,
+            y + headerH + 117
+          );
+        }
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = hasFoundation ? 'bold 24px sans-serif' : 'bold 26px sans-serif';
+        const lines = wrapCanvasTextByWidth(ctx, entry.title, maxTextW, 2);
+        ctx.fillText(lines[0] || '', textX, y + headerH + (hasFoundation ? 157 : 146));
         if (lines[1]) {
-          ctx.fillText(lines[1], textX, y + headerH + 182);
+          ctx.fillText(lines[1], textX, y + headerH + (hasFoundation ? 190 : 182));
         }
 
         ctx.fillStyle = '#475569';
-        ctx.font = '22px sans-serif';
-        const subY = lines[1] ? y + headerH + 232 : y + headerH + 210;
-        ctx.fillText(entry.subtitle.slice(0, 28), textX, subY);
+        const fittedSub = fitCanvasSingleLine(
+          ctx,
+          entry.subtitle,
+          maxTextW,
+          '',
+          hasFoundation ? [21, 19, 17] : [22, 20, 18],
+          'sans-serif'
+        );
+        ctx.font = fittedSub.font;
+        const subY = hasFoundation
+          ? lines[1]
+            ? y + headerH + 234
+            : y + headerH + 212
+          : lines[1]
+          ? y + headerH + 232
+          : y + headerH + 210;
+        ctx.fillText(fittedSub.text, textX, subY);
         resolve();
       };
       img.onerror = () => resolve();

@@ -149,6 +149,7 @@ export function buildSpreadsheetRows(payload: {
       'Foto Lokal (Base64)',
       'Aset Lama',
       'Nama Ruangan',
+      'Kode Yayasan',
     ],
     ...payload.items.map((i) => [
       i.id,
@@ -177,6 +178,7 @@ export function buildSpreadsheetRows(payload: {
         : '',
       i.isLegacyAsset ? 'Ya' : 'Tidak',
       locationNameMap.get(i.locationId) ?? '',
+      i.foundationCode?.trim() ?? '',
     ]),
   ];
 
@@ -464,6 +466,7 @@ export function buildSpreadsheetSummaryTabs(payload: {
   const serviceScheduleRows: (string | number)[][] = [
     [
       'Kode Aset',
+      'Kode Yayasan',
       'Nama Aset',
       'Merek / Tipe',
       'Ruangan',
@@ -475,6 +478,7 @@ export function buildSpreadsheetSummaryTabs(payload: {
     ],
     ...scheduledItems.map(({ item, status }) => [
       item.code,
+      item.foundationCode?.trim() || '-',
       item.name,
       item.brandModel || '-',
       locationMap.get(item.locationId)?.name ?? '-',
@@ -798,7 +802,15 @@ export function parseTableData(
   };
 
   const colItemId = findItemCol(['id', 'uid']);
-  const colItemCode = findItemCol(['kode aset', 'kode barang', 'kode', 'code']);
+  const colItemCode = findItemCol(['kode aset', 'kode barang', 'kode', 'code'], ['yayasan']);
+  const colItemFoundationCode = findItemCol([
+    'kode yayasan',
+    'kode inv yayasan',
+    'kode inventaris yayasan',
+    'kode barang yayasan',
+    'no inventaris yayasan',
+    'foundation code',
+  ]);
   const colItemName = findItemCol(['nama aset', 'nama barang', 'nama item', 'nama', 'name']);
   const colItemBrand = findItemCol(['merek / tipe', 'merek/tipe', 'merek', 'merk', 'tipe', 'brand', 'model']);
   const colItemCat = findItemCol(['kategori', 'category']);
@@ -896,6 +908,11 @@ export function parseTableData(
       (colItemUpdated !== -1 ? r[colItemUpdated] : r[18] || r[17]) || now
     ).trim() || now;
 
+    const rawFoundationCode = String(
+      (colItemFoundationCode !== -1 ? r[colItemFoundationCode] : r[22]) || ''
+    ).trim();
+    const foundationCode = rawFoundationCode === '-' ? '' : rawFoundationCode;
+
     const prevLocal = localItemMap.get(id);
     const canReuseLocalPhoto =
       Boolean(prevLocal?.photoDataUrl) &&
@@ -904,6 +921,7 @@ export function parseTableData(
     parsedItems.push({
       id,
       code,
+      foundationCode,
       name: name || code,
       brandModel,
       category,

@@ -78,6 +78,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [counter, setCounter] = useState(itemCodeCounter);
   const [code, setCode] = useState('');
+  const [foundationCode, setFoundationCode] = useState('');
   const [name, setName] = useState('');
   const [brandModel, setBrandModel] = useState('');
   const [category, setCategory] = useState<ItemCategory>(
@@ -149,6 +150,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
     setSelectedRoomId(targetRoomId);
     setCounter(startCounter);
     setCode(firstGen.code);
+    setFoundationCode('');
     setName('');
     setBrandModel('');
     setCategory(itemCategories[0] || DEFAULT_ITEM_CATEGORIES[0]);
@@ -245,6 +247,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
     const newItem: InventoryItem = {
       id: generateId('itm'),
       code: finalCode,
+      foundationCode: foundationCode.trim(),
       name: name.trim(),
       brandModel: brandModel.trim(),
       category: category.trim() || 'Lainnya',
@@ -283,6 +286,7 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
       setCode(nextGen.code);
 
       // Clear only item-specific fields so rapid consecutive entry keeps room, category, condition, unit
+      setFoundationCode('');
       setName('');
       setBrandModel('');
       setQuantityText('1');
@@ -420,7 +424,20 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Kode Yayasan (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={foundationCode}
+                  onChange={(e) => setFoundationCode(e.target.value)}
+                  placeholder="Isi manual, mis. YYS-0012"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
+                />
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nama Barang / Aset *
                 </label>
@@ -810,9 +827,14 @@ export const RoomFastInputModal: React.FC<RoomFastInputModalProps> = ({
                         />
                       )}
                       <div className="min-w-0">
-                        <span className="font-mono-tabular font-bold text-[#00529B] mr-2">
+                        <span className="font-mono-tabular font-bold text-[#00529B] mr-1.5">
                           {item.code}
                         </span>
+                        {item.foundationCode && (
+                          <span className="inline-block rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-indigo-700 mr-1.5">
+                            YYS: {item.foundationCode}
+                          </span>
+                        )}
                         <span className="font-semibold text-slate-900">
                           {item.name}
                         </span>

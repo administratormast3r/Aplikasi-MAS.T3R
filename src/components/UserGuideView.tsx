@@ -341,7 +341,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               Buku Panduan Pengguna Lengkap {settings.appName}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita yang tersedia untuk <strong>seluruh 4 peran</strong> (<strong>Admin</strong>, <strong>Wakasek Sarpras</strong>, <strong>Petugas Sarpras</strong>, dan <strong>Kepala Sekolah</strong>) baik di akses publik (<code>http://tarakanita.ddns.net/mast3r/</code>) maupun server lokal (port <code>8520</code>): mencakup koneksi database terpusat lintas perangkat, sinkronisasi langsung tanpa jeda, status DB 1 menit, layar penguncian beranimasi saat kirim/tarik data, notifikasi 5 detik, Filter Lanjutan lipat, Kartu Servis massal berkontras nyaman di Mode Gelap, pembersihan <code>Log_Aktivitas</code>, &amp; Apps Script v3.4. Dilengkapi Halaman Cover &amp; Daftar Isi PDF, Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran, {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} FAQ.
+              Panduan operasional menyeluruh untuk {settings.schoolName} bernuansa Biru Tarakanita yang tersedia untuk <strong>seluruh 4 peran</strong> (<strong>Admin</strong>, <strong>Wakasek Sarpras</strong>, <strong>Petugas Sarpras</strong>, dan <strong>Kepala Sekolah</strong>) baik di akses publik (<code>http://tarakanita.ddns.net/mast3r/</code>) maupun server lokal (port <code>8520</code>): mencakup input opsional <strong>Kode Yayasan</strong> di samping Kode Aset (formulir, label QR T&amp;J 121, Kartu Servis, 11 mode laporan, &amp; Excel), tombol minimize banner &amp; grafik Dashboard, koneksi database terpusat 23 kolom lintas perangkat, sinkronisasi langsung tanpa jeda, status DB 1 menit, layar penguncian beranimasi, Filter Lanjutan lipat, Kartu Servis massal berkontras nyaman di Mode Gelap, pembersihan <code>Log_Aktivitas</code>, &amp; Apps Script v3.5. Dilengkapi Halaman Cover &amp; Daftar Isi PDF, Mulai Cepat (6 langkah), Matriks Hak Akses 4 Peran, {USER_GUIDE_SECTIONS.length} Bab lengkap ({totalStepsCount} langkah rinci dengan tangkapan layar beranotasi), serta {GUIDE_FAQ_ITEMS.length} FAQ.
             </p>
           </div>
 
@@ -436,7 +436,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({ settings }) => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari topik panduan atau FAQ (misal: /mast3r/, Port 8520, Role RBAC, Short Link s.id, Apps Script v3.4, Kartu Servis, Log_Aktivitas)..."
+              placeholder="Cari topik panduan atau FAQ (misal: Kode Yayasan, Minimize Grafik, /mast3r/, Port 8520, Role RBAC, Short Link s.id, Apps Script v3.5, Kartu Servis)..."
               className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white pl-10 pr-4 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
           </div>

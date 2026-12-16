@@ -25,6 +25,7 @@ interface QRScannerModalProps {
 interface ParsedQRPayload {
   raw: string;
   code: string;
+  foundationCode?: string;
   jenis?: string;
 }
 
@@ -35,18 +36,21 @@ function parseQRPayload(rawText: string): ParsedQRPayload {
       const obj = JSON.parse(trimmed) as {
         kode?: unknown;
         code?: unknown;
+        kodeYayasan?: unknown;
+        foundationCode?: unknown;
         jenis?: unknown;
         type?: unknown;
       };
       const code = String(obj.kode ?? obj.code ?? '').trim();
+      const foundationCode = String(obj.kodeYayasan ?? obj.foundationCode ?? '').trim();
       let jenis = obj.jenis ? String(obj.jenis).trim() : undefined;
       if (!jenis && obj.type) {
         const t = String(obj.type).trim().toLowerCase();
         if (t === 'asset' || t === 'aset') jenis = 'Aset';
         else if (t === 'room' || t === 'ruangan') jenis = 'Ruangan';
       }
-      if (code) {
-        return { raw: trimmed, code, jenis };
+      if (code || foundationCode) {
+        return { raw: trimmed, code: code || foundationCode, foundationCode, jenis };
       }
     } catch {
       // Fallback to raw text
@@ -106,6 +110,16 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
 
       const matchedItem =
         items.find((i) => i.code.toLowerCase() === needle) ??
+        items.find(
+          (i) => (i.foundationCode ?? '').trim().toLowerCase() === needle
+        ) ??
+        (parsed.foundationCode
+          ? items.find(
+              (i) =>
+                (i.foundationCode ?? '').trim().toLowerCase() ===
+                parsed.foundationCode!.toLowerCase()
+            )
+          : undefined) ??
         items.find((i) => i.id.toLowerCase() === needle);
 
       const matchedRoom =
@@ -436,6 +450,11 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                 <p className="mt-0.5 font-mono-tabular text-xs font-semibold text-slate-800 break-all">
                   {notFoundInfo.code}
                 </p>
+                {notFoundInfo.foundationCode && (
+                  <p className="mt-0.5 font-mono-tabular text-[11px] font-semibold text-indigo-700 break-all">
+                    Kd. Yayasan: {notFoundInfo.foundationCode}
+                  </p>
+                )}
                 <p className="mt-1 text-[11px] text-amber-800">
                   Pastikan aset atau ruangan dengan kode tersebut sudah tercatat di perangkat ini.
                 </p>
@@ -490,7 +509,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
               type="text"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder="Atau ketik kode aset/ruangan (mis. INV-SKL-0001)"
+              placeholder="Atau ketik kode aset, kode yayasan, atau ruangan"
               className="min-h-[42px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
             />
             <button

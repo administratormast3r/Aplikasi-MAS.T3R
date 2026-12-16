@@ -14,11 +14,12 @@ import {
 import { normalizeLegacyBrandTitle, normalizeWhatsAppInternational } from './utils';
 
 export const APPS_SCRIPT_CODE_GS = `// =========================================================================
-// MAS.T3R - Google Apps Script Web App v3.4
+// MAS.T3R - Google Apps Script Web App v3.5
 // (Database 6-Tab incl. Log_Aktivitas + Rekap_Nama_Aset + Jadwal_Servis,
 //  AppSheet Multi-Role RBAC, Email/WA Laporan, & Sync Foto Google Drive)
 //
-// Pembaruan v3.4:
+// Pembaruan v3.5:
+// - Dukungan penuh kolom "Kode Yayasan" opsional di tab Aset (kolom W / col 23), Jadwal_Servis, label QR, & ekspor/impor
 // - Sinkronisasi real-time penuh langsung setelah perubahan & pembersihan Log_Aktivitas
 // - Dukungan 11 mode laporan (termasuk Rekap Kategori, Stock Opname Audit, & Rekap_Laporan)
 // - Ekspor & Impor Excel satu format (Referensi_Input + Data Validation & round-trip Laporan/Aset)
@@ -55,7 +56,7 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 // - Jika tidak diisi, aplikasi tetap menyiapkan tautan WhatsApp resmi & opsional link PDF Drive.
 // =========================================================================
 
-const SCRIPT_VERSION = '3.4';
+const SCRIPT_VERSION = '3.5';
 const TAB_ROOMS = 'Ruangan';
 const TAB_ITEMS = 'Aset';
 const TAB_LOGS = 'Riwayat_Perawatan';
@@ -285,6 +286,9 @@ function writeRows_(ss, name, rows) {
       sh.getRange(2, 10, fmtRows, 1).setNumberFormat('@');
       sh.getRange(2, 11, fmtRows, 1).setNumberFormat('#,##0');
       sh.getRange(2, 13, fmtRows, 2).setNumberFormat('@');
+      if (maxCols >= 23) {
+        sh.getRange(2, 23, fmtRows, 1).setNumberFormat('@');
+      }
     } else if (name === TAB_LOGS && maxCols >= 6) {
       sh.getRange(2, 3, fmtRows, 1).setNumberFormat('@');
       sh.getRange(2, 6, fmtRows, 1).setNumberFormat('#,##0');
@@ -293,6 +297,9 @@ function writeRows_(ss, name, rows) {
       sh.getRange(2, 9, fmtRows, 1).setNumberFormat('@');
     } else if (name === TAB_ITEM_SUMMARY && maxCols >= 9) {
       sh.getRange(2, 3, fmtRows, 7).setNumberFormat('#,##0');
+    } else if (name === TAB_SERVICE_SCHEDULE && maxCols >= 9) {
+      sh.getRange(2, 1, fmtRows, 2).setNumberFormat('@');
+      sh.getRange(2, 8, fmtRows, 2).setNumberFormat('@');
     } else if (name === TAB_SERVICE_SCHEDULE && maxCols >= 8) {
       sh.getRange(2, 1, fmtRows, 1).setNumberFormat('@');
       sh.getRange(2, 7, fmtRows, 2).setNumberFormat('@');
@@ -671,6 +678,9 @@ function onSpreadsheetChangeForAppSheet(e) {
           }
         } else if (cfg.name === TAB_ITEMS) {
           sh.getRange(rowNum, 2).setNumberFormat('@');
+          if (sh.getLastColumn() >= 23) {
+            sh.getRange(rowNum, 23).setNumberFormat('@');
+          }
           if (!sh.getRange(rowNum, 5).getValue()) {
             sh.getRange(rowNum, 5).setValue('Lainnya');
           }
@@ -1605,7 +1615,7 @@ export async function pushDatabaseViaAppsScript(
   if (looksLikePullFallback || !data.counts) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v3.4 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database, tab Pengguna, & Log Aktivitas tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v3.4 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v3.5 belum dipublikasikan sebagai "Versi baru") sehingga pengiriman database, tab Pengguna, & Log Aktivitas tidak diproses. Buka Spreadsheet -> Ekstensi -> Apps Script, salin ulang kode Script v3.5 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 
@@ -1629,7 +1639,7 @@ export async function pushDatabaseViaAppsScript(
           ? ` | Daftar tab: ${data.sheetNames.join(', ')}`
           : '';
       throw new Error(
-        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v3.4 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
+        `Tab "Pengguna" belum terisi di Google Spreadsheet (${payload.users.length} akun lokal, tertulis ${data.counts.users ?? 0}, script ${detectedVer}).${targetInfo}${tabInfo}${allTabsInfo}. Perbarui kode Apps Script ke v3.5 dan publikasikan ulang sebagai "Versi baru" melalui Terapkan -> Kelola deployment.`
       );
     }
   }
@@ -1726,7 +1736,7 @@ export async function uploadAssetPhotoViaAppsScript(
   if (data.action !== 'uploadAssetPhoto' || !data.driveFileId) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script Anda (${detectedVer}) belum mendukung unggah foto langsung (memerlukan Script v3.4).`
+      `Apps Script Anda (${detectedVer}) belum mendukung unggah foto langsung (memerlukan Script v3.5).`
     );
   }
 
@@ -1949,7 +1959,7 @@ export async function writeQuickRecapViaAppsScript(
   if (!confirmedWrite) {
     const detectedVer = data.version ? `v${data.version}` : 'versi lama';
     throw new Error(
-      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v3.4 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v3.4 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
+      `Apps Script di Google Spreadsheet Anda masih ${detectedVer} (atau kode v3.5 belum dipublikasikan sebagai "Versi baru") sehingga aksi simpan ke tab "${payload.sheetName}" tidak dijalankan oleh Google Sheets. Buka Spreadsheet -> Ekstensi -> Apps Script, tempel kode Script v3.5 dari menu Kelola Database, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil -> pilih "Versi baru" -> Terapkan.`
     );
   }
 

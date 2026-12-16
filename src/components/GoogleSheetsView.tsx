@@ -329,8 +329,8 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         targetType: 'Apps Script',
         details: cleaned
           ? wasShortScript
-            ? 'Menyimpan URL Google Apps Script Web App v3.4 dari short link.'
-            : 'Menyimpan URL Google Apps Script Web App v3.4.'
+            ? 'Menyimpan URL Google Apps Script Web App v3.5 dari short link.'
+            : 'Menyimpan URL Google Apps Script Web App v3.5.'
           : 'Menghapus URL Google Apps Script Web App.',
       });
       const msg = cleaned
@@ -479,17 +479,17 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           items,
           targetSheetId || null
         );
-        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v3.4)';
-        const isVersionOlderThan34 = (raw?: string): boolean => {
+        const ver = res.scriptVersion ? `v${res.scriptVersion}` : 'versi lama (< v3.5)';
+        const isVersionOlderThan35 = (raw?: string): boolean => {
           if (!raw) return true;
           const parts = raw.replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
           const maj = parts[0] ?? 0;
           const min = parts[1] ?? 0;
-          return maj < 3 || (maj === 3 && min < 4);
+          return maj < 3 || (maj === 3 && min < 5);
         };
-        const isOutdated = isVersionOlderThan34(res.scriptVersion);
+        const isOutdated = isVersionOlderThan35(res.scriptVersion);
         const msg = isOutdated
-          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v3.4 & pilih "Versi baru" saat Terapkan agar tab Log_Aktivitas, foto Drive, tab Pengguna, & Simpan Rekap bekerja penuh.`
+          ? `Koneksi ke "${res.spreadsheetTitle}" aktif, namun Apps Script masih ${ver}. Perbarui kode ke v3.5 & pilih "Versi baru" saat Terapkan agar kolom Kode Yayasan, tab Log_Aktivitas, foto Drive, tab Pengguna, & Simpan Rekap bekerja penuh.`
           : `Koneksi Apps Script (${ver}) ke "${res.spreadsheetTitle}" aktif! Ditemukan ${res.items.length} aset, ${res.locations.length} ruangan, ${res.users.length} pengguna, ${res.activityLogs.length} log aktivitas.`;
         if (isOutdated) {
           setShowScriptGuide(true);
@@ -856,7 +856,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
           ? ` (termasuk ${downloadedPhotoCount} foto aset dari Google Drive)`
           : '';
       const msg = photoPullUnsupported
-        ? 'Data tabel berhasil ditarik, namun foto aset Google Drive belum terunduh ke lokal karena Apps Script masih versi lama. Perbarui Apps Script ke v3.4 ("Versi baru") agar Tarik dari Spreadsheet ikut mengunduh foto Drive dan Log_Aktivitas.'
+        ? 'Data tabel berhasil ditarik, namun foto aset Google Drive belum terunduh ke lokal karena Apps Script masih versi lama. Perbarui Apps Script ke v3.5 ("Versi baru") agar Tarik dari Spreadsheet ikut mengunduh foto Drive dan Log_Aktivitas.'
         : `Data dari Google Spreadsheet${photoNote} berhasil ditarik dan diterapkan ke aplikasi.`;
       setSuccessMsg(msg);
       onNotify?.(msg, 'success');
@@ -887,7 +887,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               Kelola Google Sheet, Drive Foto &amp; Interval Auto-Kirim
             </h1>
             <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-              Atur tautan Google Spreadsheet, URL Apps Script Web App v3.4 (6 tab inti + <code>Log_Aktivitas</code>), penyimpanan otomatis foto aset ke Google Drive (<code>Foto_Aset</code>), serta interval waktu auto-sync.
+              Atur tautan Google Spreadsheet, URL Apps Script Web App v3.5 (6 tab inti + <code>Log_Aktivitas</code> + <code>Kode Yayasan</code>), penyimpanan otomatis foto aset ke Google Drive (<code>Foto_Aset</code>), serta interval waktu auto-sync.
             </p>
           </div>
         </div>
@@ -1109,7 +1109,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
         <div className="space-y-2 pt-3 border-t border-blue-200/70">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-bold text-slate-800">
-              2. URL Apps Script Web App v3.4 ({autoSyncMinutes > 0 ? `Auto-Simpan ${formatIntervalLabel(autoSyncMinutes)}` : 'Mode Manual + Sinkron Foto Drive & Log Aktivitas'})
+              2. URL Apps Script Web App v3.5 ({autoSyncMinutes > 0 ? `Auto-Simpan ${formatIntervalLabel(autoSyncMinutes)}` : 'Mode Manual + Sinkron Foto Drive & Log Aktivitas'})
             </label>
             <button
               type="button"
@@ -1120,7 +1120,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
               <span>
                 {showScriptGuide
                   ? 'Sembunyikan Script & Tata Cara'
-                  : 'Tampilkan Script Google v3.4 & Tata Cara'}
+                  : 'Tampilkan Script Google v3.5 & Tata Cara'}
               </span>
             </button>
           </div>
@@ -1150,7 +1150,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
             <div className="rounded-xl border border-blue-200 bg-white p-4 space-y-3">
               <div className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
                 <p className="font-bold text-slate-900">
-                  Tata Cara Membuat Google Apps Script v3.4 (Simpan Database 6-Tab, Log Aktivitas, &amp; Foto Aset Google Drive):
+                  Tata Cara Membuat Google Apps Script v3.5 (Simpan Database 6-Tab, Kode Yayasan, Log Aktivitas, &amp; Foto Aset Google Drive):
                 </p>
                 <ol className="list-decimal pl-4 space-y-1">
                   <li>
@@ -1163,7 +1163,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                     Hapus seluruh isi editor bawaan, lalu klik <strong>Salin Kode Script</strong> di bawah dan tempelkan ke editor Apps Script.
                   </li>
                   <li>
-                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar fitur <code>Log_Aktivitas</code> &amp; foto Drive v3.4 aktif).
+                    Simpan proyek (Ctrl+S), lalu klik <strong>Terapkan</strong> &rarr; <strong>Deployment baru</strong> &rarr; pilih jenis <strong>Aplikasi web</strong>. (Jika memperbarui script lama: wajib pilih <strong>Terapkan</strong> &rarr; <strong>Kelola deployment</strong> &rarr; ikon <strong>Pensil (Edit)</strong> &rarr; pada kolom Versi pilih <strong>Versi baru</strong> &rarr; <strong>Terapkan</strong> agar fitur <code>Kode Yayasan</code>, <code>Log_Aktivitas</code>, &amp; foto Drive v3.5 aktif).
                   </li>
                   <li>
                     Atur <em>Jalankan sebagai</em> = <strong>Saya</strong> dan <em>Yang memiliki akses</em> = <strong>Siapa saja (Anyone)</strong>, lalu klik <strong>Terapkan</strong> dan setujui izin akses Google Sheets &amp; Google Drive.
@@ -1176,7 +1176,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
                 <p className="text-[11px] font-bold text-slate-800">
-                  Kode Google Apps Script v3.4 (Code.gs):
+                  Kode Google Apps Script v3.5 (Code.gs):
                 </p>
                 <button
                   type="button"
@@ -1453,7 +1453,7 @@ export const GoogleSheetsView: React.FC<GoogleSheetsViewProps> = ({
                   Unduh File Excel Database &amp; Kosongan (.xlsx)
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Tersedia format <strong>Database Kosongan</strong> (header 6 tab inti bersih termasuk <strong>Log_Aktivitas</strong>, <strong>Aset</strong> 22 kolom) maupun <strong>Database Aktif</strong> (6 tab inti + <strong>Rekap_Nama_Aset</strong> &amp; <strong>Jadwal_Servis</strong>).
+                  Tersedia format <strong>Database Kosongan</strong> (header 6 tab inti bersih termasuk <strong>Log_Aktivitas</strong>, <strong>Aset</strong> 23 kolom incl. <strong>Kode Yayasan</strong>) maupun <strong>Database Aktif</strong> (6 tab inti + <strong>Rekap_Nama_Aset</strong> &amp; <strong>Jadwal_Servis</strong>).
                 </p>
               </div>
             </div>

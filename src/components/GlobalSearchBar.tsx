@@ -30,7 +30,9 @@ export function matchesInventorySearch(
   const nameMatch =
     item.name.toLowerCase().includes(q) ||
     item.brandModel.toLowerCase().includes(q);
-  const codeMatch = item.code.toLowerCase().includes(q);
+  const codeMatch =
+    item.code.toLowerCase().includes(q) ||
+    (item.foundationCode ?? '').toLowerCase().includes(q);
   const roomMatch =
     (room?.name ?? '').toLowerCase().includes(q) ||
     (room?.code ?? '').toLowerCase().includes(q);
@@ -77,7 +79,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   const fieldOptions: { id: SearchFilterField; label: string }[] = [
     { id: 'all', label: 'Semua' },
     { id: 'name', label: 'Nama Aset' },
-    { id: 'code', label: 'Kode Aset' },
+    { id: 'code', label: 'Kode Aset / Yayasan' },
     { id: 'room', label: 'Nama Ruangan' },
   ];
 
@@ -85,10 +87,10 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
     searchField === 'name'
       ? 'Cari berdasarkan nama aset...'
       : searchField === 'code'
-      ? 'Cari berdasarkan kode aset (mis. INV-LAB01)...'
+      ? 'Cari berdasarkan kode aset atau kode yayasan...'
       : searchField === 'room'
       ? 'Cari berdasarkan nama ruangan (mis. Lab Komputer)...'
-      : 'Cari nama aset, kode aset, atau nama ruangan...';
+      : 'Cari nama aset, kode aset, kode yayasan, atau nama ruangan...';
 
   return (
     <section
@@ -238,6 +240,14 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
                           <span className="font-mono-tabular font-semibold text-[#00529B]">
                             {item.code}
                           </span>
+                          {item.foundationCode && (
+                            <>
+                              {' · '}
+                              <span className="font-mono-tabular font-semibold text-indigo-700">
+                                YYS: {item.foundationCode}
+                              </span>
+                            </>
+                          )}
                           {' · '}
                           <span>{room?.name ?? 'Tanpa Ruangan'}</span>
                         </p>

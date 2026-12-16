@@ -179,9 +179,16 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div className="min-w-0">
-            <p className="font-mono-tabular text-xs font-semibold text-[#00529B]">
-              {item.code}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-mono-tabular text-xs font-semibold text-[#00529B]">
+                {item.code}
+              </p>
+              {item.foundationCode && (
+                <span className="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono-tabular text-[11px] font-semibold text-indigo-700">
+                  Kode Yayasan: {item.foundationCode}
+                </span>
+              )}
+            </div>
             <h2 className="text-lg font-bold text-slate-900 truncate">
               {item.name}
             </h2>
@@ -297,6 +304,18 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm border-y border-slate-100 py-3">
+                <div>
+                  <p className="text-xs text-slate-500">Kode Inventaris</p>
+                  <p className="font-semibold font-mono-tabular text-[#00529B]">
+                    {item.code}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Kode Yayasan</p>
+                  <p className="font-semibold font-mono-tabular text-slate-900">
+                    {item.foundationCode?.trim() || '-'}
+                  </p>
+                </div>
                 <div>
                   <p className="text-xs text-slate-500">Lokasi Ruangan</p>
                   <p className="font-semibold text-slate-900">

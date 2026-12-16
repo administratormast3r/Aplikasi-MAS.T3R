@@ -391,7 +391,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }
     } else {
       if (preset === 'compact') {
-        setSelectedItemCols(['no', 'code', 'name', 'brandModel', 'quantity', 'condition']);
+        setSelectedItemCols(['no', 'code', 'foundationCode', 'name', 'brandModel', 'quantity', 'condition']);
       } else if (preset === 'standard') {
         setSelectedItemCols(getDefaultItemColumns(mode));
       } else {
@@ -1114,7 +1114,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       : mode === 'category-summary'
       ? 10
       : mode === 'stock-opname'
-      ? 9
+      ? 10
       : mode === 'room-summary'
       ? selectedRoomCols.length
       : selectedItemCols.length;
@@ -1351,7 +1351,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <ClipboardCheck className="h-4 w-4 text-[#00529B] shrink-0 mt-0.5" />
             <div className="text-xs text-slate-700 space-y-1">
               <p className="font-bold text-slate-900">
-                Struktur Lembar Stock Opname &amp; Verifikasi Fisik (9 Kolom PDF / 11 Kolom Excel)
+                Struktur Lembar Stock Opname &amp; Verifikasi Fisik (10 Kolom PDF / 12 Kolom Excel)
               </p>
               <p className="text-[11px] text-slate-600">
                 Dirancang khusus untuk audit lapangan tahunan Sarpras: menampilkan data sistem beserta kolom isian kosong <strong>Fisik Nyata</strong>, checklist <strong>[ ] Sesuai / [ ] Selisih</strong>, dan <strong>Catatan Audit</strong>.
@@ -2464,6 +2464,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         <div className="min-w-0">
                           <span className="font-mono-tabular text-[11px] font-bold text-[#00529B]">
                             #{idx + 1} · {item.code}
+                            {item.foundationCode?.trim() ? ` · YYS: ${item.foundationCode.trim()}` : ''}
                           </span>
                           <p className="text-sm font-bold text-slate-900">
                             {item.name}
@@ -2489,6 +2490,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <tr>
                       <th className="px-4 py-3 w-12 text-center">No</th>
                       <th className="px-4 py-3 whitespace-nowrap">Kode Aset</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Kd. Yayasan</th>
                       <th className="px-4 py-3">Nama &amp; Merek Aset</th>
                       <th className="px-4 py-3">Ruangan</th>
                       <th className="px-4 py-3 text-right whitespace-nowrap">Tercatat</th>
@@ -2506,6 +2508,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           <td className="px-4 py-3 font-mono text-center text-slate-500">{idx + 1}</td>
                           <td className="px-4 py-3 font-mono-tabular font-semibold text-[#00529B] whitespace-nowrap">
                             {item.code}
+                          </td>
+                          <td className="px-4 py-3 font-mono-tabular font-medium text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                            {item.foundationCode?.trim() || '-'}
                           </td>
                           <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
                             {item.name}
@@ -2533,6 +2538,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <tr>
                       <td className="px-4 py-3"></td>
                       <td className="px-4 py-3">TOTAL</td>
+                      <td className="px-4 py-3"></td>
                       <td className="px-4 py-3">{previewItems.length} entri aset</td>
                       <td className="px-4 py-3"></td>
                       <td className="px-4 py-3 text-right font-mono-tabular whitespace-nowrap">
@@ -2801,6 +2807,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         <span className="font-mono-tabular text-[11px] font-bold text-[#00529B]">
                           #{idx + 1} · {item.code}
                         </span>
+                        {item.foundationCode?.trim() && (
+                          <span className="ml-1.5 rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-indigo-700">
+                            YYS: {item.foundationCode.trim()}
+                          </span>
+                        )}
                         <p className="text-sm font-bold text-slate-900 leading-snug">
                           {item.name}
                         </p>
@@ -2899,6 +2910,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               } ${
                                 colKey === 'code'
                                   ? 'font-mono-tabular font-semibold text-[#00529B] dark:text-blue-300 whitespace-nowrap'
+                                  : colKey === 'foundationCode'
+                                  ? 'font-mono-tabular font-medium text-indigo-700 dark:text-indigo-300 whitespace-nowrap'
                                   : colKey === 'name'
                                   ? 'font-medium text-slate-900 dark:text-slate-100'
                                   : 'text-slate-600 dark:text-slate-300'

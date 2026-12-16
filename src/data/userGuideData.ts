@@ -53,15 +53,15 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 1,
     title: 'Buka Aplikasi (/mast3r/ atau Port 8520), Buat Admin Pertama atau Hubungkan Spreadsheet',
     description:
-      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Jika server lokal sudah terhubung ke database Google Spreadsheet, komputer/perangkat lain di jaringan yang sama otomatis mengadopsi database tersebut saat dibuka. Bila baru pertama kali tanpa database/pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.4 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
+      'Buka MAS.T3R melalui alamat publik http://tarakanita.ddns.net/mast3r/ atau server lokal http://localhost:8520. Jika server lokal sudah terhubung ke database Google Spreadsheet, komputer/perangkat lain di jaringan yang sama otomatis mengadopsi database tersebut saat dibuka. Bila baru pertama kali tanpa database/pengguna, buat Admin Pertama pada tab "Setup Admin" atau tempel Link Google Spreadsheet + URL Apps Script v3.5 (mendukung short link s.id/... atau bit.ly/...) melalui tab "Link Sheet" lalu klik "Muat Ulang Akun".',
     menuPath: 'Halaman Login -> Setup Admin / Link Sheet',
   },
   {
     id: 'qs-2',
     stepNo: 2,
-    title: 'Pasang & Uji Google Apps Script v3.4 untuk Seluruh Role (Direkomendasikan)',
+    title: 'Pasang & Uji Google Apps Script v3.5 untuk Seluruh Role (Direkomendasikan)',
     description:
-      'Salin kode Apps Script v3.4 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron real-time 6 tab inti (termasuk Log_Aktivitas), Drive Foto_Aset, cek status Database Online/Offline tiap 1 menit, layar kunci beranimasi saat kirim/tarik data, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
+      'Salin kode Apps Script v3.5 di menu Kelola Database, pasang di Google Spreadsheet (Ekstensi -> Apps Script), deploy sebagai Web App ("Jalankan sebagai: Saya", akses "Siapa saja", izinkan akses Drive/Spreadsheet/MailApp), lalu tekan "Cek Koneksi" untuk mengaktifkan sinkron real-time 6 tab inti (Aset 23 kolom incl. Kode Yayasan & Log_Aktivitas), Drive Foto_Aset, cek status Database Online/Offline tiap 1 menit, layar kunci beranimasi saat kirim/tarik data, normalisasi 4 role RBAC (Admin, WKS, Petugas Sarpras, Kepala Sekolah), serta kirim laporan Email/WA.',
     menuPath: 'Pengaturan -> Kelola Database',
   },
   {
@@ -163,11 +163,11 @@ export const ROLE_PERMISSION_MATRIX: RoleMatrixRow[] = [
     kepsek: 'Tidak',
   },
   {
-    feature: 'Kelola Database Google Spreadsheet, Server Terpusat & Apps Script v3.4',
+    feature: 'Kelola Database Google Spreadsheet, Server Terpusat & Apps Script v3.5',
     admin: 'Ya (Penuh + Auto-Push Langsung Beranimasi)',
     wakasek: 'Ya (Penuh + Auto-Push Langsung Beranimasi)',
-    petugas: 'Auto-Sync Langsung Beranimasi & Unggah Foto Drive (v3.4)',
-    kepsek: 'Status DB Real-Time 1 Menit, Tarik Akun & Simpan Rekap via Apps Script v3.4',
+    petugas: 'Auto-Sync Langsung Beranimasi & Unggah Foto Drive (v3.5)',
+    kepsek: 'Status DB Real-Time 1 Menit, Tarik Akun & Simpan Rekap via Apps Script v3.5',
   },
   {
     feature: 'Backup & Restore (.json / .xlsx 6-Tab), Lihat & Bersihkan Log_Aktivitas, Reset Data',
@@ -319,20 +319,20 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'aset',
     chapter: 'Bab 4',
-    title: 'Manajemen Aset, Input Cepat, Catat Servis, Edit Massal & Impor Auto-Prefix',
+    title: 'Manajemen Aset, Kode Yayasan, Input Cepat, Catat Servis & Impor Auto-Prefix',
     summary:
-      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), filter berjenjang Kategori Ruangan, Ruangan & Kategori Aset, Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal lengkap (termasuk Kategori Aset Baru, lokasi, kondisi, harga, jadwal servis), foto kamera otomatis terkompresi, & Impor Excel Rupiah dengan deteksi konflik kode.',
+      'Mengelola inventaris barang baru maupun Aset Lama (Rp 0), pengisian opsional Kode Yayasan di samping Kode Aset otomatis, filter & urutkan Kode Yayasan, Input Cepat per ruangan, Catat Servis cepat (header & Action ▾), tab Rekap Nama Sama, Edit Massal lengkap, foto kamera otomatis terkompresi, & Impor Excel Rupiah dengan deteksi konflik kode.',
     accentColor: 'indigo',
     steps: [
       {
-        title: 'Tambah Aset Baru (+ Auto-Kompres Foto Kamera & Drive), "Barang Lama" & Interval 3 Tahun',
+        title: 'Tambah Aset Baru (+ Kode Yayasan Opsional, Auto-Kompres Foto) & Interval 3 Tahun',
         description:
-          'Klik "+ Tambah Aset" untuk mencatat Kode Aset, Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat, dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Foto langsung dari kamera HP beresolusi tinggi (mentah hingga 25 MB) otomatis dikecilkan dan dikompresi oleh aplikasi sebelum pengecekan batas akhir 5 MB, lalu diunggah otomatis ke Google Drive ("Foto_Aset") saat koneksi aktif—atau masuk antrean "Siap dikirim X foto" bila offline.',
+          'Klik "+ Tambah Aset" untuk mencatat Kode Aset otomatis, Kode Yayasan (opsional—isi manual sesuai penomoran yayasan/lembaga tanpa diubah huruf maupun tanda bacanya), Nama Barang, Merek/Tipe, Kategori, Lokasi Ruangan, Jumlah & Satuan, Kondisi, Tanggal Perolehan, Harga Satuan (atau centang "Barang Lama / Aset Lama" untuk Rp 0), Foto Perangkat, dan Interval Servis Rutin s.d. 3 tahun (1095 hari). Foto langsung dari kamera HP beresolusi tinggi (mentah hingga 25 MB) otomatis dikecilkan dan dikompresi sebelum pengecekan batas akhir 5 MB, lalu diunggah ke Google Drive ("Foto_Aset").',
       },
       {
-        title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang + Foto di 1 Ruangan Sekaligus',
+        title: 'Fitur "Input Cepat" untuk Mendata Banyak Barang + Kode Yayasan di 1 Ruangan Sekaligus',
         description:
-          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut beserta foto aset dan jadwal servis—setiap kali menekan "Simpan & Lanjut Input", ruangan dan kategori terjaga, nomor kode otomatis naik, dan foto barang langsung dikompresi lalu dikirim ke Google Drive (atau dihitung pada indikator "Siap dikirim X foto" di menu Aset).',
+          'Saat mendata ulang 1 ruang kelas atau laboratorium, klik tombol "Input Cepat" di header Aset. Pilih ruangan tujuan satu kali, lalu masukkan barang berturut-turut beserta Kode Yayasan (opsional tiap item), foto aset, dan jadwal servis—setiap kali menekan "Simpan & Lanjut Input", ruangan dan kategori terjaga, Kode Aset otomatis naik, kolom Kode Yayasan dikosongkan siap untuk barang berikutnya, dan foto barang langsung dikompresi lalu dikirim ke Google Drive.',
       },
       {
         title: 'Catat Servis Cepat via Header ("Catat Servis") maupun "Action ▾ -> Catat Servis"',
@@ -340,24 +340,24 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Untuk mencatat servis tanpa masuk ke Detail Aset, klik tombol hijau "Catat Servis" di header (bisa mencari/memfilter aset Mendesak terlebih dahulu) atau klik "Action ▾ -> Catat Servis / Perawatan" pada baris aset terkait. Kolom Petugas/Teknisi sengaja dikosongkan agar mudah diisi nama teknisi internal maupun vendor pihak ke-3, lengkap dengan pilihan Jenis (Rutin/Perbaikan/Inspeksi), Biaya (Rp), Kondisi Hasil, dan pembaruan jadwal servis berikutnya otomatis.',
       },
       {
-        title: 'Mode "Daftar Entri" vs "Jumlah per Nama Sama" (Rekap Nama Aset)',
+        title: 'Tabel Aset, Pencarian Kode Yayasan, Urutkan "Kode Yayasan" & Tab Rekap Nama Sama',
         description:
-          'Beralihlah antara tab "Daftar Entri" dan "Jumlah per Nama Sama" (atau klik tombol "Rekap Nama Aset"). Mode rekap otomatis mengelompokkan barang bernama sama lintas ruangan, menghitung jumlah entri, daftar ruangan penyebarannya, total unit fisik, rincian kondisi (Baik/Perawatan/Rusak), dan total nilai aset—lengkap dengan sakelar cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
+          'Tabel dan kartu aset kini menampilkan kolom terpisah "Kode Aset" dan "Kode Yayasan". Kolom pencarian cepat mendukung Kode Aset maupun Kode Yayasan, dan menu Urutkan menyediakan opsi "Kode Yayasan". Anda juga dapat beralih antara tab "Daftar Entri" dan "Jumlah per Nama Sama" (atau klik "Rekap Nama Aset") untuk mengelompokkan barang bernama sama lintas ruangan beserta Edit Massal (termasuk memperbarui/mengosongkan Kode Yayasan banyak aset sekaligus).',
       },
       {
-        title: 'Tombol Aksi Rata Kanan, Ekspor Excel (Format Impor), Kartu Servis Massal & Filter Lanjutan Lipat',
+        title: 'Tombol Aksi Rata Kanan, Ekspor Excel (Format Impor), Kartu Servis Massal & Filter Lipat',
         description:
-          'Seluruh tombol aksi halaman Aset (Rekap Nama Aset, Edit Massal, Cetak Barcode, Kartu Servis, Ekspor Excel, Input Cepat Ruang, Catat Servis, dan Tambah Aset) tersusun berbaris rapi di sebelah kanan. Tombol "Ekspor Excel" mengunduh data aset langsung ke dalam format template impor (.xlsx) lengkap dengan sheet "Referensi_Input" dan dropdown validasi (dapat dipilih Semua Aset atau Sesuai Filter Tabel, lalu disusun Per Ruangan, Ruangan Terpilih, atau 1 Sheet Gabungan "Import_Aset"). Tersedia pula cetak Kartu Servis PDF A4 massal, dropdown ruangan urut numerik, bagian "Filter Lanjutan" lipat/minimize, serta bilah pencarian di atas tabel.',
+          'Seluruh tombol aksi halaman Aset (Rekap Nama Aset, Edit Massal, Cetak Barcode, Kartu Servis, Ekspor Excel, Input Cepat Ruang, Catat Servis, dan Tambah Aset) tersusun berbaris rapi di sebelah kanan. Tombol "Ekspor Excel" mengunduh data aset langsung ke dalam format template impor (.xlsx) 13/14 kolom (termasuk kolom "Kode Yayasan (Opsional)") lengkap dengan sheet "Referensi_Input" dan dropdown validasi. Tersedia pula cetak Kartu Servis PDF A4 massal, bagian "Filter Lanjutan" lipat/minimize, serta bilah pencarian di atas tabel.',
       },
       {
         title: 'Impor Batch Excel (.xlsx) & Round-Trip dari Ekspor Aset / Laporan / Database',
         description:
-          'Pada "+ Tambah Aset -> tab Impor Excel", tersedia dua tahap rapi: (1) Unduh Format Excel — pilih cakupan ruangan (Semua Ruangan 1 sheet/ruangan, Hanya 1 Ruangan Tertentu, Pilih Beberapa Ruangan, atau 1 Sheet Gabungan "Import_Aset"). File Excel bersih tanpa baris contoh dummy, dilengkapi sheet "Referensi_Input" dan Excel Data Validation dropdown di kolom terkait; (2) Upload File Excel — Anda dapat mengunggah kembali file dari Unduh Format, file hasil tombol "Ekspor Excel" di Daftar Aset, file Excel dari menu Laporan (otomatis melewati baris TOTAL & blok TTD serta mengenali jumlah "N Unit" & tanggal Indonesia), maupun memilih "Ruangan Tujuan Upload". Sistem juga menjalankan Deteksi Konflik Penomoran Otomatis (INV-SKL-IMP) bila ada kode duplikat.',
+          'Pada "+ Tambah Aset -> tab Impor Excel", tersedia dua tahap rapi: (1) Unduh Format Excel — pilih cakupan ruangan (Semua Ruangan 1 sheet/ruangan, Hanya 1 Ruangan Tertentu, Pilih Beberapa Ruangan, atau 1 Sheet Gabungan "Import_Aset") lengkap dengan kolom "Kode Yayasan (Opsional)" berformat Teks dan sheet "Referensi_Input"; (2) Upload File Excel — Anda dapat mengunggah kembali file dari Unduh Format, file hasil "Ekspor Excel" Daftar Aset, maupun file Excel dari menu Laporan (otomatis melewati baris TOTAL & blok TTD). Sistem juga menjalankan Deteksi Konflik Penomoran Otomatis (INV-SKL-IMP) bila ada Kode Aset duplikat.',
       },
     ],
     tips: [
       'Gunakan Filter Lanjutan dengan Status Perawatan "Overdue" atau "Due Soon" untuk melihat daftar prioritas servis minggu ini, lalu cetak Kartu Servis massal dalam 1 klik.',
-      'Pada daftar tabel Aset maupun tombol Kartu Servis (di header, Edit Massal, & Detail Aset), kontras warna disesuaikan nyaman baik untuk Mode Terang maupun Mode Gelap tanpa tombol silau.',
+      'Isikan Kode Yayasan pada aset yang sudah memiliki nomor inventaris yayasan/lembaga pusat agar pencarian cepat, QR label Tom & Jerry 121, Kartu Servis, maupun seluruh mode Laporan selalu menampilkan dua kode secara bersamaan.',
     ],
   },
   {
@@ -371,12 +371,12 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Membuka Kartu Detail Aset (Klik Nama Aset, Action ▾ -> Detail, atau Pindai QR)',
         description:
-          'Klik langsung nama barang pada tabel/kartu aset, pilih "Action ▾ -> Lihat Detail", klik aset pada kartu Jadwal Servis Beranda, atau pindai stiker QR aset. Jendela Detail menampilkan kode aset, lokasi ruangan + kode ruangan, merek/tipe, jumlah, total nilai, status jadwal perawatan (Overdue/Due Soon/Aman), dan catatan aset.',
+          'Klik langsung nama barang pada tabel/kartu aset, pilih "Action ▾ -> Lihat Detail", klik aset pada kartu Jadwal Servis Beranda, atau pindai stiker QR aset. Jendela Detail menampilkan Kode Aset maupun Kode Yayasan (jika terisi), lokasi ruangan + kode ruangan, merek/tipe, jumlah, total nilai, status jadwal perawatan (Overdue/Due Soon/Aman), dan catatan aset.',
       },
       {
         title: 'Unggah & Auto-Kompres Foto Kamera/Galeri -> Simpan Otomatis ke Google Drive',
         description:
-          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), ambil foto langsung lewat tombol Kamera HP atau pilih dari Galeri. Aplikasi menerima file mentah hingga 25 MB lalu otomatis mengecilkan dimensi (maks. lebar 800px) dan menyesuaikan kualitas kompresi sebelum memvalidasi batas akhir 5 MB, sehingga foto kamera smartphone beresolusi tinggi langsung masuk tanpa error kapasitas. Gambar otomatis diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v3.4 atau Google OAuth terhubung—atau masuk antrean "Siap dikirim X foto" saat offline.',
+          'Pada area foto di jendela Detail Aset (maupun Tambah/Edit Aset & Input Cepat), ambil foto langsung lewat tombol Kamera HP atau pilih dari Galeri. Aplikasi menerima file mentah hingga 25 MB lalu otomatis mengecilkan dimensi (maks. lebar 800px) dan menyesuaikan kualitas kompresi sebelum memvalidasi batas akhir 5 MB, sehingga foto kamera smartphone beresolusi tinggi langsung masuk tanpa error kapasitas. Gambar otomatis diunggah ke subfolder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" bila Apps Script v3.5 atau Google OAuth terhubung—atau masuk antrean "Siap dikirim X foto" saat offline.',
       },
       {
         title: 'Catat Riwayat Perawatan & Hitung Jadwal Servis Berikutnya Otomatis',
@@ -386,7 +386,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
       {
         title: 'Cetak Kartu Pemeliharaan / Kartu Servis PDF A4 (Satuan maupun Massal)',
         description:
-          'Klik tombol "Kartu Servis PDF" di dalam Detail Aset (atau melalui "Action ▾ -> Cetak Kartu Servis PDF A4"), maupun gunakan tombol "Kartu Servis" di header Aset / Edit Massal untuk mencetak beberapa aset atau satu ruangan sekaligus dalam 1 PDF A4. Dokumen PDF A4 berisi kop identitas sekolah, informasi lengkap aset, posisi ruangan, seluruh tabel riwayat perawatan beserta biaya dan teknisi, serta kolom tanda tangan siap tempel di map arsip atau di samping unit mesin/AC/komputer.',
+          'Klik tombol "Kartu Servis PDF" di dalam Detail Aset (atau melalui "Action ▾ -> Cetak Kartu Servis PDF A4"), maupun gunakan tombol "Kartu Servis" di header Aset / Edit Massal untuk mencetak beberapa aset atau satu ruangan sekaligus dalam 1 PDF A4. Dokumen PDF A4 berisi kop identitas sekolah, informasi lengkap aset (termasuk Kode Aset & Kode Yayasan), posisi ruangan, seluruh tabel riwayat perawatan beserta biaya dan teknisi, serta kolom tanda tangan siap tempel di map arsip atau di samping unit mesin/AC/komputer.',
       },
     ],
     tips: [
@@ -398,18 +398,18 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 6',
     title: 'Pindai QR (Kamera & Galeri) dan Cetak Stiker Barcode T&J No. 121 / A4',
     summary:
-      'Memindai kode QR aset atau ruangan menggunakan kamera perangkat maupun foto galeri dengan validasi jelas, serta mencetak massal stiker barcode QR format Tom & Jerry No. 121 (10 label/lembar) atau kertas A4.',
+      'Memindai kode QR aset (cocok berdasarkan Kode Aset maupun Kode Yayasan) atau ruangan menggunakan kamera perangkat maupun foto galeri, serta mencetak massal stiker barcode QR format Tom & Jerry No. 121 (10 label/lembar) atau kertas A4.',
     accentColor: 'purple',
     steps: [
       {
-        title: 'Pindai QR via Kamera Langsung atau Unggah Gambar Galeri',
+        title: 'Pindai QR via Kamera Langsung atau Unggah Gambar Galeri (Kode Aset & Kode Yayasan)',
         description:
-          'Klik tombol "Pindai QR" di bilah samping atau bilah pencarian Aset/Lokasi. Anda dapat mengaktifkan kamera belakang/depan secara langsung atau mengunggah foto kode QR dari galeri HP/komputer (dilengkapi pesan error yang jelas jika foto buram atau tidak mengandung kode QR). QR Aset otomatis membuka Detail Aset, sedangkan QR Ruangan otomatis memfilter daftar aset pada ruangan tersebut.',
+          'Klik tombol "Pindai QR" di bilah samping atau bilah pencarian Aset/Lokasi. Anda dapat mengaktifkan kamera belakang/depan secara langsung atau mengunggah foto kode QR dari galeri HP/komputer (dilengkapi pesan error yang jelas jika foto buram atau tidak mengandung kode QR). Pemindaian QR otomatis mencocokkan baik Kode Aset maupun Kode Yayasan untuk langsung membuka Detail Aset, sedangkan QR Ruangan otomatis memfilter daftar aset pada ruangan tersebut.',
       },
       {
-        title: 'Cetak Label QR Satuan maupun Cetak Massal Barcode (T&J 121 / A4)',
+        title: 'Cetak Label QR Satuan maupun Cetak Massal Barcode (T&J 121 / A4) + Kode Yayasan',
         description:
-          'Untuk 1 label saja, klik "Action ▾ -> Label QR" pada aset atau ruangan (tersedia tombol unduh gambar QR PNG atau cetak). Untuk banyak stiker sekaligus, klik "Cetak Barcode (T&J 121)" di menu Aset, Lokasi, atau Laporan, lalu pilih cakupan data: Aset saja, Ruangan saja, atau Keduanya (bisa juga saring ruangan atau centang pilihan tertentu).',
+          'Untuk 1 label saja, klik "Action ▾ -> Label QR" pada aset atau ruangan (menyematkan kodeYayasan pada data QR serta menampilkan baris "Kd. Yayasan: ..." di pratinjau, cetak langsung, maupun PNG apabila terisi). Untuk banyak stiker sekaligus, klik "Cetak Barcode (T&J 121)" di menu Aset, Lokasi, atau Laporan—atau centang aset tertentu di "Edit Massal" lalu klik "Barcode (N)". Di modal Cetak Barcode, gunakan pencarian nama/kode, centang "Sertakan Kode Yayasan pada label & data QR", serta opsional "Hanya cetak aset yang punya Kode Yayasan" sehingga hasil PDF, PNG 254 DPI, maupun cetak langsung menampilkan baris "Kd. Yayasan: ..." tepat di bawah Kode Aset.',
       },
       {
         title: 'Pilih Format Kertas Tom & Jerry No. 121 (162 × 205 mm) atau Kertas A4 Standar',
@@ -429,9 +429,9 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'spreadsheet',
     chapter: 'Bab 7',
-    title: 'Kelola Database MAS.T3R Terpusat, Sinkron Beranimasi, Foto Drive & Apps Script v3.4',
+    title: 'Kelola Database MAS.T3R Terpusat, Sinkron Beranimasi, Foto Drive & Apps Script v3.5',
     summary:
-      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: konfigurasi database server lokal terbagi otomatis antar komputer/perangkat, sinkron langsung dengan layar kunci beranimasi setelah setiap perubahan, indikator Database Online/Offline tiap 1 menit, serta Google Apps Script v3.4 (6 tab inti termasuk Log_Aktivitas, Foto_Aset Drive, & Rekap_Laporan).',
+      'Pusat sinkronisasi cloud di Pengaturan -> Kelola Database: konfigurasi database server lokal terbagi otomatis antar komputer/perangkat, sinkron langsung dengan layar kunci beranimasi setelah setiap perubahan, indikator Database Online/Offline tiap 1 menit, serta Google Apps Script v3.5 (6 tab inti incl. Aset 23 kolom dengan Kode Yayasan & Log_Aktivitas, Foto_Aset Drive, & Rekap_Laporan).',
     accentColor: 'emerald',
     steps: [
       {
@@ -440,38 +440,38 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Buka "Pengaturan -> Kelola Database" (atau klik "Kelola Link Sheet" pada kartu Sinkronisasi di bilah samping). Ketika server lokal sudah tersambung dengan Google Spreadsheet & Apps Script, komputer atau handphone lain yang membuka aplikasi di jaringan/server yang sama otomatis menggunakan konfigurasi database yang sama tanpa perlu menautkan ulang. Setiap perubahan data di menu mana pun langsung dikirim otomatis ke database, bilah atas memantau status Database Online/Offline tiap 1 menit, dan selama proses kirim atau tarik data berlangsung antarmuka menampilkan overlay animasi transfer data dan terkunci aman hingga sinkronisasi selesai.',
       },
       {
-        title: 'Cara Memasang atau Memperbarui Google Apps Script v3.4 di Spreadsheet Sekolah',
+        title: 'Cara Memasang atau Memperbarui Google Apps Script v3.5 di Spreadsheet Sekolah',
         description:
-          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama (< v3.4): wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v3.4 beserta sinkronisasi real-time, Log_Aktivitas, uploadAssetPhoto, dan getDrivePhotos.',
+          'Buka Google Spreadsheet sekolah -> klik menu Ekstensi -> Apps Script -> hapus kode lama dan tempel seluruh kode yang disalin dari tombol "Salin Kode Script" -> Simpan (Ctrl+S). Untuk pemasangan pertama: klik Terapkan -> Deployment baru -> Jenis: Aplikasi web ("Jalankan sebagai": Saya, "Yang memiliki akses": Siapa saja / Anyone). Bila memperbarui dari script lama (< v3.5): wajib pilih Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pilih "Versi baru" -> Terapkan agar URL .../exec menjalankan v3.5 beserta format teks Kode Yayasan (kolom W / col 23), Log_Aktivitas, uploadAssetPhoto, dan getDrivePhotos.',
       },
       {
         title: 'Sinkronisasi Foto Google Drive ("Foto_Aset") Terpadu di Kirim & Tarik Spreadsheet',
         description:
-          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v3.4 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
+          'Informasi jumlah foto aset di Google Drive dan antrean lokal ("siap dikirim X foto ke Drive") digabung langsung di blok aksi "Kirim ke Spreadsheet" & "Tarik dari Spreadsheet" (tanpa kartu terpisah). Setiap foto dari Tambah/Edit Aset, Detail Aset, atau Input Cepat otomatis diunggah ke subfolder "MAS.T3R - Database Sekolah / Foto_Aset". Foto yang belum terkirim ikut terunggah otomatis dalam 1 klik tombol "Kirim ke Spreadsheet (+X Foto)", sedangkan tombol "Tarik dari Spreadsheet" (Apps Script v3.5 atau OAuth) ikut menarik foto aset dari Drive langsung ke aplikasi.',
       },
       {
         title: 'Struktur 8 Tab Spreadsheet (6 Tab Inti + 2 Tab Rekap Otomatis)',
         description:
-          'Setiap kali menyimpan ke Spreadsheet, Apps Script v3.4 menulis 6 tab database utama: (1) Ruangan, (2) Aset (22 kolom termasuk Nama Ruangan, ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), dan (6) Log_Aktivitas (10 kolom berisi rekam jejak aktivitas operasional aplikasi hingga 2.500 entri terbaru siap ditarik ulang atau dibersihkan antar perangkat), ditambah 2 tab rekap otomatis yang selalu diperbarui: (7) Rekap_Nama_Aset dan (8) Jadwal_Servis.',
+          'Setiap kali menyimpan ke Spreadsheet, Apps Script v3.5 menulis 6 tab database utama: (1) Ruangan, (2) Aset (23 kolom termasuk Nama Ruangan, Kode Yayasan pada kolom W berformat teks "@", ID Foto Drive, Link Foto Drive, dan Harga 0 untuk Aset Lama), (3) Riwayat_Perawatan, (4) Pengaturan, (5) Pengguna (9 kolom termasuk No. WhatsApp berformat teks "@" menjaga angka 0), dan (6) Log_Aktivitas (10 kolom berisi rekam jejak aktivitas operasional aplikasi hingga 2.500 entri terbaru siap ditarik ulang atau dibersihkan antar perangkat), ditambah 2 tab rekap otomatis: (7) Rekap_Nama_Aset dan (8) Jadwal_Servis (10 kolom incl. Kode Yayasan).',
       },
       {
         title: 'Cek Koneksi & Pemantauan Status Online/Offline 1 Menit',
         description:
-          'Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.4 beserta daftar 4 role RBAC yang didukung atau peringatan bila masih versi lama < v3.4) serta jumlah aset, ruangan, pengguna, dan aktivitas. Bilah atas juga terus memeriksa status koneksi database setiap 1 menit secara otomatis. Saat perubahan terjadi dari peran Petugas Sarpras, auto-kirim aset/perawatan & unggah foto Drive langsung dikirim ke database secara real-time dengan tampilan animasi proses kirim.',
+          'Gunakan tombol "Cek Koneksi" untuk menguji sambungan—aplikasi langsung mengecek versi Apps Script (menampilkan info v3.5 beserta daftar 4 role RBAC yang didukung atau peringatan bila masih versi lama < v3.5) serta jumlah aset, ruangan, pengguna, dan aktivitas. Bilah atas juga terus memeriksa status koneksi database setiap 1 menit secara otomatis. Saat perubahan terjadi dari peran Petugas Sarpras, auto-kirim aset/perawatan & unggah foto Drive langsung dikirim ke database secara real-time dengan tampilan animasi proses kirim.',
       },
       {
         title: 'Integrasi Google AppSheet & Normalisasi Seluruh 4 Role di Tab "Pengguna"',
         description:
-          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode/nomor WA 08, menormalisasi waktu tab Log_Aktivitas, menghitung Jadwal Servis Berikutnya (s.d. 1095 hari), serta menormalisasi label role di tab Pengguna ke 4 role resmi (admin, wakasek_sarpras, petugas_sarpras, kepala_sekolah) beserta status "active" otomatis.',
+          'Jika sekolah mengedit data langsung dari Google AppSheet atau Google Sheets, buka Apps Script -> menu Pemicu (Triggers) -> Tambah Pemicu -> pilih fungsi "onSpreadsheetChangeForAppSheet", jenis peristiwa "Pada perubahan (On change)". Trigger ini otomatis mengisi ID unik, menyinkronkan ID Ruangan <-> Nama Ruangan, menjaga format teks "@" pada tanggal/kode aset/kode yayasan/nomor WA 08, menormalisasi waktu tab Log_Aktivitas, menghitung Jadwal Servis Berikutnya (s.d. 1095 hari), serta menormalisasi label role di tab Pengguna ke 4 role resmi (admin, wakasek_sarpras, petugas_sarpras, kepala_sekolah) beserta status "active" otomatis.',
       },
       {
         title: 'Unduh File Excel Kosongan (6-Tab) & Excel Database Lengkap (8-Tab .xlsx)',
         description:
-          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 6-tab inti bersih siap isi offline termasuk Log_Aktivitas) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 6 tab inti + Rekap_Nama_Aset + Jadwal_Servis = 8 tab dengan format Teks menjaga angka 0 & kode inventaris).',
+          'Di bagian bawah halaman Kelola Database tersedia tombol "Unduh Excel Kosongan" (template 6-tab inti bersih siap isi offline termasuk Aset 23 kolom & Log_Aktivitas) dan "Unduh Excel Database (.xlsx)" (berisi seluruh data aktif 6 tab inti + Rekap_Nama_Aset + Jadwal_Servis = 8 tab dengan format Teks menjaga angka 0, Kode Aset & Kode Yayasan).',
       },
     ],
     tips: [
-      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v3.4 (mendukung sinkron langsung, pembersihan Log_Aktivitas, serta upload & tarik foto Google Drive).',
+      'Setiap kali menempelkan kode Apps Script terbaru di editor Google Sheets, menekan Ctrl+S saja tidak cukup: Anda wajib klik Terapkan -> Kelola deployment -> Edit (ikon pensil) -> pilih "Versi baru" -> Terapkan agar URL Web App menjalankan versi terbaru v3.5 (mendukung format Kode Yayasan, sinkron langsung, pembersihan Log_Aktivitas, serta upload & tarik foto Google Drive).',
     ],
     importantNote:
       'Tombol "Tarik dari Spreadsheet" (ikon awan panah bawah di bilah atas atau tombol di Kelola Database) akan menyelaraskan data lokal browser dengan isi Spreadsheet dan mengunci UI sementara hingga proses tuntas.',
@@ -640,14 +640,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Selain mode Laporan Per Ruangan, mode lintas ruangan (Semua Aset, Tanggal, Stock Opname, Perawatan Rutin, Riwayat Servis, Aset Rusak, dan Aset Lama) kini dilengkapi pemilih filter Ruangan ("Semua Ruangan" atau 1 ruangan tertentu). Pada mode Per Tanggal & Riwayat Servis tersedia tombol preset rentang tanggal cepat (Hari Ini, 7 Hari, 30 Hari, Bulan Ini, Tahun Ini), dan pada mode Perawatan Rutin tersedia filter status urgensi (Semua Terjadwal, Overdue, Due Soon, atau Aman).',
       },
       {
-        title: 'Atur Pilihan Kolom, Format A4 Portrait (Normal / 1 Lembar) & Pratinjau PDF di Layar',
+        title: 'Atur Pilihan Kolom (incl. Kode Yayasan), Format A4 Portrait & Pratinjau PDF',
         description:
-          'Sesuaikan kolom tabel yang ingin ditampilkan melalui preset "Ringkas Portrait", "Standar", atau "Semua Kolom", lalu pilih "Cetak Normal (Multi-Halaman)" atau "Buat 1 Lembar (Siap Bingkai & Pajang)". Sebelum mengunduh, klik tombol "Pratinjau PDF" untuk memeriksa langsung hasil render dokumen A4 di jendela pratinjau aplikasi lengkap dengan tombol Unduh PDF dari pratinjau.',
+          'Sesuaikan kolom tabel yang ingin ditampilkan melalui preset "Ringkas Portrait", "Standar", atau "Semua Kolom"—termasuk kolom opsional "Kode Yayasan" ("Kd. Yayasan") yang juga otomatis disertakan pada lembar Stock Opname Audit serta PDF/Excel terkait. Pilih "Cetak Normal (Multi-Halaman)" atau "Buat 1 Lembar (Siap Bingkai & Pajang)", lalu tekan "Pratinjau PDF" untuk memeriksa langsung hasil render A4 sebelum mengunduh.',
       },
       {
         title: 'Unduh PDF, Unduh Excel Bergaya Resmi (.xlsx) & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
         description:
-          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)" (kini dibuat dengan ExcelJS lengkap dengan kop sekolah, judul laporan, header biru Tarakanita #00529B, baris zebra, format Rupiah #,##0, baris TOTAL disorot, dan blok tanda tangan 3 pejabat), atau "Simpan Rekap ke Tab Sheet" (menulis ringkasan laporan ke tab Rekap_Laporan Spreadsheet via Apps Script v3.4 / Google OAuth disertai tautan langsung #gid).',
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)" (dibuat dengan ExcelJS lengkap dengan kop sekolah, judul laporan, header biru Tarakanita #00529B, kolom Kode Aset & Kode Yayasan berformat teks "@", baris zebra, format Rupiah #,##0, baris TOTAL disorot, dan blok tanda tangan 3 pejabat), atau "Simpan Rekap ke Tab Sheet" (menulis ringkasan laporan ke tab Rekap_Laporan Spreadsheet via Apps Script v3.5 / Google OAuth disertai tautan langsung #gid).',
       },
       {
         title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
@@ -665,7 +665,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     chapter: 'Bab 13',
     title: 'Rekam Jejak Aktivitas Aplikasi (Log_Aktivitas), Pembersihan Log & Sinkronisasi Dua Arah',
     summary:
-      'Setiap tindakan operasional di MAS.T3R otomatis tercatat ke database lokal IndexedDB (v3), dapat ditinjau, dicari, atau dibersihkan di Backup & Restore, disinkronkan langsung dua arah ke tab Log_Aktivitas Google Spreadsheet via Apps Script v3.4 / OAuth, serta disertakan pada cadangan JSON dan Excel 6-Tab.',
+      'Setiap tindakan operasional di MAS.T3R otomatis tercatat ke database lokal IndexedDB (v3), dapat ditinjau, dicari, atau dibersihkan di Backup & Restore, disinkronkan langsung dua arah ke tab Log_Aktivitas Google Spreadsheet via Apps Script v3.5 / OAuth, serta disertakan pada cadangan JSON dan Excel 6-Tab.',
     accentColor: 'emerald',
     steps: [
       {
@@ -684,7 +684,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Buka "Pengaturan -> Backup & Restore" lalu gulir ke bagian "Riwayat Aktivitas Aplikasi (Log_Aktivitas)". Gunakan kotak pencarian untuk melacak berdasarkan nama pengguna, aksi, nama barang/ruangan, atau detail aktivitas, klik chip filter kategori, atau gunakan tombol "Bersihkan Log Aktivitas" (dengan konfirmasi aman) bila ingin mengosongkan seluruh log aktivitas di perangkat maupun database.',
       },
       {
-        title: 'Sinkronisasi Dua Arah dengan Tab "Log_Aktivitas" Google Spreadsheet (Apps Script v3.4)',
+        title: 'Sinkronisasi Dua Arah dengan Tab "Log_Aktivitas" Google Spreadsheet (Apps Script v3.5)',
         description:
           'Saat sinkronisasi ke Spreadsheet berjalan, hingga 2.500 entri Log_Aktivitas terbaru otomatis dikirim ke tab Log_Aktivitas (10 kolom: ID, Waktu, Pengguna, Role, Kategori, Aksi, Jenis Objek, Nama Target, ID Target, Detail Aktivitas). Sebaliknya, saat menekan "Tarik dari Spreadsheet" (atau membuka aplikasi di perangkat baru dengan database server terpusat), MAS.T3R otomatis menarik dan menggabungkan entri Log_Aktivitas dari Spreadsheet tanpa duplikasi ID.',
       },
@@ -696,7 +696,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       'Gunakan filter kategori "Checklist" atau "Laporan" di Riwayat Aktivitas untuk menelusuri siapa yang terakhir mencetak Checklist Kebersihan bulanan atau mengirim laporan PDF ke Kepala Sekolah.',
-      'Pastikan Google Apps Script sudah diperbarui ke versi v3.4 (Terapkan -> Kelola deployment -> Edit -> Versi baru -> Terapkan) agar proses sinkronisasi langsung beranimasi, cek status 1 menit, & pembersihan Log_Aktivitas berjalan penuh.',
+      'Pastikan Google Apps Script sudah diperbarui ke versi v3.5 (Terapkan -> Kelola deployment -> Edit -> Versi baru -> Terapkan) agar format Kode Yayasan, sinkronisasi langsung beranimasi, cek status 1 menit, & pembersihan Log_Aktivitas berjalan penuh.',
     ],
     importantNote:
       'Aktivitas sinkronisasi latar belakang yang baru selesai tidak kembali menandai data sebagai "belum disinkron" agar tidak memicu pengulangan pengiriman otomatis secara terus-menerus.',
@@ -789,7 +789,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Mengapa tombol "Simpan Rekap ke Tab Sheet" atau "Log_Aktivitas" menampilkan peringatan versi lama di Spreadsheet?',
     answer:
-      'Fitur tulis tab "Rekap_Laporan", sinkronisasi langsung 2 arah tab "Log_Aktivitas", cek status Database Online/Offline, unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v3.4 (atau koneksi Google OAuth untuk tab Spreadsheet). Jika kode di Google Apps Script masih versi lama (< v3.4) atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v3.4 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama.',
+      'Fitur tulis tab "Rekap_Laporan", sinkronisasi langsung 2 arah tab "Log_Aktivitas", format kolom Kode Yayasan, cek status Database Online/Offline, unggah foto aset, serta tarik foto aset dari Google Drive memerlukan Apps Script v3.5 (atau koneksi Google OAuth untuk tab Spreadsheet). Jika kode di Google Apps Script masih versi lama (< v3.5) atau baru ditempel lalu hanya menekan Simpan, URL Web App tetap menjalankan kode lama. Solusinya: salin kode Apps Script v3.5 dari menu Pengaturan -> Kelola Database, tempel di Ekstensi -> Apps Script, Simpan, lalu klik Terapkan -> Kelola deployment -> ikon Pensil (Edit) -> pada kolom Versi pilih "Versi baru" -> Terapkan. Pastikan juga Link Google Spreadsheet di Kelola Database mengarah ke file Spreadsheet yang sama.',
   },
   {
     id: 'faq-12',
@@ -797,7 +797,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Bagaimana cara kerja simpan & tarik foto aset Google Drive serta arti indikator "Siap dikirim X foto"?',
     answer:
-      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v3.4 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto". Setelah terhubung, perubahan langsung tersinkronisasi atau dapat dipicu lewat ikon Kirim ke Database—dan sebaliknya saat menekan ikon Tarik dari Database, foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
+      'Setiap kali Anda menambahkan foto barang lewat form Tambah/Edit Aset, Detail Aset, maupun Input Cepat per Ruangan, aplikasi otomatis mengunggah foto ke folder Google Drive "MAS.T3R - Database Sekolah / Foto_Aset" apabila Apps Script v3.5 (atau Google OAuth) sudah aktif. Jika perangkat sedang offline atau koneksi belum diatur, foto disimpan aman secara lokal dan dihitung pada penghitung real-time "Siap dikirim X foto". Setelah terhubung, perubahan langsung tersinkronisasi atau dapat dipicu lewat ikon Kirim ke Database—dan sebaliknya saat menekan ikon Tarik dari Database, foto aset dari Google Drive otomatis ikut diunduh ke aplikasi.',
   },
   {
     id: 'faq-13',
@@ -821,7 +821,7 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Apakah seluruh aktivitas di aplikasi tercatat, bisa ditarik antar perangkat/komputer, atau dibersihkan?',
     answer:
-      'Ya. Mulai versi Apps Script v3.4, seluruh aktivitas operasional tercatat otomatis di IndexedDB lokal, langsung dikirim ke tab Log_Aktivitas (10 kolom) dengan layar kunci animasi transfer data saat terjadi perubahan, serta dibagikan otomatis jika server lokal sudah terhubung ke database untuk dibuka dari komputer/perangkat berbeda. Anda juga dapat membersihkan seluruh log aktivitas melalui tombol "Bersihkan Log Aktivitas" di menu Pengaturan -> Backup & Restore.',
+      'Ya. Mulai versi Apps Script v3.5, seluruh aktivitas operasional tercatat otomatis di IndexedDB lokal, langsung dikirim ke tab Log_Aktivitas (10 kolom) dengan layar kunci animasi transfer data saat terjadi perubahan, serta dibagikan otomatis jika server lokal sudah terhubung ke database untuk dibuka dari komputer/perangkat berbeda. Anda juga dapat membersihkan seluruh log aktivitas melalui tombol "Bersihkan Log Aktivitas" di menu Pengaturan -> Backup & Restore.',
   },
   {
     id: 'faq-16',
@@ -854,5 +854,13 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Mengapa banner atas Beranda tampil ringkas saat dibuka dan apakah semua grafik juga bisa diminimize?',
     answer:
       'Secara bawaan, Hero Banner Biru Tarakanita dan Banner Total Semua Aset di Beranda diminimize menjadi 1 bilah informasi agar KPI langsung terlihat, dan bisa dibuka kapan saja via tombol "Tampilkan Banner". Selain itu, seluruh grafik Beranda (Ringkasan Kondisi Kesehatan Aset, Proporsi Kondisi Fisik, dan Sebaran Nilai & Jumlah Aset) masing-masing memiliki tombol Minimize/Tampilkan tersendiri serta tombol cepat "Minimize Semua Grafik" / "Tampilkan Semua Grafik" yang statusnya tersimpan otomatis di browser.',
+  },
+  {
+    id: 'faq-20',
+    category: 'Aset, QR & Laporan',
+    question:
+      'Bagaimana cara mengisi, mencari, dan mencetak "Kode Yayasan" di samping Kode Aset otomatis?',
+    answer:
+      'Setiap barang memiliki kolom tambahan "Kode Yayasan (Opsional)" yang dapat diketik manual (misal 012/YYS-TAR/2026) melalui Tambah/Edit Aset, Input Cepat per Ruangan, Edit Massal, maupun Impor/Ekspor Excel. Kode Yayasan juga ikut terindeks saat mencari atau memindai QR, tampil pada Detail Aset, Kartu Servis PDF A4 (kotak QR & tabel data), Label QR satuan maupun hasil Cetak Barcode Tom & Jerry No. 121/A4 (baris "Kd. Yayasan: ..." + data QR beserta filter "Hanya cetak aset yang punya Kode Yayasan" dan tombol "Barcode (N)" dari Edit Massal), Laporan PDF/Excel/Stock Opname, serta tersimpan pada kolom W tab Aset di Google Spreadsheet (Apps Script v3.5).',
   },
 ];

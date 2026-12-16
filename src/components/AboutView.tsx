@@ -30,8 +30,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset, Ekspor & Impor Excel Satu Format (Referensi_Input), Edit Massal & Servis',
-      desc: 'Dilengkapi Filter Kategori Ruangan berjenjang dengan Ruangan, Kategori Aset & Tahun/Nilai, Edit Massal lengkap (termasuk Kategori Aset Baru, lokasi, kondisi, harga & jadwal servis), kompresi otomatis foto kamera HP (mentah s.d. 25 MB -> maks. 5 MB), Ekspor Excel aset langsung dalam format Impor (sheet Referensi_Input + Data Validation dropdown) serta Impor Excel bersih tanpa baris contoh + kompatibel round-trip file Laporan/Database, Deteksi Konflik Penomoran (INV-SKL-IMP), tombol cepat "Catat Servis", Rekap Nama Sama, & Input Cepat 3 tahun.',
+      title: 'Daftar Aset (+ Kode Yayasan), Ekspor/Impor Excel (Referensi_Input), Edit Massal & Servis',
+      desc: 'Dilengkapi kolom opsional "Kode Yayasan" yang dapat diinput manual di samping Kode Aset otomatis (di Tambah/Edit, Input Cepat, Edit Massal, Ekspor/Impor Excel, & pengurutan tabel), Filter Kategori Ruangan, kompresi otomatis foto kamera HP (mentah s.d. 25 MB -> maks. 5 MB), tombol cepat "Catat Servis", Rekap Nama Sama, & interval servis 3 tahun.',
       badgeClass: 'bg-blue-100 text-[#00529B] border-blue-200',
     },
     {
@@ -54,8 +54,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: QrCode,
-      title: 'Pindai QR Kamera/Galeri & Stiker Barcode Tom & Jerry No. 121 / A4',
-      desc: 'Pemindaian stiker QR langsung lewat kamera perangkat maupun unggah gambar galeri dengan deteksi error jelas, serta cetak massal label QR di kertas stiker T&J No. 121 maupun A4 tanpa teks terpotong atau bertumpuk.',
+      title: 'Pindai QR (Kode Aset/Yayasan) & Stiker Barcode Tom & Jerry No. 121 / A4',
+      desc: 'Pemindaian stiker QR (kamera/galeri) mencocokkan Kode Aset maupun Kode Yayasan secara otomatis, serta cetak massal label QR di kertas stiker T&J No. 121 maupun A4 dengan opsi tampilan Kode Yayasan tanpa teks terpotong atau bertumpuk.',
       badgeClass: 'bg-purple-100 text-purple-700 border-purple-200',
     },
     {
@@ -66,14 +66,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: FileSpreadsheet,
-      title: 'Ekspor PDF & Excel Rapi (11 Mode + Pratinjau PDF, Stock Opname, Kartu Servis & Simpan Sheet)',
-      desc: 'Menyediakan 11 mode laporan terpadu (Semua Aset, Rekap Per Kategori, Rekap Ruangan, Rekap Nama Aset, Stock Opname Audit, Aset Rusak, Aset Lama Rp 0, Perawatan + Filter Urgensi, & Riwayat Servis) dengan Filter Ruangan & Preset Tanggal Cepat, Pratinjau PDF A4 langsung di layar, Excel .xlsx berdesain tabel & TTD resmi, Kartu Servis massal, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan), Barcode TTD, serta kirim Email/WA.',
+      title: 'Ekspor PDF & Excel Rapi (11 Mode + Kode Yayasan, Stock Opname, Kartu Servis & Simpan Sheet)',
+      desc: 'Menyediakan 11 mode laporan terpadu (Semua Aset, Rekap Per Kategori, Rekap Ruangan, Rekap Nama Aset, Stock Opname Audit, Aset Rusak, Aset Lama Rp 0, Perawatan + Filter Urgensi, & Riwayat Servis) dengan kolom opsional Kode Yayasan, Filter Ruangan & Preset Tanggal Cepat, Pratinjau PDF A4, Excel .xlsx berdesain tabel & TTD resmi, Kartu Servis massal (incl. Kode Yayasan), "Simpan Rekap ke Tab Sheet", Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {
       icon: Sheet,
-      title: 'Spreadsheet Apps Script v3.4 (Sync Langsung Beranimasi, Server Terpusat & Foto Drive)',
-      desc: 'Sinkronisasi dua arah real-time ke Google Spreadsheet via Apps Script v3.4 lengkap dengan animasi progres transfer saat kirim/tarik data (mendukung database server lokal terpusat lintas perangkat, cek status online/offline tiap 1 menit, auto-push langsung tanpa pengingat, 6 tab inti incl. Log_Aktivitas 10 kolom + bersihkan log, trigger AppSheet, serta simpan & tarik foto Drive Foto_Aset).',
+      title: 'Spreadsheet Apps Script v3.5 (Sync Langsung Beranimasi, Server Terpusat & Foto Drive)',
+      desc: 'Sinkronisasi dua arah real-time ke Google Spreadsheet via Apps Script v3.5 lengkap dengan kolom Kode Yayasan (Aset kolom W & Jadwal_Servis), animasi progres transfer saat kirim/tarik data, database server lokal terpusat lintas perangkat, cek status online/offline tiap 1 menit, auto-push langsung, 6 tab inti incl. Log_Aktivitas 10 kolom + bersihkan log, trigger AppSheet, serta simpan & tarik foto Drive Foto_Aset.',
       badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
     },
   ];
@@ -108,7 +108,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               &ldquo;{APP_TAGLINE}&rdquo;
             </p>
             <p className="text-xs sm:text-sm text-sky-50/90 leading-relaxed">
-              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berjalan di server lokal (port default 8520) maupun subpath publik (<code>http://tarakanita.ddns.net/mast3r/</code>) &amp; PWA / Android APK berikon baru yang ergonomis, dukungan koneksi database server lokal terpusat lintas perangkat, sinkronisasi otomatis langsung pada setiap perubahan, indikator Database Online/Offline tiap 1 menit, layar penguncian beranimasi selama sync, notifikasi otomatis tertutup 5 detik, Filter Lanjutan lipat di Aset &amp; Lokasi, cetak Kartu Servis massal, bersihkan <code>Log_Aktivitas</code>, serta sinkronisasi Apps Script v3.4.
+              {APP_EXPANSION} Aplikasi manajemen inventaris sarana dan prasarana sekolah bernuansa Biru ciri khas Tarakanita dengan bilah menu dan bagian Beranda multi-warna yang jelas di Mode Terang &amp; Gelap, berjalan di server lokal (port default 8520) maupun subpath publik (<code>http://tarakanita.ddns.net/mast3r/</code>) &amp; PWA / Android APK berikon baru yang ergonomis, dukungan kolom manual <code>Kode Yayasan</code> (di form aset, QR/stiker T&amp;J 121, Kartu Servis, 11 mode Laporan, Ekspor/Impor Excel, &amp; Spreadsheet), koneksi database server lokal terpusat lintas perangkat, sinkronisasi otomatis langsung pada setiap perubahan, indikator Database Online/Offline tiap 1 menit, layar penguncian beranimasi selama sync, notifikasi otomatis tertutup 5 detik, Filter Lanjutan lipat di Aset &amp; Lokasi, cetak Kartu Servis massal, bersihkan <code>Log_Aktivitas</code>, serta sinkronisasi Apps Script v3.5.
             </p>
           </div>
         </div>
@@ -129,7 +129,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
               Buku Panduan Pengguna Lengkap ({settings.appName})
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan {USER_GUIDE_SECTIONS.length} bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR, Kartu Servis Massal, Laporan Resmi A4 &amp; Rekam Jejak Aktivitas (<code>Log_Aktivitas</code>) (termasuk database server terpusat lintas perangkat, auto-push langsung beranimasi, cek status DB 1 menit, Filter Lanjutan lipat, short link <code>s.id/...</code>, Checklist Kebersihan A4 + pemilih Bulan 28–31 hari, serta simpan &amp; tarik foto Drive <code>Foto_Aset</code>), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web ({USER_GUIDE_SECTIONS.length + 3} bagian utama), Checklist Mulai Cepat, Matriks Hak Akses RBAC, {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) termasuk Apps Script v3.4, tangkapan layar beranotasi, serta ekspor PDF A4 rapi.
+              Panduan {USER_GUIDE_SECTIONS.length} bab lengkap interaktif dari Halaman Login hingga Pencetakan Stiker QR (termasuk <code>Kode Yayasan</code>), Kartu Servis Massal, 11 Mode Laporan Resmi A4 &amp; Rekam Jejak Aktivitas (<code>Log_Aktivitas</code>) (termasuk database server terpusat lintas perangkat, auto-push langsung beranimasi, cek status DB 1 menit, banner &amp; grafik Beranda dapat diminimize, Filter Lanjutan lipat, short link <code>s.id/...</code>, Checklist Kebersihan A4 + pemilih Bulan 28–31 hari, serta simpan &amp; tarik foto Drive <code>Foto_Aset</code>), dilengkapi Halaman Cover (Hal. 1), Daftar Isi PDF bernomor halaman (Hal. 2) &amp; Daftar Isi interaktif 3-kolom di web ({USER_GUIDE_SECTIONS.length + 3} bagian utama), Checklist Mulai Cepat, Matriks Hak Akses RBAC, {GUIDE_FAQ_ITEMS.length} Tanya Jawab (FAQ) termasuk Apps Script v3.5, tangkapan layar beranotasi, serta ekspor PDF A4 rapi.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-2.5 mt-1">
@@ -232,7 +232,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
             Arsitektur Full 1 Layar, Responsif Web &amp; Handphone (PWA &amp; Google AppSheet)
           </p>
           <p>
-            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone / Android APK, dilengkapi IndexedDB v3 (termasuk store <code>activityLogs</code>), Service Worker cache offline, konfigurasi server terpusat lintas perangkat, proxy server lokal Node/Express untuk WA Gateway HTTPS, status DB 1 menit, animasi transfer data saat sync, &amp; short link (<code>s.id</code> / <code>bit.ly</code>), kompresi foto kamera otomatis, &amp; notifikasi push jadwal perawatan. Seluruh 6 tab inti (termasuk <code>Log_Aktivitas</code> 2 arah), foto aset Google Drive (<code>Foto_Aset</code>), log servis, akun pengguna (mendukung seluruh 4 role RBAC), pengaturan, hingga tab rekap disinkronkan langsung ke Google Spreadsheet / Google AppSheet melalui Apps Script v3.4.
+            {settings.appName} dirancang responsif penuh memenuhi 1 layar browser Web Desktop (tabel lengkap berkontras jelas di Mode Terang &amp; Gelap tanpa terpotong) maupun Handphone / Android APK, dilengkapi IndexedDB v3 (termasuk store <code>activityLogs</code>), Service Worker cache offline, konfigurasi server terpusat lintas perangkat, proxy server lokal Node/Express untuk WA Gateway HTTPS, status DB 1 menit, animasi transfer data saat sync, &amp; short link (<code>s.id</code> / <code>bit.ly</code>), kompresi foto kamera otomatis, &amp; notifikasi push jadwal perawatan. Seluruh 6 tab inti (Aset 23 kolom incl. <code>Kode Yayasan</code> &amp; <code>Log_Aktivitas</code> 2 arah), foto aset Google Drive (<code>Foto_Aset</code>), log servis, akun pengguna (mendukung seluruh 4 role RBAC), pengaturan, hingga tab rekap disinkronkan langsung ke Google Spreadsheet / Google AppSheet melalui Apps Script v3.5.
           </p>
         </div>
       </section>

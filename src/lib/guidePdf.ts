@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Server Terpusat & Short Link s.id), Beranda (Banner Minimized & Status DB 1 Menit), Lokasi (Filter Lanjutan & Checklist 28-31 Hari), Aset (Ekspor & Impor Excel Referensi_Input, Kartu Servis Massal), QR T&J 121, Spreadsheet v3.4, Pejabat TTD, Backup & Log, 11 Mode Laporan (+ Pratinjau PDF & Stock Opname), hingga Bab 13 Log_Aktivitas.',
+      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Server Terpusat & Short Link s.id), Beranda (Banner & Grafik Diminimize), Lokasi (Checklist 28-31 Hari), Aset (Kode Yayasan Opsional, Ekspor/Impor Excel Referensi_Input, Kartu Servis Massal), QR T&J 121, Spreadsheet v3.5, Pejabat TTD, 11 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {
@@ -281,7 +281,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${GUIDE_FAQ_ITEMS.length} FAQ & SOLUSI`,
       title: 'Pemecahan Masalah Lapangan',
-      desc: 'Solusi cepat domain /mast3r/, port 8520, DB terpusat lintas perangkat, animasi kirim data, short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), konflik kode Excel, Checklist 28-31 hari, Drive Foto_Aset, Log_Aktivitas, Apps Script v3.4, & T&J 121.',
+      desc: 'Solusi cepat domain /mast3r/, port 8520, Kode Yayasan (QR/Label/Laporan/DB), minimize banner/grafik Beranda, short link s.id/bit.ly, auto-kompres foto kamera (25MB -> 5MB), Checklist 28-31 hari, Drive Foto_Aset, Log_Aktivitas, Apps Script v3.5, & T&J 121.',
       palette: PDF_ACCENT_PALETTE.amber,
     },
   ];
@@ -345,7 +345,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
   doc.setFontSize(8.0);
   doc.setTextColor(219, 234, 254);
   doc.text(
-    'Web (/mast3r/ & Port 8520) · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.4 · Semua Role RBAC',
+    'Web (/mast3r/ & Port 8520) · PWA Android · Google Drive (Foto_Aset) · Apps Script v3.5 · Semua Role RBAC',
     marginX,
     footerBandY + 23
   );

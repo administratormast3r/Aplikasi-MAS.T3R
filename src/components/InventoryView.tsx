@@ -101,6 +101,7 @@ export type ItemSortBy =
   | 'updated'
   | 'name'
   | 'code'
+  | 'foundationCode'
   | 'room'
   | 'quantity'
   | 'condition'
@@ -133,7 +134,7 @@ interface InventoryViewProps {
     targetItems: InventoryItem[],
     scopeLabel: string
   ) => Promise<void> | void;
-  onOpenBatchQR: () => void;
+  onOpenBatchQR: (selectedItemIds?: string[]) => void;
   onOpenQRScanner?: () => void;
   canDelete?: boolean;
   canBulkEdit?: boolean;
@@ -142,6 +143,7 @@ interface InventoryViewProps {
     updates: {
       locationId?: string;
       category?: string;
+      foundationCode?: string;
       condition?: ItemCondition;
       brandModel?: string;
       unitPrice?: number;
@@ -237,6 +239,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [bulkCondition, setBulkCondition] = useState<string>(UNCHANGED_VALUE);
   const [applyBulkBrand, setApplyBulkBrand] = useState(false);
   const [bulkBrandModel, setBulkBrandModel] = useState('');
+  const [applyBulkFoundationCode, setApplyBulkFoundationCode] = useState(false);
+  const [bulkFoundationCode, setBulkFoundationCode] = useState('');
   const [applyBulkPrice, setApplyBulkPrice] = useState(false);
   const [bulkPriceInput, setBulkPriceInput] = useState('');
   const [bulkIsLegacy, setBulkIsLegacy] = useState(false);
@@ -403,6 +407,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     list.sort((a, b) => {
       if (sortBy === 'name') return dir * a.name.localeCompare(b.name, 'id');
       if (sortBy === 'code') return dir * a.code.localeCompare(b.code, 'id');
+      if (sortBy === 'foundationCode') {
+        return (
+          dir *
+            (a.foundationCode || '').localeCompare(b.foundationCode || '', 'id', {
+              numeric: true,
+            }) || a.name.localeCompare(b.name, 'id')
+        );
+      }
       if (sortBy === 'room') {
         const ra = locationMap.get(a.locationId)?.name ?? 'Tanpa Ruangan';
         const rb = locationMap.get(b.locationId)?.name ?? 'Tanpa Ruangan';
@@ -567,6 +579,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setBulkCondition(UNCHANGED_VALUE);
     setApplyBulkBrand(false);
     setBulkBrandModel('');
+    setApplyBulkFoundationCode(false);
+    setBulkFoundationCode('');
     setApplyBulkPrice(false);
     setBulkPriceInput('');
     setBulkIsLegacy(false);
@@ -629,6 +643,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     Boolean(resolvedBulkCategory) ||
     bulkCondition !== UNCHANGED_VALUE ||
     applyBulkBrand ||
+    applyBulkFoundationCode ||
     applyBulkPrice ||
     applyBulkService;
 
@@ -639,6 +654,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const updates: {
       locationId?: string;
       category?: string;
+      foundationCode?: string;
       condition?: ItemCondition;
       brandModel?: string;
       unitPrice?: number;
@@ -658,6 +674,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
     if (applyBulkBrand) {
       updates.brandModel = bulkBrandModel.trim();
+    }
+    if (applyBulkFoundationCode) {
+      updates.foundationCode = bulkFoundationCode.trim();
     }
     if (applyBulkPrice) {
       updates.isLegacyAsset = bulkIsLegacy;
@@ -908,7 +927,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             )}
             <button
               type="button"
-              onClick={onOpenBatchQR}
+              onClick={() => onOpenBatchQR()}
               className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-[#00529B] hover:bg-blue-50 whitespace-nowrap"
             >
               <Printer className="h-4 w-4 text-[#00529B] shrink-0" />
@@ -1081,6 +1100,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <option value="updated">Urutkan: Terbaru Diubah</option>
               <option value="name">Urutkan: Nama Aset</option>
               <option value="code">Urutkan: Kode Aset</option>
+              <option value="foundationCode">Urutkan: Kode Yayasan</option>
               <option value="room">Urutkan: Lokasi Ruangan</option>
               <option value="quantity">Urutkan: Jumlah Unit</option>
               <option value="condition">Urutkan: Kondisi</option>
@@ -1612,6 +1632,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           <span className="font-mono-tabular font-semibold text-[#00529B]">
                             {item.code}
                           </span>
+                          {item.foundationCode && (
+                            <span className="rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                              YYS: {item.foundationCode}
+                            </span>
+                          )}
                           <span className="text-slate-300">·</span>
                           <span className="font-medium text-slate-600 break-words">
                             {room?.name ?? 'Tanpa Ruangan'}
@@ -1764,6 +1789,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       [
                         { key: 'name', label: 'Aset', align: 'left' },
                         { key: 'code', label: 'Kode', align: 'left' },
+                        { key: 'foundationCode', label: 'Kode Yayasan', align: 'left' },
                         { key: 'room', label: 'Lokasi Ruangan', align: 'left' },
                         { key: 'quantity', label: 'Jml', align: 'right' },
                         { key: 'condition', label: 'Kondisi', align: 'left' },
@@ -1873,6 +1899,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-semibold text-[#00529B] dark:text-blue-300 whitespace-nowrap">
                           {item.code}
+                        </td>
+                        <td className="px-2.5 xl:px-3.5 py-3 align-top font-mono-tabular text-xs font-medium text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                          {item.foundationCode?.trim() || '-'}
                         </td>
                         <td className="px-2.5 xl:px-3.5 py-3 align-top text-slate-700 dark:text-slate-300 min-w-[115px]">
                           <p className="font-medium text-slate-900 dark:text-slate-100 leading-snug break-words">
@@ -2201,6 +2230,39 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               />
             </div>
 
+            <div>
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={applyBulkFoundationCode}
+                  onChange={(e) => setApplyBulkFoundationCode(e.target.checked)}
+                  disabled={applyingBulk}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                />
+                <Tag className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Ubah Kode Yayasan</span>
+              </label>
+              <input
+                type="text"
+                value={bulkFoundationCode}
+                onChange={(e) => {
+                  setBulkFoundationCode(e.target.value);
+                  if (!applyBulkFoundationCode) setApplyBulkFoundationCode(true);
+                }}
+                disabled={applyingBulk}
+                placeholder={
+                  applyBulkFoundationCode
+                    ? 'Kosongkan untuk hapus atau isi kode yayasan'
+                    : 'Centang untuk ubah kode yayasan'
+                }
+                className={`min-h-[42px] w-full rounded-xl border px-3 text-xs font-mono-tabular font-semibold focus:border-[#00529B] focus:outline-none ${
+                  applyBulkFoundationCode
+                    ? 'border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400'
+                }`}
+              />
+            </div>
+
             {/* Bulk Edit Harga Satuan */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -2325,6 +2387,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:pt-5">
+              <button
+                type="button"
+                disabled={applyingBulk}
+                onClick={() => onOpenBatchQR(Array.from(selectedIds))}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 dark:!border-blue-800/70 dark:!bg-blue-950/65 px-3 text-xs font-bold text-[#00529B] dark:!text-blue-200 hover:bg-blue-100 dark:hover:!bg-blue-900/65 disabled:opacity-50 whitespace-nowrap"
+                title="Cetak stiker barcode (termasuk Kode Yayasan) untuk aset yang dicentang"
+              >
+                <QrCode className="h-4 w-4 shrink-0" />
+                <span>Barcode ({selectedIds.size})</span>
+              </button>
               {onPrintBulkMaintenanceCards && (
                 <button
                   type="button"

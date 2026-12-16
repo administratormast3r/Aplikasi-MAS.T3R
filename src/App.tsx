@@ -165,6 +165,7 @@ import { getRolePermissions, ROLE_META } from './lib/roles';
 interface QRModalState {
   title: string;
   code: string;
+  foundationCode?: string;
   subtitle: string;
   typeLabel: 'Aset' | 'Ruangan';
 }
@@ -540,6 +541,7 @@ export default function App() {
     open: boolean;
     scope: LabelTargetScope;
     roomId: string;
+    selectedItemIds?: string[];
   }>({ open: false, scope: 'items', roomId: 'ALL' });
   const [checklistModalState, setChecklistModalState] = useState<{
     open: boolean;
@@ -2795,6 +2797,7 @@ export default function App() {
     updates: {
       locationId?: string;
       category?: string;
+      foundationCode?: string;
       condition?: InventoryItem['condition'];
       brandModel?: string;
       unitPrice?: number;
@@ -2818,6 +2821,10 @@ export default function App() {
             updates.locationId !== undefined ? updates.locationId : item.locationId,
           category:
             updates.category !== undefined ? updates.category : item.category,
+          foundationCode:
+            updates.foundationCode !== undefined
+              ? updates.foundationCode
+              : item.foundationCode,
           condition:
             updates.condition !== undefined ? updates.condition : item.condition,
           brandModel:
@@ -4121,7 +4128,7 @@ export default function App() {
       );
     } else if (data.photoPullUnsupported) {
       showToast(
-        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v3.4 (Kelola deployment -> Versi baru).',
+        'Data tabel berhasil ditarik, namun foto Drive belum ikut terunduh karena Apps Script perlu diperbarui ke v3.5 (Kelola deployment -> Versi baru).',
         'info'
       );
     } else {
@@ -4980,7 +4987,7 @@ export default function App() {
         )}
 
         {/* Desktop Left Sidebar + Main Wrapper */}
-        <div className={`lg:flex lg:min-h-screen ${batchQrState.open ? 'no-print' : ''}`}>
+        <div className={`lg:flex lg:min-h-screen ${batchQrState.open || qrModal ? 'no-print' : ''}`}>
           <aside
             aria-label="Menu samping"
             className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white shadow-xl lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:shadow-none lg:translate-x-0 transition-[transform,width,opacity] duration-200 ease-out no-print ${
@@ -5876,17 +5883,19 @@ export default function App() {
                     setQrModal({
                       title: item.name,
                       code: item.code,
+                      foundationCode: item.foundationCode,
                       subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
                       typeLabel: 'Aset',
                     });
                   }}
                   onPrintMaintenanceCard={handlePrintMaintenanceCard}
                   onPrintBulkMaintenanceCards={handlePrintBulkMaintenanceCards}
-                  onOpenBatchQR={() =>
+                  onOpenBatchQR={(selectedItemIds) =>
                     setBatchQrState({
                       open: true,
                       scope: 'items',
                       roomId: roomFilterId,
+                      selectedItemIds,
                     })
                   }
                   canDelete={perms.canDeleteAssets}
@@ -6284,6 +6293,7 @@ export default function App() {
             setQrModal({
               title: item.name,
               code: item.code,
+              foundationCode: item.foundationCode,
               subtitle: `${room?.name ?? 'Tanpa Ruangan'} · ${item.quantity} ${item.unit}`,
               typeLabel: 'Aset',
             });
@@ -6324,6 +6334,7 @@ export default function App() {
           onClose={() => setQrModal(null)}
           title={qrModal?.title ?? ''}
           code={qrModal?.code ?? ''}
+          foundationCode={qrModal?.foundationCode}
           subtitle={qrModal?.subtitle ?? ''}
           schoolName={settings.schoolName}
           typeLabel={qrModal?.typeLabel ?? 'Aset'}
@@ -6336,7 +6347,13 @@ export default function App() {
           locations={locations}
           onFoundItem={(item) => {
             setDetailItem(item);
-            showToast(`Aset ditemukan: ${item.name} (${item.code})`);
+            showToast(
+              `Aset ditemukan: ${item.name} (${item.code}${
+                item.foundationCode?.trim()
+                  ? ` · Kd. Yayasan: ${item.foundationCode.trim()}`
+                  : ''
+              })`
+            );
           }}
           onFoundRoom={(room) => {
             setGlobalSearchQuery('');
@@ -6352,9 +6369,16 @@ export default function App() {
 
         <BatchQRPrintModal
           isOpen={batchQrState.open}
-          onClose={() => setBatchQrState((prev) => ({ ...prev, open: false }))}
+          onClose={() =>
+            setBatchQrState((prev) => ({
+              ...prev,
+              open: false,
+              selectedItemIds: undefined,
+            }))
+          }
           initialScope={batchQrState.scope}
           initialRoomFilterId={batchQrState.roomId}
+          initialSelectedItemIds={batchQrState.selectedItemIds}
           items={items}
           locations={locations}
           settings={settings}

@@ -84,6 +84,7 @@ export interface ReportSignatorySettings {
 export type ItemReportColumnKey =
   | 'no'
   | 'code'
+  | 'foundationCode'
   | 'name'
   | 'brandModel'
   | 'category'
@@ -155,6 +156,7 @@ export interface LocationRoom {
 export interface InventoryItem {
   id: string;
   code: string;
+  foundationCode?: string;
   name: string;
   brandModel: string;
   category: ItemCategory;

@@ -28,6 +28,7 @@ interface BatchQRPrintModalProps {
   onClose: () => void;
   initialScope?: LabelTargetScope;
   initialRoomFilterId?: string;
+  initialSelectedItemIds?: string[];
   items: InventoryItem[];
   locations: LocationRoom[];
   settings: AppSettings;
@@ -38,15 +39,22 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
   onClose,
   initialScope = 'items',
   initialRoomFilterId = 'ALL',
+  initialSelectedItemIds,
   items,
   locations,
   settings,
 }) => {
   const [scope, setScope] = useState<LabelTargetScope>(initialScope);
   const [roomFilterId, setRoomFilterId] = useState<string>(initialRoomFilterId);
+  const [selectedIdsFilter, setSelectedIdsFilter] = useState<string[]>(
+    initialSelectedItemIds ?? []
+  );
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [onlyWithFoundationCode, setOnlyWithFoundationCode] = useState<boolean>(false);
   const [paperFormat, setPaperFormat] = useState<LabelPaperFormat>('tj121');
   const [startSlot, setStartSlot] = useState<number>(1);
   const [multiplyByQty, setMultiplyByQty] = useState<boolean>(false);
+  const [showFoundationCode, setShowFoundationCode] = useState<boolean>(true);
   const [showCutBorder, setShowCutBorder] = useState<boolean>(false);
   const [activeSheetIdx, setActiveSheetIdx] = useState<number>(0);
 
@@ -60,17 +68,55 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
     if (!isOpen) return;
     setScope(initialScope);
     setRoomFilterId(initialRoomFilterId);
+    setSelectedIdsFilter(initialSelectedItemIds ?? []);
+    setSearchQuery('');
+    setOnlyWithFoundationCode(false);
+    setShowFoundationCode(true);
     setActiveSheetIdx(0);
     setFeedback(null);
     setErrorMsg(null);
-  }, [isOpen, initialScope, initialRoomFilterId]);
+  }, [isOpen, initialScope, initialRoomFilterId, initialSelectedItemIds]);
+
+  const selectedItemIdSet = useMemo(
+    () => (selectedIdsFilter.length > 0 ? new Set(selectedIdsFilter) : undefined),
+    [selectedIdsFilter]
+  );
 
   const labelEntries = useMemo(() => {
     return buildLabelEntries(scope, items, locations, {
       roomFilterId,
+      selectedItemIds: selectedItemIdSet,
       multiplyByQuantity: multiplyByQty,
+      includeFoundationCode: showFoundationCode,
+      onlyWithFoundationCode,
+      searchQuery,
     });
-  }, [scope, items, locations, roomFilterId, multiplyByQty]);
+  }, [
+    scope,
+    items,
+    locations,
+    roomFilterId,
+    selectedItemIdSet,
+    multiplyByQty,
+    showFoundationCode,
+    onlyWithFoundationCode,
+    searchQuery,
+  ]);
+
+  const foundationStats = useMemo(() => {
+    const assetEntries = labelEntries.filter((e) => e.typeLabel === 'Aset');
+    const withFoundation = assetEntries.filter((e) => Boolean(e.foundationCode?.trim())).length;
+    const totalRoomItemsWithFoundation = items.filter((it) => {
+      if (roomFilterId !== 'ALL' && it.locationId !== roomFilterId) return false;
+      if (selectedItemIdSet && !selectedItemIdSet.has(it.id)) return false;
+      return Boolean(it.foundationCode?.trim());
+    }).length;
+    return {
+      totalAssetsInEntries: assetEntries.length,
+      withFoundationInEntries: withFoundation,
+      totalAvailableWithFoundation: totalRoomItemsWithFoundation,
+    };
+  }, [labelEntries, items, roomFilterId, selectedItemIdSet]);
 
   const sheets = useMemo(
     () => paginateLabelsForSheets(labelEntries, startSlot),
@@ -86,7 +132,6 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
     let cancelled = false;
     setRenderingPreview(true);
 
-    // Always draw faint guide border in preview? Let user see exact output, or keep subtle CSS border on preview image
     renderSheetToPngDataUrl(
       currentSheetSlots,
       { schoolName: settings.schoolName || settings.appName },
@@ -220,6 +265,25 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
               <p className="text-xs font-bold text-slate-800">
                 1. Pilih Data Barcode yang Akan Diunduh/Dicetak
               </p>
+
+              {selectedIdsFilter.length > 0 && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-[#003B73]">
+                  <span>
+                    Menampilkan {selectedIdsFilter.length} aset terpilih dari daftar.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedIdsFilter([]);
+                      setActiveSheetIdx(0);
+                    }}
+                    className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-[#00529B] border border-blue-200 hover:bg-blue-100"
+                  >
+                    Tampilkan Semua
+                  </button>
+                </div>
+              )}
+
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
@@ -246,40 +310,102 @@ export const BatchQRPrintModal: React.FC<BatchQRPrintModalProps> = ({
                 ))}
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Filter Ruangan (Opsional)
-                </label>
-                <select
-                  value={roomFilterId}
-                  onChange={(e) => {
-                    setRoomFilterId(e.target.value);
-                    setActiveSheetIdx(0);
-                  }}
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
-                >
-                  <option value="ALL">Semua Ruangan ({sortedLocations.length})</option>
-                  {sortedLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name} ({loc.code})
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Filter Ruangan (Opsional)
+                  </label>
+                  <select
+                    value={roomFilterId}
+                    onChange={(e) => {
+                      setRoomFilterId(e.target.value);
+                      setActiveSheetIdx(0);
+                    }}
+                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Ruangan ({sortedLocations.length})</option>
+                    {sortedLocations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name} ({loc.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Cari Nama / Kode Aset / Yayasan
+                  </label>
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setActiveSheetIdx(0);
+                    }}
+                    placeholder="Ketik nama, kode aset, atau kode yayasan..."
+                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  />
+                </div>
               </div>
 
               {(scope === 'items' || scope === 'both') && (
-                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={multiplyByQty}
-                    onChange={(e) => {
-                      setMultiplyByQty(e.target.checked);
-                      setActiveSheetIdx(0);
-                    }}
-                    className="h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-[#00529B]"
-                  />
-                  <span>Cetak label sejumlah unit aset (maks. 50 label/aset)</span>
-                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={multiplyByQty}
+                      onChange={(e) => {
+                        setMultiplyByQty(e.target.checked);
+                        setActiveSheetIdx(0);
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 text-[#00529B] focus:ring-[#00529B]"
+                    />
+                    <span>Cetak label sejumlah unit aset (maks. 50 label/aset)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showFoundationCode}
+                      onChange={(e) => {
+                        setShowFoundationCode(e.target.checked);
+                        setActiveSheetIdx(0);
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                    />
+                    <span>Sertakan Kode Yayasan pada label &amp; data QR (jika terisi)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={onlyWithFoundationCode}
+                      onChange={(e) => {
+                        setOnlyWithFoundationCode(e.target.checked);
+                        setActiveSheetIdx(0);
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                    />
+                    <span>
+                      Hanya cetak aset yang punya Kode Yayasan ({foundationStats.totalAvailableWithFoundation})
+                    </span>
+                  </label>
+
+                  {showFoundationCode && (
+                    <p
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
+                        foundationStats.withFoundationInEntries > 0
+                          ? 'bg-indigo-50 text-indigo-800 border border-indigo-200/80'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                      }`}
+                    >
+                      {foundationStats.withFoundationInEntries > 0
+                        ? `${foundationStats.withFoundationInEntries} dari ${foundationStats.totalAssetsInEntries} label aset menampilkan baris "Kd. Yayasan: ..." & menyematkannya ke QR.`
+                        : 'Belum ada aset pada filter saat ini yang diisi Kode Yayasan. Isi Kode Yayasan di menu Aset agar otomatis ikut tercetak pada label.'}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 

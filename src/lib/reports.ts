@@ -52,6 +52,7 @@ export interface ColumnDefinition<K extends string> {
 export const ITEM_REPORT_COLUMNS: ColumnDefinition<ItemReportColumnKey>[] = [
   { key: 'no', label: 'No', align: 'left' },
   { key: 'code', label: 'Kode Aset', shortLabel: 'Kode', align: 'left' },
+  { key: 'foundationCode', label: 'Kode Yayasan', shortLabel: 'Kd. Yayasan', align: 'left' },
   { key: 'name', label: 'Nama Barang', shortLabel: 'Nama Barang', align: 'left' },
   { key: 'brandModel', label: 'Merek / Tipe', shortLabel: 'Merek', align: 'left' },
   { key: 'category', label: 'Kategori', align: 'left' },
@@ -85,21 +86,21 @@ export const ROOM_SUMMARY_COLUMNS: ColumnDefinition<RoomSummaryColumnKey>[] = [
 
 export function getDefaultItemColumns(mode: ReportMode): ItemReportColumnKey[] {
   if (mode === 'by-room') {
-    return ['no', 'code', 'name', 'brandModel', 'category', 'quantity', 'condition', 'totalValue'];
+    return ['no', 'code', 'foundationCode', 'name', 'brandModel', 'category', 'quantity', 'condition', 'totalValue'];
   }
   if (mode === 'by-date-range') {
-    return ['no', 'createdDate', 'acquiredDate', 'code', 'name', 'brandModel', 'room', 'quantity', 'condition'];
+    return ['no', 'createdDate', 'acquiredDate', 'code', 'foundationCode', 'name', 'brandModel', 'room', 'quantity', 'condition'];
   }
   if (mode === 'maintenance') {
-    return ['no', 'code', 'name', 'brandModel', 'room', 'condition', 'nextMaintenance', 'maintenanceStatus'];
+    return ['no', 'code', 'foundationCode', 'name', 'brandModel', 'room', 'condition', 'nextMaintenance', 'maintenanceStatus'];
   }
   if (mode === 'damaged-items') {
-    return ['no', 'code', 'name', 'brandModel', 'room', 'quantity', 'condition', 'totalValue', 'notes'];
+    return ['no', 'code', 'foundationCode', 'name', 'brandModel', 'room', 'quantity', 'condition', 'totalValue', 'notes'];
   }
   if (mode === 'legacy-assets') {
-    return ['no', 'code', 'name', 'brandModel', 'category', 'room', 'quantity', 'condition', 'notes'];
+    return ['no', 'code', 'foundationCode', 'name', 'brandModel', 'category', 'room', 'quantity', 'condition', 'notes'];
   }
-  return ['no', 'code', 'name', 'brandModel', 'category', 'room', 'quantity', 'condition', 'totalValue'];
+  return ['no', 'code', 'foundationCode', 'name', 'brandModel', 'category', 'room', 'quantity', 'condition', 'totalValue'];
 }
 
 export const DEFAULT_ROOM_SUMMARY_COLUMNS: RoomSummaryColumnKey[] = [
@@ -731,6 +732,8 @@ export function getItemCellText(
       return forPdf ? String(index + 1) : index + 1;
     case 'code':
       return item.code;
+    case 'foundationCode':
+      return item.foundationCode?.trim() || '-';
     case 'name':
       return item.name;
     case 'brandModel':
@@ -1496,7 +1499,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       margin: { left: marginX, right: marginX, bottom: isSinglePage ? 17 : 16 },
     });
   } else if (ctx.mode === 'stock-opname') {
-    const headers = ['No', 'Kode Aset', 'Nama & Merek Aset', 'Ruangan', 'Tercatat', 'Kondisi Sistem', 'Fisik Nyata', 'Status Cek', 'Catatan Audit'];
+    const headers = ['No', 'Kode Aset', 'Kd. Yayasan', 'Nama & Merek Aset', 'Ruangan', 'Tercatat', 'Kondisi Sistem', 'Fisik Nyata', 'Status Cek', 'Catatan Audit'];
     const dataRows = meta.filteredItems.map((item, index) => {
       const room = locationMap.get(item.locationId);
       const labelName = item.brandModel?.trim()
@@ -1505,6 +1508,7 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       return [
         String(index + 1),
         sanitizePdfText(item.code),
+        sanitizePdfText(item.foundationCode?.trim() || '-'),
         sanitizePdfText(labelName),
         sanitizePdfText(room ? room.name : '-'),
         sanitizePdfText(`${item.quantity} ${item.unit}`),
@@ -1528,10 +1532,10 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
             ],
           ];
 
-    const footerRow = ['', 'TOTAL', `${meta.filteredItems.length} entri aset`, '', `${totalQtyAll} unit`, '', '', '', ''];
+    const footerRow = ['', 'TOTAL', '', `${meta.filteredItems.length} entri aset`, '', `${totalQtyAll} unit`, '', '', '', ''];
 
-    const defaultFontSize = 7.0;
-    const defaultCellPadding = 1.8;
+    const defaultFontSize = 6.8;
+    const defaultCellPadding = 1.6;
     const baseTableConfig = {
       head: [headers],
       body,
@@ -1552,11 +1556,11 @@ export async function buildReportPDFDoc(ctx: ReportContext): Promise<{
       },
       alternateRowStyles: { fillColor: [248, 250, 252] as [number, number, number] },
       columnStyles: {
-        0: { halign: 'center' as const, cellWidth: 8 },
-        4: { halign: 'right' as const },
-        6: { halign: 'center' as const, cellWidth: 16 },
-        7: { cellWidth: 32 },
-        8: { cellWidth: 26 },
+        0: { halign: 'center' as const, cellWidth: 7 },
+        5: { halign: 'right' as const },
+        7: { halign: 'center' as const, cellWidth: 15 },
+        8: { cellWidth: 30 },
+        9: { cellWidth: 24 },
       },
     };
 
@@ -2180,6 +2184,7 @@ export async function exportReportToExcel(ctx: ReportContext): Promise<string> {
   let totalRowValues: (string | number)[] | null = null;
   let rightCols: number[] = [];
   let currencyCols: number[] = [];
+  let textCols: number[] = [];
   let centerCols: number[] = [1];
 
   if (ctx.mode === 'room-summary') {
@@ -2270,8 +2275,9 @@ export async function exportReportToExcel(ctx: ReportContext): Promise<string> {
       totalRowValues = ['', 'TOTAL', sumEntries, '', sumUnits, sumGood, sumCare, sumBroken, sumVal, sumVal > 0 ? '100%' : '0%'];
     }
   } else if (ctx.mode === 'stock-opname') {
-    headers = ['No', 'Kode Aset', 'Nama Aset', 'Merek / Tipe', 'Ruangan', 'Jumlah Sistem', 'Satuan', 'Kondisi Sistem', 'Jumlah Fisik Nyata', 'Status Cek (Sesuai/Selisih)', 'Catatan Verifikasi'];
-    rightCols = [6, 9];
+    headers = ['No', 'Kode Aset', 'Kode Yayasan', 'Nama Aset', 'Merek / Tipe', 'Ruangan', 'Jumlah Sistem', 'Satuan', 'Kondisi Sistem', 'Jumlah Fisik Nyata', 'Status Cek (Sesuai/Selisih)', 'Catatan Verifikasi'];
+    rightCols = [7, 10];
+    textCols = [2, 3];
     let sumUnits = 0;
     meta.filteredItems.forEach((item, idx) => {
       const room = locationMap.get(item.locationId);
@@ -2279,6 +2285,7 @@ export async function exportReportToExcel(ctx: ReportContext): Promise<string> {
       dataRows.push([
         idx + 1,
         item.code,
+        item.foundationCode?.trim() || '-',
         item.name,
         item.brandModel?.trim() || '-',
         room?.name ?? '-',
@@ -2291,7 +2298,7 @@ export async function exportReportToExcel(ctx: ReportContext): Promise<string> {
       ]);
     });
     if (meta.filteredItems.length > 0) {
-      totalRowValues = ['', 'TOTAL', `${meta.filteredItems.length} Entri Aset`, '', '', sumUnits, 'Unit', '', '', '', ''];
+      totalRowValues = ['', 'TOTAL', '', `${meta.filteredItems.length} Entri Aset`, '', '', sumUnits, 'Unit', '', '', '', ''];
     }
   } else if (ctx.mode === 'by-item-name') {
     const records = getItemNameSummaryRecords(meta.filteredItems);
@@ -2371,6 +2378,7 @@ export async function exportReportToExcel(ctx: ReportContext): Promise<string> {
     activeCols.forEach((k, idx) => {
       if (colDefMap.get(k)?.align === 'right') rightCols.push(idx + 1);
       if (k === 'unitPrice' || k === 'totalValue') currencyCols.push(idx + 1);
+      if (k === 'code' || k === 'foundationCode') textCols.push(idx + 1);
     });
 
     meta.filteredItems.forEach((item, index) => {
@@ -2463,6 +2471,8 @@ export async function exportReportToExcel(ctx: ReportContext): Promise<string> {
       };
       if (currencyCols.includes(c) && typeof cell.value === 'number') {
         cell.numFmt = '#,##0';
+      } else if (textCols.includes(c)) {
+        cell.numFmt = '@';
       }
     }
   }
@@ -2634,7 +2644,7 @@ export function buildQuickRecapSheetRows(ctx: ReportContext): {
     rows.push([]);
     rows.push(['RINGKASAN', `${records.length} Kategori`, `${sumUnits} Total Unit`, 'Total Nilai:', sumVal]);
   } else if (ctx.mode === 'stock-opname') {
-    rows.push(['No', 'Kode Aset', 'Nama Aset', 'Merek / Tipe', 'Ruangan', 'Jumlah Sistem', 'Satuan', 'Kondisi Sistem', 'Jumlah Fisik', 'Status Verifikasi', 'Catatan']);
+    rows.push(['No', 'Kode Aset', 'Kode Yayasan', 'Nama Aset', 'Merek / Tipe', 'Ruangan', 'Jumlah Sistem', 'Satuan', 'Kondisi Sistem', 'Jumlah Fisik', 'Status Verifikasi', 'Catatan']);
     let sumUnits = 0;
     meta.filteredItems.forEach((item, idx) => {
       const room = locationMap.get(item.locationId);
@@ -2642,6 +2652,7 @@ export function buildQuickRecapSheetRows(ctx: ReportContext): {
       rows.push([
         idx + 1,
         item.code,
+        item.foundationCode?.trim() || '-',
         item.name,
         item.brandModel?.trim() || '-',
         room?.name ?? '-',

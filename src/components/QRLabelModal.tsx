@@ -8,6 +8,7 @@ interface QRLabelModalProps {
   onClose: () => void;
   title: string;
   code: string;
+  foundationCode?: string;
   subtitle: string;
   schoolName: string;
   typeLabel: 'Aset' | 'Ruangan';
@@ -18,17 +19,20 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
   onClose,
   title,
   code,
+  foundationCode,
   subtitle,
   schoolName,
   typeLabel,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const cleanFoundationCode = foundationCode?.trim() || '';
 
   useEffect(() => {
     if (!isOpen) return;
     const payload = JSON.stringify({
       jenis: typeLabel,
       kode: code,
+      ...(cleanFoundationCode ? { kodeYayasan: cleanFoundationCode } : {}),
       nama: title,
       sekolah: schoolName,
     });
@@ -42,7 +46,7 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
     })
       .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(''));
-  }, [isOpen, code, title, schoolName, typeLabel]);
+  }, [isOpen, code, cleanFoundationCode, title, schoolName, typeLabel]);
 
   if (!isOpen) return null;
 
@@ -74,11 +78,33 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
 
       ctx.fillStyle = '#475569';
       ctx.font = 'bold 16px sans-serif';
-      ctx.fillText(`LABEL ${typeLabel.toUpperCase()} INVENTARIS`, 290, 122);
+      ctx.fillText(
+        `LABEL ${typeLabel.toUpperCase()} INVENTARIS`,
+        290,
+        cleanFoundationCode ? 114 : 122
+      );
 
       ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 28px monospace';
-      ctx.fillText(code, 290, 166);
+      ctx.font = cleanFoundationCode ? 'bold 26px monospace' : 'bold 28px monospace';
+      ctx.fillText(code, 290, cleanFoundationCode ? 150 : 166);
+
+      if (cleanFoundationCode) {
+        const yysText = `Kd. Yayasan: ${cleanFoundationCode}`;
+        const maxYysW = canvas.width - 290 - 28;
+        let fontSize = 17;
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        while (fontSize > 13 && ctx.measureText(yysText).width > maxYysW) {
+          fontSize -= 1;
+          ctx.font = `bold ${fontSize}px sans-serif`;
+        }
+        let fittedYys = yysText;
+        while (fittedYys.length > 6 && ctx.measureText(`${fittedYys}…`).width > maxYysW) {
+          fittedYys = fittedYys.slice(0, -1);
+        }
+        if (fittedYys.length < yysText.length) fittedYys = `${fittedYys}…`;
+        ctx.fillStyle = '#3730a3';
+        ctx.fillText(fittedYys, 290, 180);
+      }
 
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 22px sans-serif';
@@ -92,9 +118,11 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
           line2 = (line2 + ' ' + word).trim();
         }
       }
-      ctx.fillText(line1, 290, 214);
+      const titleY1 = cleanFoundationCode ? 216 : 214;
+      const titleY2 = cleanFoundationCode ? 246 : 244;
+      ctx.fillText(line1, 290, titleY1);
       if (line2) {
-        ctx.fillText(line2.slice(0, 26), 290, 244);
+        ctx.fillText(line2.slice(0, 26), 290, titleY2);
       }
 
       ctx.fillStyle = '#64748b';
@@ -109,15 +137,15 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4 print:static print:inset-auto print:block print:bg-transparent print:backdrop-blur-none print:p-0"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-xl"
+        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-xl print:max-w-none print:rounded-none print:p-2 print:shadow-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
-        <div className="flex items-center justify-between gap-4">
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden no-print" />
+        <div className="flex items-center justify-between gap-4 no-print">
           <h3 className="text-lg font-bold text-slate-900">Label QR {typeLabel}</h3>
           <button
             type="button"
@@ -129,11 +157,11 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
           </button>
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="mt-4 print:mt-0 overflow-hidden rounded-2xl border border-slate-200 bg-white print:max-w-md print:border-slate-300">
           <div className="bg-[#00529B] px-4 py-2.5 text-sm font-semibold text-white truncate">
             {schoolName}
           </div>
-          <div className="flex flex-col sm:flex-row items-center gap-4 p-4">
+          <div className="flex flex-col sm:flex-row print:flex-row items-center gap-4 p-4">
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
@@ -145,13 +173,18 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
                 Membuat QR...
               </div>
             )}
-            <div className="min-w-0 text-center sm:text-left">
+            <div className="min-w-0 text-center sm:text-left print:text-left">
               <p className="text-xs font-medium text-slate-500">
                 Label {typeLabel}
               </p>
               <p className="mt-1 font-mono-tabular text-base font-bold text-slate-900">
                 {code}
               </p>
+              {cleanFoundationCode && (
+                <p className="mt-0.5 font-mono-tabular text-xs font-semibold text-indigo-700 break-all">
+                  Kd. Yayasan: {cleanFoundationCode}
+                </p>
+              )}
               <p className="mt-1 text-sm font-semibold text-slate-800 line-clamp-2">
                 {title}
               </p>
@@ -162,7 +195,7 @@ export const QRLabelModal: React.FC<QRLabelModalProps> = ({
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-2 gap-3 no-print">
           <button
             type="button"
             onClick={() => window.print()}

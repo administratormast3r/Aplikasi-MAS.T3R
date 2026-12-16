@@ -393,6 +393,7 @@ export function buildRoomSheetNames(
 
 const PER_ROOM_IMPORT_HEADER = [
   'Kode Aset (Opsional)',
+  'Kode Yayasan (Opsional)',
   'Nama Aset (Wajib)',
   'Merek / Tipe',
   'Kategori',
@@ -405,10 +406,11 @@ const PER_ROOM_IMPORT_HEADER = [
   'Interval Servis (Hari)',
   'Catatan',
 ];
-const PER_ROOM_IMPORT_WIDTHS = [22, 30, 22, 22, 10, 13, 19, 20, 18, 27, 21, 36];
+const PER_ROOM_IMPORT_WIDTHS = [22, 22, 30, 22, 22, 10, 13, 19, 20, 18, 27, 21, 36];
 
 const COMBINED_IMPORT_HEADER = [
   'Kode Aset (Opsional)',
+  'Kode Yayasan (Opsional)',
   'Nama Aset (Wajib)',
   'Merek / Tipe',
   'Kategori',
@@ -422,7 +424,7 @@ const COMBINED_IMPORT_HEADER = [
   'Interval Servis (Hari)',
   'Catatan',
 ];
-const COMBINED_IMPORT_WIDTHS = [22, 30, 22, 22, 28, 10, 13, 19, 20, 18, 27, 21, 36];
+const COMBINED_IMPORT_WIDTHS = [22, 22, 30, 22, 22, 28, 10, 13, 19, 20, 18, 27, 21, 36];
 
 function mergeUniqueStrings(baseList: string[], extraList: string[]): string[] {
   const seen = new Set<string>();
@@ -549,6 +551,7 @@ function buildPerRoomWorksheet(
   sheetItems.forEach((item) => {
     wsRoom.addRow([
       item.code,
+      item.foundationCode || '',
       item.name,
       item.brandModel || '',
       item.category,
@@ -571,17 +574,17 @@ function buildPerRoomWorksheet(
   formatInputGridRows(wsRoom, PER_ROOM_IMPORT_HEADER.length, {
     startRow: 2,
     endRow: gridEndRow,
-    textCols: [1, 10],
-    integerCols: [5, 9, 11],
-    rightAlignCols: [5, 9, 11],
-    centerAlignCols: [8],
+    textCols: [1, 2, 11],
+    integerCols: [6, 10, 12],
+    rightAlignCols: [6, 10, 12],
+    centerAlignCols: [9],
   });
 
-  applyListValidation(wsRoom, `D2:D${valEndRow}`, `'Referensi_Input'!$F$2:$F$${bounds.catEndRow}`, 'Kategori Aset');
-  applyListValidation(wsRoom, `F2:F${valEndRow}`, `'Referensi_Input'!$G$2:$G$${bounds.unitEndRow}`, 'Satuan Aset');
-  applyListValidation(wsRoom, `G2:G${valEndRow}`, `'Referensi_Input'!$H$2:$H$${bounds.condEndRow}`, 'Kondisi Aset');
-  applyListValidation(wsRoom, `H2:H${valEndRow}`, `'Referensi_Input'!$I$2:$I$${bounds.legacyEndRow}`, 'Status Aset Lama');
-  applyListValidation(wsRoom, `K2:K${valEndRow}`, `'Referensi_Input'!$J$2:$J$${bounds.intervalEndRow}`, 'Interval Servis');
+  applyListValidation(wsRoom, `E2:E${valEndRow}`, `'Referensi_Input'!$F$2:$F$${bounds.catEndRow}`, 'Kategori Aset');
+  applyListValidation(wsRoom, `G2:G${valEndRow}`, `'Referensi_Input'!$G$2:$G$${bounds.unitEndRow}`, 'Satuan Aset');
+  applyListValidation(wsRoom, `H2:H${valEndRow}`, `'Referensi_Input'!$H$2:$H$${bounds.condEndRow}`, 'Kondisi Aset');
+  applyListValidation(wsRoom, `I2:I${valEndRow}`, `'Referensi_Input'!$I$2:$I$${bounds.legacyEndRow}`, 'Status Aset Lama');
+  applyListValidation(wsRoom, `L2:L${valEndRow}`, `'Referensi_Input'!$J$2:$J$${bounds.intervalEndRow}`, 'Interval Servis');
 }
 
 function buildCombinedImportWorksheet(
@@ -606,6 +609,7 @@ function buildCombinedImportWorksheet(
     const roomLabel = room ? `${room.name} (${room.code})` : '';
     wsCombined.addRow([
       item.code,
+      item.foundationCode || '',
       item.name,
       item.brandModel || '',
       item.category,
@@ -629,20 +633,20 @@ function buildCombinedImportWorksheet(
   formatInputGridRows(wsCombined, COMBINED_IMPORT_HEADER.length, {
     startRow: 2,
     endRow: gridEndRow,
-    textCols: [1, 11],
-    integerCols: [6, 10, 12],
-    rightAlignCols: [6, 10, 12],
-    centerAlignCols: [9],
+    textCols: [1, 2, 12],
+    integerCols: [7, 11, 13],
+    rightAlignCols: [7, 11, 13],
+    centerAlignCols: [10],
   });
 
-  applyListValidation(wsCombined, `D2:D${valEndRow}`, `'Referensi_Input'!$F$2:$F$${bounds.catEndRow}`, 'Kategori Aset');
+  applyListValidation(wsCombined, `E2:E${valEndRow}`, `'Referensi_Input'!$F$2:$F$${bounds.catEndRow}`, 'Kategori Aset');
   if (bounds.hasRooms) {
-    applyListValidation(wsCombined, `E2:E${valEndRow}`, `'Referensi_Input'!$D$2:$D$${bounds.roomEndRow}`, 'Pilih Ruangan');
+    applyListValidation(wsCombined, `F2:F${valEndRow}`, `'Referensi_Input'!$D$2:$D$${bounds.roomEndRow}`, 'Pilih Ruangan');
   }
-  applyListValidation(wsCombined, `G2:G${valEndRow}`, `'Referensi_Input'!$G$2:$G$${bounds.unitEndRow}`, 'Satuan Aset');
-  applyListValidation(wsCombined, `H2:H${valEndRow}`, `'Referensi_Input'!$H$2:$H$${bounds.condEndRow}`, 'Kondisi Aset');
-  applyListValidation(wsCombined, `I2:I${valEndRow}`, `'Referensi_Input'!$I$2:$I$${bounds.legacyEndRow}`, 'Status Aset Lama');
-  applyListValidation(wsCombined, `L2:L${valEndRow}`, `'Referensi_Input'!$J$2:$J$${bounds.intervalEndRow}`, 'Interval Servis');
+  applyListValidation(wsCombined, `H2:H${valEndRow}`, `'Referensi_Input'!$G$2:$G$${bounds.unitEndRow}`, 'Satuan Aset');
+  applyListValidation(wsCombined, `I2:I${valEndRow}`, `'Referensi_Input'!$H$2:$H$${bounds.condEndRow}`, 'Kondisi Aset');
+  applyListValidation(wsCombined, `J2:J${valEndRow}`, `'Referensi_Input'!$I$2:$I$${bounds.legacyEndRow}`, 'Status Aset Lama');
+  applyListValidation(wsCombined, `M2:M${valEndRow}`, `'Referensi_Input'!$J$2:$J$${bounds.intervalEndRow}`, 'Interval Servis');
 }
 
 export async function downloadItemImportTemplate(
@@ -1009,7 +1013,15 @@ export async function parseItemsFromExcelFile(
       return -1;
     };
 
-    const colCode = findCol(['kode aset', 'kode barang', 'kode']);
+    const colCode = findCol(['kode aset', 'kode barang', 'kode'], ['yayasan']);
+    const colFoundationCode = findCol([
+      'kode yayasan',
+      'kode inv yayasan',
+      'kode inventaris yayasan',
+      'kode barang yayasan',
+      'no inventaris yayasan',
+      'foundation code',
+    ]);
     const colName = findCol(['nama aset', 'nama barang', 'nama item', 'nama']);
     const colBrand = findCol(['merek', 'tipe', 'merk', 'brand']);
     const colCat = findCol(['kategori']);
@@ -1112,6 +1124,9 @@ export async function parseItemsFromExcelFile(
       const brandModel = brandModelRaw === '-' ? '' : brandModelRaw;
       const rawExplicitCode =
         colCode !== -1 ? String(row[colCode] ?? '').trim().toUpperCase() : '';
+      const rawFoundationCode =
+        colFoundationCode !== -1 ? String(row[colFoundationCode] ?? '').trim() : '';
+      const foundationCode = rawFoundationCode === '-' ? '' : rawFoundationCode;
 
       if (!options.allowDuplicates) {
         // Deduplication check: same room + item name + brand already in active database
@@ -1236,6 +1251,7 @@ export async function parseItemsFromExcelFile(
       items.push({
         id: generateId('itm'),
         code: resolvedCode,
+        foundationCode,
         name,
         brandModel,
         category,
@@ -1588,7 +1604,7 @@ export function exportDatabaseSpreadsheetExcel(payload: {
 
   const wsItems = XLSX.utils.aoa_to_sheet(itemRows);
   for (let r = 1; r < itemRows.length; r++) {
-    for (const c of [1, 9, 12, 13]) {
+    for (const c of [1, 9, 12, 13, 22]) {
       const addr = XLSX.utils.encode_cell({ r, c });
       wsItems[addr] = { t: 's', v: String(itemRows[r]?.[c] ?? ''), z: '@' };
     }
@@ -1616,6 +1632,7 @@ export function exportDatabaseSpreadsheetExcel(payload: {
     { wch: 24 },
     { wch: 14 },
     { wch: 24 },
+    { wch: 22 },
   ];
 
   const wsRooms = XLSX.utils.aoa_to_sheet(roomRows);
@@ -1720,13 +1737,14 @@ export function exportDatabaseSpreadsheetExcel(payload: {
 
   const wsServiceSchedule = XLSX.utils.aoa_to_sheet(serviceScheduleRows);
   for (let r = 1; r < serviceScheduleRows.length; r++) {
-    for (const c of [0, 6, 7]) {
+    for (const c of [0, 1, 7, 8]) {
       const addr = XLSX.utils.encode_cell({ r, c });
       wsServiceSchedule[addr] = { t: 's', v: String(serviceScheduleRows[r]?.[c] ?? ''), z: '@' };
     }
   }
   wsServiceSchedule['!cols'] = [
     { wch: 16 },
+    { wch: 20 },
     { wch: 26 },
     { wch: 18 },
     { wch: 24 },
@@ -1783,7 +1801,7 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
 
   // Pre-format kolom Kode, Tanggal, & Nomor WhatsApp sebagai Teks ('@') agar nol di depan & ISO date terjaga
   for (let r = 1; r <= 200; r++) {
-    for (const c of [1, 9, 12, 13]) {
+    for (const c of [1, 9, 12, 13, 22]) {
       wsItems[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' };
     }
     wsRooms[XLSX.utils.encode_cell({ r, c: 1 })] = { t: 's', v: '', z: '@' };
@@ -1798,7 +1816,7 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
     range.e.r = Math.max(range.e.r, 200);
     ws['!ref'] = XLSX.utils.encode_range(range);
   };
-  extendRef(wsItems, 'A1:V1');
+  extendRef(wsItems, 'A1:W1');
   extendRef(wsRooms, 'A1:I1');
   extendRef(wsLogs, 'A1:I1');
   extendRef(wsUsers, 'A1:I1');
@@ -1809,7 +1827,7 @@ export function downloadDatabaseSpreadsheetTemplateExcel(settings: AppSettings):
     { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 16 },
     { wch: 15 }, { wch: 18 }, { wch: 16 }, { wch: 18 }, { wch: 26 },
     { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 22 }, { wch: 24 },
-    { wch: 14 }, { wch: 24 },
+    { wch: 14 }, { wch: 24 }, { wch: 22 },
   ];
   wsRooms['!cols'] = [
     { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 14 },

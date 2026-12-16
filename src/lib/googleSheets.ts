@@ -320,13 +320,14 @@ export async function writeDatabaseToSheet(
     addTextRange(TAB_NAMES.USERS, userRows.length, 0, 9); // Seluruh kolom Pengguna sebagai teks biasa
     addTextRange(TAB_NAMES.ROOMS, roomRows.length, 1, 2); // Kode Ruangan
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 1, 2); // Kode Aset
+    addTextRange(TAB_NAMES.ITEMS, itemRows.length, 22, 23); // Kode Yayasan
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 9, 10); // Tanggal Perolehan
     addTextRange(TAB_NAMES.ITEMS, itemRows.length, 12, 14); // Servis Terakhir & Jadwal Berikutnya
     addTextRange(TAB_NAMES.LOGS, logRows.length, 2, 3); // Tanggal Servis
     addTextRange(TAB_NAMES.ACTIVITIES, activityRows.length, 0, 2); // ID & Waktu Aktivitas
     addTextRange(TAB_NAMES.ACTIVITIES, activityRows.length, 8, 9); // ID Target Aktivitas
-    addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 0, 1); // Kode Aset
-    addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 6, 8); // Tanggal Servis
+    addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 0, 2); // Kode Aset & Kode Yayasan
+    addTextRange(SUMMARY_TAB_NAMES.SERVICE_SCHEDULE, serviceScheduleRows.length, 7, 9); // Tanggal Servis
 
     if (textFormatRequests.length > 0) {
       await fetchJsonWithAuth(
@@ -423,7 +424,7 @@ export async function readDatabaseFromSheet(
 
   const rangesToRead: string[] = [];
   if (roomsTab) rangesToRead.push(`'${roomsTab}'!A1:J5000`);
-  if (itemsTab) rangesToRead.push(`'${itemsTab}'!A1:V5000`);
+  if (itemsTab) rangesToRead.push(`'${itemsTab}'!A1:Z5000`);
   if (logsTab) rangesToRead.push(`'${logsTab}'!A1:I5000`);
   if (settingsTab) rangesToRead.push(`'${settingsTab}'!A1:B100`);
   if (usersTab) rangesToRead.push(`'${usersTab}'!A1:I1000`);

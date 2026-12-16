@@ -85,15 +85,15 @@ export const QUICK_START_CHECKLIST: QuickStartItem[] = [
     stepNo: 5,
     title: 'Daftarkan Lokasi Ruangan lalu Input atau Impor Aset (Auto-Prefix Konflik & Foto Kamera Auto-Kompres)',
     description:
-      'Tambahkan ruangan secara manual atau lewat Impor Excel template 6-tab (jika ada kode bentrok dengan database lokal, sistem otomatis memberi prefix baru misal R-IMP / INV-SKL-IMP). Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 per ruangan, ruangan terpilih via Edit Massal, maupun seluruh ruangan sekaligus sesuai jumlah hari pada bulan pilihan (28/29/30/31 hari). Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto kamera/galeri yang otomatis dikompresi ke batas akhir 5 MB lalu dikirim ke Google Drive), atau Impor Excel massal.',
+      'Tambahkan ruangan secara manual atau lewat Impor Excel template 6-tab (jika ada kode bentrok dengan database lokal, sistem otomatis memberi prefix baru misal R-IMP / INV-SKL-IMP). Anda juga dapat langsung mengunduh Form Checklist Kebersihan Ruangan A4 per ruangan, ruangan terpilih via Edit Massal, maupun seluruh ruangan sekaligus sesuai jumlah hari pada bulan pilihan (28/29/30/31 hari). Setelah ruangan tersedia, input aset menggunakan "+ Tambah Aset", "Input Cepat" (multi-item per ruangan sekaligus dengan foto kamera/galeri yang otomatis dikompresi ke batas akhir 5 MB lalu dikirim ke Google Drive), atau Impor Excel massal dengan pemilih cakupan ruangan, template bersih tanpa baris contoh, sheet Referensi_Input ber-Data Validation dropdown, serta pemilih Ruangan Tujuan saat upload.',
     menuPath: 'Lokasi & Aset',
   },
   {
     id: 'qs-6',
     stepNo: 6,
-    title: 'Cetak Stiker Barcode QR (T&J 121), Checklist Kebersihan Bulanan & Pantau Riwayat Aktivitas',
+    title: 'Cetak Stiker Barcode QR (T&J 121), Checklist Kebersihan Bulanan & 11 Mode Laporan Resmi',
     description:
-      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Cetak Form Checklist Kebersihan A4 (satuan atau massal) dengan memilih Bulan & Tahun agar kolom tanggal otomatis menyesuaikan 28/29/30/31 hari, uji pemindaian lewat "Pindai QR", cetak laporan PDF A4 pertama Anda, dan tinjau Riwayat Aktivitas Aplikasi (Log_Aktivitas) di menu Backup & Restore.',
+      'Cetak label barcode QR pada kertas stiker Tom & Jerry No. 121 atau A4 untuk ditempel di tiap ruangan dan perangkat. Cetak Form Checklist Kebersihan A4 (satuan atau massal) dengan memilih Bulan & Tahun agar kolom tanggal otomatis menyesuaikan 28/29/30/31 hari, uji pemindaian lewat "Pindai QR", tinjau Pratinjau PDF atau unduh 11 mode laporan PDF A4 / Excel bergaya resmi pertama Anda (termasuk Rekap Kategori & Lembar Stock Opname), dan tinjau Riwayat Aktivitas Aplikasi (Log_Aktivitas) di menu Backup & Restore.',
     menuPath: 'Aset / Lokasi / Laporan / Pengaturan -> Backup & Restore',
   },
 ];
@@ -246,19 +246,19 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Bilah atas menampilkan nama sekolah (klik untuk kembali ke Beranda), indikator status "Database Online / Database Offline" (diperbarui otomatis setiap 1 menit), tombol ikon cepat "Kirim ke Database" & "Tarik dari Database" bagi Admin/WKS, ikon Lonceng Notifikasi Servis, tombol Tema Terang/Gelap, ikon Pengaturan cepat, dan ikon Profil Pengguna. Setiap perubahan data di seluruh 4 role langsung dikirim otomatis ke database tanpa banner pengingat tertunda; saat proses kirim atau tarik berlangsung, layar menampilkan penguncian penuh dengan animasi transfer data (cincin berdenyut, alur perangkat ke database, dan bilah progres berjalan) hingga selesai, dan seluruh notifikasi hasil proses menutup otomatis dalam 5 detik. Di handphone, bilah bawah menampilkan 5 tombol ergonomis (Beranda, Aset, Lokasi, Laporan, Menu) dilengkapi konfirmasi tombol Kembali & Keluar Akun.',
       },
       {
-        title: 'Hero Biru Tarakanita, Banner Total Aset & 4 KPI Multi-Warna',
+        title: 'Banner Beranda Ringkas (Minimize Default), Tombol Tampilkan/Minimize & 4 KPI Multi-Warna',
         description:
-          'Bagian atas Beranda menampilkan Hero Banner Biru ciri khas Tarakanita, Banner Total Semua Aset bernuansa Sky/Cyan, 4 kartu KPI dengan aksen warna berbeda (Total Nilai Aset Indigo, Aset Kategori Rusak Rose, Jadwal Perawatan Amber, Lokasi & Ruangan Teal), serta kartu Ringkasan Kondisi Kesehatan Aset bernuansa Emerald.',
+          'Agar data operasional dan KPI langsung terlihat tanpa perlu menggulir layar, Hero Banner Biru Tarakanita dan Banner Total Semua Aset di bagian atas Beranda otomatis ditampilkan dalam mode ringkas (minimized) berupa 1 bilah ringkasan berisi nama sekolah, peran, total unit/jenis aset, ruangan terisi, serta tombol cepat "Semua Aset" dan "Ruangan". Klik "Tampilkan Banner" kapan saja untuk membuka kedua banner penuh secara lengkap (dan tekan "Minimize Banner" untuk melipatnya kembali). Di bawahnya tampil 4 kartu KPI dengan aksen warna berbeda (Total Nilai Aset Indigo, Aset Kategori Rusak Rose, Jadwal Perawatan Amber, Lokasi & Ruangan Teal), serta kartu Ringkasan Kondisi Kesehatan Aset bernuansa Emerald.',
       },
       {
-        title: 'Daftar Jadwal Servis, Ringkasan Ruangan & Pemantauan Jadwal Perawatan',
+        title: 'Daftar Jadwal Servis, Ringkasan Ruangan, Pemantauan Perawatan & Minimize Grafik',
         description:
-          'Setiap blok lanjutan di Beranda dibedakan dengan aksen warna lembut yang kontras di Mode Terang & Gelap: Grafik Proporsi Kondisi Fisik (Violet), Sebaran Nilai & Jumlah Aset (Biru Tarakanita), Jadwal Servis / Aset Rusak (Amber/Rose) lengkap dengan tab filter "Semua Terjadwal", "Mendesak", dan "Terjadwal Aman", Ringkasan Aset per Ruangan (Teal), serta tabel Pemantauan Jadwal Perawatan (Indigo).',
+          'Setiap blok lanjutan di Beranda dibedakan dengan aksen warna lembut yang kontras di Mode Terang & Gelap: Ringkasan Kondisi Kesehatan Aset (Emerald), Grafik Proporsi Kondisi Fisik (Violet), Sebaran Nilai & Jumlah Aset (Biru Tarakanita), Jadwal Servis / Aset Rusak (Amber/Rose) lengkap dengan tab filter "Semua Terjadwal", "Mendesak", dan "Terjadwal Aman", Ringkasan Aset per Ruangan (Teal), serta tabel Pemantauan Jadwal Perawatan (Indigo). Seluruh grafik di Beranda (Kesehatan Aset, Proporsi Kondisi Fisik, maupun Sebaran Nilai & Jumlah Aset) dilengkapi tombol Minimize/Tampilkan masing-masing maupun tombol serentak "Minimize Semua Grafik" / "Tampilkan Semua Grafik" yang tersimpan di browser.',
       },
       {
         title: 'Grafik Sebaran Nilai & Jumlah Aset (Kategori / Ruangan / Nama Barang)',
         description:
-          'Kartu "Sebaran Nilai & Jumlah Aset" memungkinkan Anda beralih pengelompokan (Kategori / Ruangan / Nama Barang yang sama) dan satuan tampilan (Nilai Rupiah / Jumlah Unit Fisik). Label ditampilkan utuh tanpa terpotong sehingga memudahkan analisis aset bernilai atau berjumlah tertinggi.',
+          'Kartu "Sebaran Nilai & Jumlah Aset" memungkinkan Anda beralih pengelompokan (Kategori / Ruangan / Nama Barang yang sama) dan satuan tampilan (Nilai Rupiah / Jumlah Unit Fisik), serta dapat diminimize kapan saja bila hanya ingin fokus pada KPI dan tabel operasional. Label ditampilkan utuh tanpa terpotong sehingga memudahkan analisis aset bernilai atau berjumlah tertinggi.',
       },
       {
         title: 'Panel Laci Notifikasi Perawatan & "Tandai Selesai Servis" 1-Klik',
@@ -345,14 +345,14 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
           'Beralihlah antara tab "Daftar Entri" dan "Jumlah per Nama Sama" (atau klik tombol "Rekap Nama Aset"). Mode rekap otomatis mengelompokkan barang bernama sama lintas ruangan, menghitung jumlah entri, daftar ruangan penyebarannya, total unit fisik, rincian kondisi (Baik/Perawatan/Rusak), dan total nilai aset—lengkap dengan sakelar cakupan (Sesuai Filter / Semua Aset) dan tombol "Lihat Entri".',
       },
       {
-        title: 'Tombol Aksi Rata Kanan, Cetak Kartu Servis Massal & Filter Lanjutan Lipat',
+        title: 'Tombol Aksi Rata Kanan, Ekspor Excel (Format Impor), Kartu Servis Massal & Filter Lanjutan Lipat',
         description:
-          'Seluruh tombol aksi halaman Aset (Rekap Nama Aset, Edit Massal, Cetak Barcode, Kartu Servis, Input Cepat Ruang, Catat Servis, dan Tambah Aset) tersusun berbaris rapi di sebelah kanan. Tersedia fitur Cetak Kartu Servis PDF A4 massal (lewat tombol "Kartu Servis" di header maupun tombol "Kartu Servis (N)" pada bilah Edit Massal untuk aset terpilih) dengan pewarnaan tombol yang disesuaikan lembut agar tetap nyaman di Mode Terang maupun Mode Gelap. Saring data dengan dropdown ruangan urut numerik dan bagian "Filter Lanjutan" (Tanggal Perolehan, Nilai Aset, Kondisi, Status Perawatan) yang dapat dilipat/minimize, sementara bilah pencarian nama/kode aset/ruangan diletakkan tepat di atas tabel aset.',
+          'Seluruh tombol aksi halaman Aset (Rekap Nama Aset, Edit Massal, Cetak Barcode, Kartu Servis, Ekspor Excel, Input Cepat Ruang, Catat Servis, dan Tambah Aset) tersusun berbaris rapi di sebelah kanan. Tombol "Ekspor Excel" mengunduh data aset langsung ke dalam format template impor (.xlsx) lengkap dengan sheet "Referensi_Input" dan dropdown validasi (dapat dipilih Semua Aset atau Sesuai Filter Tabel, lalu disusun Per Ruangan, Ruangan Terpilih, atau 1 Sheet Gabungan "Import_Aset"). Tersedia pula cetak Kartu Servis PDF A4 massal, dropdown ruangan urut numerik, bagian "Filter Lanjutan" lipat/minimize, serta bilah pencarian di atas tabel.',
       },
       {
-        title: 'Impor Batch Excel (.xlsx) dengan Deteksi Konflik Penomoran & Prefix Baru Otomatis',
+        title: 'Impor Batch Excel (.xlsx) & Round-Trip dari Ekspor Aset / Laporan / Database',
         description:
-          'Pada "+ Tambah Aset -> tab Impor Excel", sistem mengenali format harga Rupiah Indonesia ("Rp 1.500.000,-"), memprioritaskan kolom "Ruangan" (mendukung Ruangan Cadangan otomatis), dan kini dilengkapi Deteksi Konflik Penomoran Otomatis: jika kode aset yang diimpor dari Excel sudah terpakai di database lokal (misal INV-SKL-0001), sistem otomatis menetapkan prefix baru yang aman (misal INV-SKL-IMP-0001, INV-SKL-IMP2-0001), menampilkannya di banner ringkasan & lencana "Prefix Baru" pada pratinjau sebelum disimpan.',
+          'Pada "+ Tambah Aset -> tab Impor Excel", tersedia dua tahap rapi: (1) Unduh Format Excel — pilih cakupan ruangan (Semua Ruangan 1 sheet/ruangan, Hanya 1 Ruangan Tertentu, Pilih Beberapa Ruangan, atau 1 Sheet Gabungan "Import_Aset"). File Excel bersih tanpa baris contoh dummy, dilengkapi sheet "Referensi_Input" dan Excel Data Validation dropdown di kolom terkait; (2) Upload File Excel — Anda dapat mengunggah kembali file dari Unduh Format, file hasil tombol "Ekspor Excel" di Daftar Aset, file Excel dari menu Laporan (otomatis melewati baris TOTAL & blok TTD serta mengenali jumlah "N Unit" & tanggal Indonesia), maupun memilih "Ruangan Tujuan Upload". Sistem juga menjalankan Deteksi Konflik Penomoran Otomatis (INV-SKL-IMP) bila ada kode duplikat.',
       },
     ],
     tips: [
@@ -624,30 +624,30 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
   {
     id: 'laporan',
     chapter: 'Bab 12',
-    title: '9 Mode Laporan Resmi A4 PDF, Checklist Bulanan (28–31 Hari), Simpan ke Sheet, Email & WA',
+    title: '11 Mode Laporan Resmi A4 PDF, Pratinjau PDF, Excel Rapi, Kartu Servis Massal, Email & WA',
     summary:
-      'Mencetak 9 mode laporan terpadu dalam grid 3x3 (Normal multi-halaman atau 1 Lembar Siap Bingkai anti-tumpuk), tombol ekspor rata kanan, Form Checklist Kebersihan A4 per jenis ruang + pemilih Bulan dinamis (28–31 hari), menyimpan rekap ke tab Rekap_Laporan Spreadsheet via Apps Script v3.4 / OAuth, serta mengirim laporan via Email & WhatsApp.',
+      'Mencetak 11 mode laporan terpadu (termasuk Rekap Per Kategori Aset & Lembar Stock Opname Audit) dengan filter ruangan lintas mode, preset rentang tanggal cepat, filter urgensi perawatan, Pratinjau PDF A4 langsung di layar, Kartu Servis Massal, Form Checklist Kebersihan A4 (28–31 hari), Excel (.xlsx) bergaya tabel & TTD resmi, simpan ke Rekap_Laporan, serta kirim Email & WhatsApp.',
     accentColor: 'violet',
     steps: [
       {
-        title: 'Pilih Salah Satu dari 9 Mode Laporan Terpadu (Grid 3×3) & Tombol Ekspor Rata Kanan',
+        title: 'Pilih Salah Satu dari 11 Mode Laporan Terpadu & Tombol Ekspor Rata Kanan',
         description:
-          'Di menu "Laporan", seluruh tombol aksi ekspor cepat ("Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" untuk cetak 1 ruangan, ruangan terpilih, maupun semua ruangan sekaligus dengan pemilih Bulan otomatis 28/29/30/31 hari) tersusun berbaris rapi di sebelah kanan judul. Tersedia 9 mode laporan: (1) Laporan Per Ruangan (dropdown urut nomor ruangan), (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori, (4) Laporan Per Tanggal Input / Perolehan, (5) Rekap Jumlah Berdasarkan Nama Aset, (6) Laporan Perawatan Rutin, (7) Riwayat & Biaya Servis, (8) Aset Rusak & Perlu Perbaikan, serta (9) Daftar Aset Lama (Rp 0).',
+          'Di menu "Laporan", seluruh tombol aksi ekspor cepat ("Kartu Servis Massal", "Cetak Rekap Per Ruangan", "Cetak Barcode (T&J 121)", dan "Checklist Kebersihan A4" untuk cetak 1 ruangan, ruangan terpilih, maupun semua ruangan sekaligus dengan pemilih Bulan otomatis 28–31 hari) tersusun berbaris rapi di sebelah kanan judul. Tersedia 11 mode laporan: (1) Laporan Per Ruangan (dropdown urut nomor ruangan), (2) Rekap Per Ruangan, (3) Semua Aset & Per Kategori, (4) Rekap Per Kategori Aset, (5) Laporan Per Tanggal Input / Perolehan, (6) Rekap Jumlah Berdasarkan Nama Aset, (7) Lembar Stock Opname Audit (kolom Fisik Ada, Selisih, Kondisi Aktual, & Paraf petugas untuk cek fisik lapangan), (8) Laporan Perawatan Rutin, (9) Riwayat & Biaya Servis, (10) Aset Rusak & Perlu Perbaikan, serta (11) Daftar Aset Lama (Rp 0).',
       },
       {
-        title: 'Atur Pilihan Kolom Laporan (Preset Ringkas / Standar / Semua Kolom)',
+        title: 'Filter Ruangan Lintas Mode, Preset Rentang Tanggal Cepat & Filter Urgensi Perawatan',
         description:
-          'Sesuaikan kolom tabel yang ingin ditampilkan pada pratinjau dan PDF/Excel—seperti Kode, Nama Barang, Merek/Tipe (terpisah rapi), Ruangan, Jumlah, Kondisi, Harga Satuan, Total Nilai, hingga Jadwal Servis. Gunakan preset cepat "Ringkas Portrait", "Standar", atau "Semua Kolom" agar lebar kolom ideal di kertas A4.',
+          'Selain mode Laporan Per Ruangan, mode lintas ruangan (Semua Aset, Tanggal, Stock Opname, Perawatan Rutin, Riwayat Servis, Aset Rusak, dan Aset Lama) kini dilengkapi pemilih filter Ruangan ("Semua Ruangan" atau 1 ruangan tertentu). Pada mode Per Tanggal & Riwayat Servis tersedia tombol preset rentang tanggal cepat (Hari Ini, 7 Hari, 30 Hari, Bulan Ini, Tahun Ini), dan pada mode Perawatan Rutin tersedia filter status urgensi (Semua Terjadwal, Overdue, Due Soon, atau Aman).',
       },
       {
-        title: 'Pilih Format PDF A4 Portrait: "Cetak Normal" vs "Buat 1 Lembar (Siap Bingkai)"',
+        title: 'Atur Pilihan Kolom, Format A4 Portrait (Normal / 1 Lembar) & Pratinjau PDF di Layar',
         description:
-          'Pilih "Cetak Normal (Multi-Halaman)" untuk daftar panjang dengan nomor halaman otomatis, atau pilih "Buat 1 Lembar (Siap Bingkai & Pajang)" untuk memadatkan daftar inventaris ruangan ke dalam 1 lembar A4 utuh yang cocok dibingkai/ditempel di pintu ruang kelas atau laboratorium. Tinggi kop surat, tabel, baris ringkasan, dan blok 3 tanda tangan dihitung dinamis agar bersih tanpa teks bertumpuk.',
+          'Sesuaikan kolom tabel yang ingin ditampilkan melalui preset "Ringkas Portrait", "Standar", atau "Semua Kolom", lalu pilih "Cetak Normal (Multi-Halaman)" atau "Buat 1 Lembar (Siap Bingkai & Pajang)". Sebelum mengunduh, klik tombol "Pratinjau PDF" untuk memeriksa langsung hasil render dokumen A4 di jendela pratinjau aplikasi lengkap dengan tombol Unduh PDF dari pratinjau.',
       },
       {
-        title: 'Unduh PDF, Unduh Excel & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
+        title: 'Unduh PDF, Unduh Excel Bergaya Resmi (.xlsx) & Simpan Rekap ke Tab Sheet ("Rekap_Laporan")',
         description:
-          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)", atau "Simpan Rekap ke Tab Sheet" (tersedia bila Apps Script v3.4 maupun Google OAuth aktif untuk menulis langsung ringkasan laporan ke tab Rekap_Laporan di Google Spreadsheet). Aplikasi memverifikasi langsung konfirmasi penulisan dari Apps Script serta menampilkan nama Spreadsheet tujuan dan tombol "Buka Google Sheet" yang langsung membuka tab Rekap_Laporan (#gid). Seluruh notifikasi berhasil maupun gagal menutup otomatis setelah 5 detik.',
+          'Tekan "Unduh PDF", "Unduh Excel (.xlsx)" (kini dibuat dengan ExcelJS lengkap dengan kop sekolah, judul laporan, header biru Tarakanita #00529B, baris zebra, format Rupiah #,##0, baris TOTAL disorot, dan blok tanda tangan 3 pejabat), atau "Simpan Rekap ke Tab Sheet" (menulis ringkasan laporan ke tab Rekap_Laporan Spreadsheet via Apps Script v3.4 / Google OAuth disertai tautan langsung #gid).',
       },
       {
         title: 'Kirim Laporan Langsung ke Email (Lampiran PDF) & WhatsApp (wa.me / Gateway HTTPS)',
@@ -657,7 +657,7 @@ export const USER_GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       'Buku Panduan Pengguna ini juga dapat diunduh sebagai PDF A4 lengkap melalui tombol "Unduh Buku Panduan Lengkap (PDF)"—berisi Halaman Cover sampul penuh di halaman 1, Daftar Isi bernomor halaman otomatis tanpa ruang kosong di halaman 2, lalu Bagian A (Mulai Cepat), Bagian B (Matriks RBAC), Bab 1–13 bergambar, dan Bagian C (FAQ) mulai halaman 3.',
-      'Untuk menempel daftar inventaris di dinding tiap ruang kelas/lab, gunakan Mode 1 (Laporan Per Ruangan) dengan opsi "Buat 1 Lembar (Siap Bingkai)" lalu pilih preset kolom "Ringkas Portrait".',
+      'Untuk menempel daftar inventaris di dinding tiap ruang kelas/lab, gunakan Mode 1 (Laporan Per Ruangan) dengan opsi "Buat 1 Lembar (Siap Bingkai)", dan gunakan Mode 7 (Lembar Stock Opname Audit) saat melakukan sensus fisik barang per semester/tahun.',
     ],
   },
   {
@@ -733,15 +733,15 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
     question:
       'Bagaimana cara menginput barang inventaris lama sekolah yang tidak diketahui harganya?',
     answer:
-      'Pada form Tambah/Edit Aset maupun Edit Massal, centang opsi "Barang Lama / Aset Lama". Harga satuan otomatis diset ke Rp 0 dan item tersebut akan ikut terhitung dalam indikator "Aset Lama" di Beranda serta dapat dicetak terpisah pada Laporan Mode 9 (Daftar Aset Lama Rp 0).',
+      'Pada form Tambah/Edit Aset maupun Edit Massal, centang opsi "Barang Lama / Aset Lama". Harga satuan otomatis diset ke Rp 0 dan item tersebut akan ikut terhitung dalam indikator "Aset Lama" di Beranda serta dapat dicetak terpisah pada Laporan Mode Daftar Aset Lama (Rp 0).',
   },
   {
     id: 'faq-5',
     category: 'Aset & Impor Excel',
     question:
-      'Bagaimana jika kode aset/ruangan di file Excel bentrok dengan database lokal, atau saat mengunggah ulang setelah data dihapus?',
+      'Apakah hasil Ekspor Excel aset sudah sesuai dengan format impor yang ada dan bisa langsung diimpor kembali?',
     answer:
-      'Saat Impor Batch Excel maupun Restore mode Gabung (Merge), aplikasi otomatis menjalankan Deteksi Konflik Penomoran: bila kode yang diimpor sudah terpakai di database lokal, sistem langsung memberikan prefix baru yang aman (misal INV-SKL-IMP-0001 atau R-IMP-0001) dan menampilkannya jelas di pratinjau tanpa menolak impor. Sementara itu, cek duplikat nama barang/ruangan hanya membandingkan terhadap data aktif sehingga aman mengunggah ulang file pasca penghapusan (atau centang "Abaikan cek duplikat").',
+      'Ya. Tombol "Ekspor Excel" di halaman Daftar Aset langsung menghasilkan file .xlsx dengan struktur kolom, sheet "Referensi_Input", dan Data Validation dropdown yang persis sama dengan format di "+ Tambah Aset -> Impor Excel" (Per Ruangan, Ruangan Terpilih, atau 1 Sheet Gabungan "Import_Aset"). Selain itu, fitur Impor Excel kini juga mendukung impor balik (round-trip) dari file Excel menu Laporan maupun Kelola Database secara otomatis tanpa mengimpor baris TOTAL atau tanda tangan.',
   },
   {
     id: 'faq-6',
@@ -838,5 +838,21 @@ export const GUIDE_FAQ_ITEMS: GuideFaqItem[] = [
       'Bagaimana cara mengakses MAS.T3R melalui domain sekolah (/mast3r/) maupun server lokal (port 8520)?',
     answer:
       'MAS.T3R mendukung akses langsung di server lokal http://localhost:8520 (maupun http://localhost:8520/mast3r/) serta di balik reverse proxy subpath publik http://tarakanita.ddns.net/mast3r/. Seluruh aset antarmuka, ikon PWA, Service Worker, dan rute API otomatis menyesuaikan jalur dasar (/mast3r/ atau /) sehingga short link maupun WA Gateway tetap berfungsi normal di kedua alamat tersebut.',
+  },
+  {
+    id: 'faq-18',
+    category: 'Laporan & Ekspor',
+    question:
+      'Apa saja mode laporan terbaru di menu Laporan dan bagaimana cara melihat pratinjau PDF sebelum mengunduh?',
+    answer:
+      'Menu Laporan kini menyediakan 11 mode laporan terpadu, termasuk 2 mode baru: "Rekap Per Kategori Aset" (total entri, unit, kondisi, & nilai per kategori) dan "Lembar Stock Opname Audit" (PDF/Excel lengkap dengan kolom kosong Fisik Ada, Selisih, Kondisi Aktual, & Paraf untuk sensus fisik di lapangan). Anda juga dapat menyaring ruangan pada mode lintas ruangan, memakai preset rentang tanggal cepat, menekan "Pratinjau PDF" untuk mengecek tampilan A4 langsung di layar sebelum mengunduh, serta mencetak "Kartu Servis Massal" langsung dari header Laporan.',
+  },
+  {
+    id: 'faq-19',
+    category: 'Beranda & Tampilan',
+    question:
+      'Mengapa banner atas Beranda tampil ringkas saat dibuka dan apakah semua grafik juga bisa diminimize?',
+    answer:
+      'Secara bawaan, Hero Banner Biru Tarakanita dan Banner Total Semua Aset di Beranda diminimize menjadi 1 bilah informasi agar KPI langsung terlihat, dan bisa dibuka kapan saja via tombol "Tampilkan Banner". Selain itu, seluruh grafik Beranda (Ringkasan Kondisi Kesehatan Aset, Proporsi Kondisi Fisik, dan Sebaran Nilai & Jumlah Aset) masing-masing memiliki tombol Minimize/Tampilkan tersendiri serta tombol cepat "Minimize Semua Grafik" / "Tampilkan Semua Grafik" yang statusnya tersimpan otomatis di browser.',
   },
 ];

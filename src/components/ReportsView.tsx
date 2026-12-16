@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Columns3,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -12,6 +13,7 @@ import {
   FileText,
   Frame,
   KeyRound,
+  Layers,
   Mail,
   MessageSquare,
   Printer,
@@ -20,6 +22,7 @@ import {
   Sheet,
   SlidersHorizontal,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
 import { resolveAppPath } from '../lib/appUrl';
@@ -43,6 +46,8 @@ import {
   exportReportToPDF,
   filterItemsByDateRange,
   generateReportPDFBase64,
+  generateReportPDFBlobUrl,
+  getCategorySummaryRecords,
   getDefaultItemColumns,
   getFilteredMaintenanceLogs,
   getItemCellText,
@@ -93,6 +98,10 @@ interface ReportsViewProps {
   users?: StoredUserRecord[];
   onOpenSheetsSettings?: () => void;
   onOpenCleanlinessChecklistModal?: () => void;
+  onPrintBulkMaintenanceCards?: (
+    targetItems: InventoryItem[],
+    scopeLabel: string
+  ) => Promise<void>;
   onNotify?: (msg: string, type?: 'success' | 'error') => void;
   onRecordActivity?: (entry: {
     category: ActivityCategory;
@@ -116,6 +125,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   users = [],
   onOpenSheetsSettings,
   onOpenCleanlinessChecklistModal,
+  onPrintBulkMaintenanceCards,
   onNotify,
   onRecordActivity,
 }) => {
@@ -144,6 +154,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedRoomId, setSelectedRoomId] = useState<string>(
     initialReportPrefs.selectedRoomId ?? locations[0]?.id ?? ''
   );
+  const [filterRoomId, setFilterRoomId] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialReportPrefs.selectedCategory ?? 'ALL'
   );
@@ -159,6 +170,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedMaintenanceType, setSelectedMaintenanceType] = useState<
     'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi'
   >('ALL');
+  const [selectedMaintenanceUrgency, setSelectedMaintenanceUrgency] = useState<
+    'ALL' | 'overdue' | 'due-soon' | 'scheduled'
+  >('ALL');
+  const [pdfPreviewState, setPdfPreviewState] = useState<{
+    blobUrl: string;
+    filename: string;
+    title: string;
+    subtitle: string;
+  } | null>(null);
+  const [printingBulkCards, setPrintingBulkCards] = useState(false);
 
   useEffect(() => {
     try {
@@ -190,7 +211,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [lastSheetRecapUrl, setLastSheetRecapUrl] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportingType, setExportingType] = useState<
-    'pdf' | 'excel' | 'room-summary-pdf' | 'sheet-recap' | null
+    'pdf' | 'preview-pdf' | 'excel' | 'room-summary-pdf' | 'sheet-recap' | null
   >(null);
 
   // Send Report (Email / WhatsApp via Apps Script) state
@@ -292,6 +313,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return () => window.clearTimeout(t);
   }, [gatewayFeedback]);
 
+  useEffect(() => {
+    const url = pdfPreviewState?.blobUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [pdfPreviewState?.blobUrl]);
+
   const locationMap = useMemo(
     () => new Map(locations.map((l) => [l.id, l])),
     [locations]
@@ -319,6 +347,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setMode(nextMode);
     if (
       nextMode !== 'room-summary' &&
+      nextMode !== 'category-summary' &&
+      nextMode !== 'stock-opname' &&
       nextMode !== 'by-item-name' &&
       nextMode !== 'maintenance-history'
     ) {
@@ -371,25 +401,47 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const previewItems = useMemo(() => {
+    const baseOptRoom =
+      mode !== 'by-room' && filterRoomId !== 'ALL'
+        ? items.filter((i) => i.locationId === filterRoomId)
+        : items;
+
     if (mode === 'by-room') {
       return items
         .filter((i) => i.locationId === effectiveRoomId)
         .sort((a, b) => a.code.localeCompare(b.code, 'id'));
     }
+    if (mode === 'category-summary') {
+      return baseOptRoom;
+    }
+    if (mode === 'stock-opname') {
+      return baseOptRoom
+        .filter((i) => selectedCategory === 'ALL' || i.category === selectedCategory)
+        .sort((a, b) => {
+          const ra = locationMap.get(a.locationId)?.name || '';
+          const rb = locationMap.get(b.locationId)?.name || '';
+          return ra.localeCompare(rb, 'id') || a.code.localeCompare(b.code, 'id');
+        });
+    }
     if (mode === 'all-items' || mode === 'by-category') {
       if (selectedCategory === 'ALL') {
-        return [...items].sort(
+        return [...baseOptRoom].sort(
           (a, b) =>
             a.category.localeCompare(b.category, 'id') ||
             a.code.localeCompare(b.code, 'id')
         );
       }
-      return items
+      return baseOptRoom
         .filter((i) => i.category === selectedCategory)
         .sort((a, b) => a.code.localeCompare(b.code, 'id'));
     }
+    if (mode === 'by-item-name') {
+      return [...baseOptRoom]
+        .filter((i) => selectedCategory === 'ALL' || i.category === selectedCategory)
+        .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    }
     if (mode === 'by-date-range') {
-      return filterItemsByDateRange(items, startDate, endDate, dateBasis);
+      return filterItemsByDateRange(baseOptRoom, startDate, endDate, dateBasis);
     }
     if (mode === 'maintenance') {
       const urgencyRank: Record<string, number> = {
@@ -398,9 +450,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         scheduled: 2,
         none: 3,
       };
-      return items
+      return baseOptRoom
         .filter((item) => {
           const st = getMaintenanceStatus(item, settings.reminderDaysBefore);
+          if (selectedMaintenanceUrgency !== 'ALL') {
+            return st.urgency === selectedMaintenanceUrgency;
+          }
           return (
             st.urgency === 'overdue' ||
             st.urgency === 'due-soon' ||
@@ -425,7 +480,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         'Perlu Perawatan': 2,
         Baik: 3,
       };
-      return items
+      return baseOptRoom
         .filter((item) =>
           selectedDamagedCondition === 'ALL'
             ? item.condition !== 'Baik'
@@ -438,17 +493,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         });
     }
     if (mode === 'legacy-assets') {
-      return items
+      return baseOptRoom
         .filter((item) => Boolean(item.isLegacyAsset))
         .sort((a, b) => a.code.localeCompare(b.code, 'id'));
     }
-    return [...items].sort((a, b) => a.code.localeCompare(b.code, 'id'));
+    return [...baseOptRoom].sort((a, b) => a.code.localeCompare(b.code, 'id'));
   }, [
     mode,
     items,
+    locationMap,
     effectiveRoomId,
+    filterRoomId,
     selectedCategory,
     selectedDamagedCondition,
+    selectedMaintenanceUrgency,
     startDate,
     endDate,
     dateBasis,
@@ -462,36 +520,41 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             maintenanceLogs,
             startDate,
             endDate,
-            selectedMaintenanceType
+            selectedMaintenanceType,
+            filterRoomId !== 'ALL' ? filterRoomId : undefined,
+            items
           )
         : [],
-    [mode, maintenanceLogs, startDate, endDate, selectedMaintenanceType]
+    [mode, maintenanceLogs, startDate, endDate, selectedMaintenanceType, filterRoomId, items]
   );
 
   const itemMap = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  const buildReportContext = () => ({
+    mode,
+    settings,
+    locations,
+    items,
+    maintenanceLogs,
+    selectedLocationId: mode === 'by-room' ? effectiveRoomId : filterRoomId,
+    selectedCategory,
+    selectedDamagedCondition,
+    selectedMaintenanceType,
+    selectedMaintenanceUrgency,
+    startDate,
+    endDate,
+    dateBasis,
+    selectedItemColumns: selectedItemCols,
+    selectedRoomColumns: selectedRoomCols,
+    printLayout,
+  });
 
   const handleDownloadPDF = async () => {
     setExportError(null);
     setLastSheetRecapUrl(null);
     setExportingType('pdf');
     try {
-      const filename = await exportReportToPDF({
-        mode,
-        settings,
-        locations,
-        items,
-        maintenanceLogs,
-        selectedLocationId: effectiveRoomId,
-        selectedCategory,
-        selectedDamagedCondition,
-        selectedMaintenanceType,
-        startDate,
-        endDate,
-        dateBasis,
-        selectedItemColumns: selectedItemCols,
-        selectedRoomColumns: selectedRoomCols,
-        printLayout,
-      });
+      const filename = await exportReportToPDF(buildReportContext());
       setLastExportMsg(
         printLayout === 'single-page'
           ? `Laporan PDF 1 Lembar A4 (Siap Bingkai) berhasil dibuat: ${filename}`
@@ -506,6 +569,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       });
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Gagal membuat file PDF.');
+    } finally {
+      setExportingType(null);
+    }
+  };
+
+  const handlePreviewPDF = async () => {
+    setExportError(null);
+    setExportingType('preview-pdf');
+    try {
+      const preview = await generateReportPDFBlobUrl(buildReportContext());
+      setPdfPreviewState(preview);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Gagal menyiapkan pratinjau PDF.');
     } finally {
       setExportingType(null);
     }
@@ -543,27 +619,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
-  const handleDownloadExcel = () => {
+  const handleDownloadExcel = async () => {
     setExportError(null);
     setLastSheetRecapUrl(null);
     setExportingType('excel');
     try {
-      const filename = exportReportToExcel({
-        mode,
-        settings,
-        locations,
-        items,
-        maintenanceLogs,
-        selectedLocationId: effectiveRoomId,
-        selectedCategory,
-        selectedDamagedCondition,
-        selectedMaintenanceType,
-        startDate,
-        endDate,
-        dateBasis,
-        selectedItemColumns: selectedItemCols,
-        selectedRoomColumns: selectedRoomCols,
-      });
+      const filename = await exportReportToExcel(buildReportContext());
       setLastExportMsg(`Laporan Excel berhasil dibuat: ${filename}`);
       onRecordActivity?.({
         category: 'report',
@@ -586,24 +647,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const hasGatewayConfig =
     serverHasGateway ||
     (isValidGatewayUrl(waGatewayUrl) && waGatewayToken.trim().length > 0);
-
-  const buildReportContext = () => ({
-    mode,
-    settings,
-    locations,
-    items,
-    maintenanceLogs,
-    selectedLocationId: effectiveRoomId,
-    selectedCategory,
-    selectedDamagedCondition,
-    selectedMaintenanceType,
-    startDate,
-    endDate,
-    dateBasis,
-    selectedItemColumns: selectedItemCols,
-    selectedRoomColumns: selectedRoomCols,
-    printLayout,
-  });
 
   const handleWriteQuickRecapToSheet = async () => {
     const scriptUrl = (settings.appsScriptUrl || '').trim();
@@ -765,7 +808,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     } else if (action === 'room-summary-pdf') {
       void handleQuickPrintRoomSummaryPDF();
     } else if (action === 'excel') {
-      handleDownloadExcel();
+      void handleDownloadExcel();
     } else if (action === 'sheet-recap') {
       void handleWriteQuickRecapToSheet();
     } else if (action === 'send-email') {
@@ -1015,11 +1058,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
-  const itemNameRecords = useMemo(() => getItemNameSummaryRecords(items), [items]);
+  const itemNameRecords = useMemo(() => getItemNameSummaryRecords(previewItems), [previewItems]);
+
+  const categorySummaryRecords = useMemo(
+    () => getCategorySummaryRecords(previewItems),
+    [previewItems]
+  );
 
   const previewSummary = useMemo(() => {
-    const sourceItems =
-      mode === 'room-summary' || mode === 'by-item-name' ? items : previewItems;
+    const sourceItems = mode === 'room-summary' ? items : previewItems;
     const totalUnits = sourceItems.reduce((acc, i) => acc + i.quantity, 0);
     const totalValue = sourceItems.reduce(
       (acc, i) => acc + (i.isLegacyAsset ? 0 : i.quantity * i.unitPrice),
@@ -1064,16 +1111,59 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       ? 8
       : mode === 'by-item-name'
       ? 7
+      : mode === 'category-summary'
+      ? 10
+      : mode === 'stock-opname'
+      ? 9
       : mode === 'room-summary'
       ? selectedRoomCols.length
       : selectedItemCols.length;
 
   const showNominalPrices =
-    mode === 'by-item-name' || mode === 'maintenance-history'
+    mode === 'by-item-name' || mode === 'category-summary' || mode === 'maintenance-history'
       ? true
+      : mode === 'stock-opname'
+      ? false
       : mode === 'room-summary'
       ? selectedRoomCols.includes('totalValue')
       : selectedItemCols.includes('unitPrice') || selectedItemCols.includes('totalValue');
+
+  const applyDatePreset = (preset: 'today' | '7d' | '30d' | 'month' | 'year') => {
+    const today = todayISO();
+    setEndDate(today);
+    if (preset === 'today') {
+      setStartDate(today);
+    } else if (preset === '7d') {
+      setStartDate(addDaysISO(today, -6));
+    } else if (preset === '30d') {
+      setStartDate(addDaysISO(today, -29));
+    } else if (preset === 'month') {
+      setStartDate(`${today.slice(0, 7)}-01`);
+    } else {
+      setStartDate(`${today.slice(0, 4)}-01-01`);
+    }
+  };
+
+  const handleBulkPrintCardsFromReports = async () => {
+    if (!onPrintBulkMaintenanceCards || printingBulkCards) return;
+    const targets = previewItems.length > 0 ? previewItems : items;
+    if (targets.length === 0) {
+      setExportError('Belum ada data aset untuk dicetak kartu servisnya.');
+      return;
+    }
+    setPrintingBulkCards(true);
+    setExportError(null);
+    try {
+      const modeTitle = reportModes.find((m) => m.id === mode)?.title || 'Daftar Aset';
+      await onPrintBulkMaintenanceCards(targets, `${modeTitle} (${targets.length} aset)`);
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Gagal mencetak Kartu Servis Massal.'
+      );
+    } finally {
+      setPrintingBulkCards(false);
+    }
+  };
 
   const reportModes: { id: ReportMode; title: string; desc: string }[] = [
     {
@@ -1083,28 +1173,33 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     },
     {
       id: 'room-summary',
-      title: 'Cetak Rekap Per Ruangan',
-      desc: 'Ringkasan jumlah jenis aset, total unit, kondisi fisik, dan total nilai tiap ruangan (PDF/Excel).',
+      title: 'Rekapitulasi Per Ruangan',
+      desc: 'Ringkasan jumlah jenis aset, total unit, kondisi fisik, dan total nilai tiap ruangan.',
+    },
+    {
+      id: 'category-summary',
+      title: 'Rekap Per Kategori Aset',
+      desc: 'Ringkasan komposisi jumlah unit, kondisi fisik, total nilai, dan persentase porsi per kategori.',
     },
     {
       id: 'all-items',
-      title: 'Laporan Semua Aset & Per Kategori',
-      desc: 'Daftar lengkap seluruh aset sekolah lintas ruangan, dapat difilter untuk satu kategori aset tertentu.',
+      title: 'Semua Aset & Per Kategori',
+      desc: 'Daftar lengkap seluruh aset lintas ruangan, dapat difilter menurut kategori maupun ruangan.',
     },
     {
       id: 'by-date-range',
-      title: 'Laporan Per Tanggal Input',
-      desc: 'Rekap aset berdasarkan rentang tanggal input atau tanggal perolehan.',
+      title: 'Laporan Periode Tanggal',
+      desc: 'Rekap aset berdasarkan rentang tanggal input atau tanggal perolehan (dilengkapi preset cepat).',
     },
     {
       id: 'by-item-name',
-      title: 'Rekap Jumlah Berdasarkan Nama Aset',
+      title: 'Rekap Berdasarkan Nama Aset',
       desc: 'Akumulasi jumlah unit, total entri, dan estimasi nilai dikelompokkan berdasarkan nama aset yang sama.',
     },
     {
       id: 'maintenance',
-      title: 'Laporan Perawatan Rutin',
-      desc: 'Daftar aset dengan jadwal servis rutin, jatuh tempo, atau butuh perbaikan.',
+      title: 'Jadwal Perawatan Rutin',
+      desc: 'Daftar aset dengan jadwal servis rutin, jatuh tempo, terlambat, atau butuh perhatian.',
     },
     {
       id: 'maintenance-history',
@@ -1114,12 +1209,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     {
       id: 'damaged-items',
       title: 'Aset Rusak & Perlu Perbaikan',
-      desc: 'Daftar aset kondisi Rusak Berat, Rusak Ringan, atau Perlu Perawatan untuk tindak lanjut perbaikan/penghapusan.',
+      desc: 'Daftar aset kondisi Rusak Berat, Rusak Ringan, atau Perlu Perawatan untuk tindak lanjut.',
     },
     {
       id: 'legacy-assets',
       title: 'Daftar Aset Lama (Rp 0)',
       desc: 'Rekap inventaris barang lama tanpa nominal pembelian untuk verifikasi dan penilaian ulang aset.',
+    },
+    {
+      id: 'stock-opname',
+      title: 'Lembar Stock Opname (Audit)',
+      desc: 'Formulir cetak verifikasi fisik tahunan lengkap dengan kolom Jumlah Nyata & checklist Sesuai/Selisih.',
     },
   ];
 
@@ -1136,10 +1236,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
-                Ekspor Laporan Otomatis (A4 Portrait PDF &amp; Excel)
+                Ekspor Laporan Lengkap (A4 Portrait PDF &amp; Excel)
               </h1>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Format PDF dicetak dalam kertas A4 Portrait lengkap dengan kop sekolah, kolom pilihan Anda, ringkasan total, nomor halaman, dan blok tanda tangan pejabat.
+                11 jenis laporan resmi (termasuk Rekap Kategori, Stock Opname Audit, &amp; Riwayat Servis) dengan pratinjau PDF interaktif, kop sekolah, ringkasan total, nomor halaman, dan TTD pejabat.
               </p>
             </div>
           </div>
@@ -1157,6 +1257,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   : 'Cetak Rekap Per Ruangan'}
               </span>
             </button>
+            {onPrintBulkMaintenanceCards && (
+              <button
+                type="button"
+                disabled={printingBulkCards || items.length === 0}
+                onClick={() => void handleBulkPrintCardsFromReports()}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-amber-200 bg-white px-3.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-50 whitespace-nowrap"
+              >
+                <Wrench className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  {printingBulkCards ? 'Menyiapkan Kartu...' : 'Kartu Servis Massal'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenBatchQR}
@@ -1196,7 +1309,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        {/* Report Type Selector (9 Mode Laporan) */}
+        {/* Report Type Selector (11 Mode Laporan) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {reportModes.map((rm) => {
             const active = mode === rm.id;
@@ -1221,7 +1334,31 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         {/* Selectable Columns Builder */}
-        {mode === 'by-item-name' ? (
+        {mode === 'category-summary' ? (
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex items-start gap-3">
+            <Layers className="h-4 w-4 text-[#00529B] shrink-0 mt-0.5" />
+            <div className="text-xs text-slate-700 space-y-1">
+              <p className="font-bold text-slate-900">
+                Struktur Kolom Rekap Per Kategori Aset (10 Kolom Otomatis)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Menampilkan ringkasan tiap kategori: <strong>No</strong>, <strong>Kategori Aset</strong>, <strong>Entri</strong>, <strong>Sebaran Ruangan</strong>, <strong>Total Unit</strong>, <strong>Baik</strong>, <strong>Perawatan</strong>, <strong>Rusak</strong>, <strong>Total Nilai (Rp)</strong>, dan <strong>Porsi Nilai (%)</strong>.
+              </p>
+            </div>
+          </div>
+        ) : mode === 'stock-opname' ? (
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex items-start gap-3">
+            <ClipboardCheck className="h-4 w-4 text-[#00529B] shrink-0 mt-0.5" />
+            <div className="text-xs text-slate-700 space-y-1">
+              <p className="font-bold text-slate-900">
+                Struktur Lembar Stock Opname &amp; Verifikasi Fisik (9 Kolom PDF / 11 Kolom Excel)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Dirancang khusus untuk audit lapangan tahunan Sarpras: menampilkan data sistem beserta kolom isian kosong <strong>Fisik Nyata</strong>, checklist <strong>[ ] Sesuai / [ ] Selisih</strong>, dan <strong>Catatan Audit</strong>.
+              </p>
+            </div>
+          </div>
+        ) : mode === 'by-item-name' ? (
           <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex items-start gap-3">
             <Columns3 className="h-4 w-4 text-[#00529B] shrink-0 mt-0.5" />
             <div className="text-xs text-slate-700 space-y-1">
@@ -1447,129 +1584,320 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </p>
               )}
             </div>
-          ) : mode === 'all-items' || mode === 'by-category' ? (
-            <div className="flex-1 max-w-md">
+          ) : mode === 'room-summary' ? (
+            <div className="text-xs text-slate-600 max-w-lg leading-relaxed">
+              Merekap seluruh <strong>{sortedLocations.length} ruangan terdaftar</strong> termasuk jumlah jenis aset, total unit, rincian kondisi fisik, dan total estimasi nilainya.
+            </div>
+          ) : mode === 'category-summary' ? (
+            <div className="flex-1 max-w-sm">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Filter Kategori Aset (Semua Aset / Per Kategori)
+                Filter Ruangan (Opsional)
               </label>
               <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
+                value={filterRoomId}
+                onChange={(e) => setFilterRoomId(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
               >
-                <option value="ALL">Semua Aset (Semua Kategori)</option>
-                {availableItemCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
+                <option value="ALL">Semua Ruangan</option>
+                {sortedLocations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name} ({loc.code})
                   </option>
                 ))}
               </select>
             </div>
-          ) : mode === 'by-date-range' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          ) : mode === 'all-items' || mode === 'by-category' || mode === 'stock-opname' || mode === 'by-item-name' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Dari Tanggal
-                </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Sampai Tanggal
-                </label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Acuan Tanggal
+                  Filter Kategori Aset
                 </label>
                 <select
-                  value={dateBasis}
-                  onChange={(e) => setDateBasis(e.target.value as 'created' | 'acquired')}
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
                   className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
-                  <option value="created">Tanggal Input Aset</option>
-                  <option value="acquired">Tanggal Perolehan</option>
+                  <option value="ALL">Semua Kategori Aset</option>
+                  {availableItemCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Filter Ruangan (Opsional)
+                </label>
+                <select
+                  value={filterRoomId}
+                  onChange={(e) => setFilterRoomId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                >
+                  <option value="ALL">Semua Ruangan</option>
+                  {sortedLocations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.name} ({loc.code})
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
-          ) : mode === 'damaged-items' ? (
-            <div className="flex-1 max-w-md space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                Filter Kondisi Aset Bermasalah
-              </label>
-              <select
-                value={selectedDamagedCondition}
-                onChange={(e) =>
-                  setSelectedDamagedCondition(
-                    e.target.value as 'ALL' | 'Rusak Berat' | 'Rusak Ringan' | 'Perlu Perawatan'
-                  )
-                }
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
-              >
-                <option value="ALL">Semua Kondisi Non-Baik (Rusak &amp; Perlu Perawatan)</option>
-                <option value="Rusak Berat">Rusak Berat Saja</option>
-                <option value="Rusak Ringan">Rusak Ringan Saja</option>
-                <option value="Perlu Perawatan">Perlu Perawatan Saja</option>
-              </select>
+          ) : mode === 'by-date-range' ? (
+            <div className="flex-1 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Dari Tanggal
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Sampai Tanggal
+                  </label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Acuan Tanggal
+                  </label>
+                  <select
+                    value={dateBasis}
+                    onChange={(e) => setDateBasis(e.target.value as 'created' | 'acquired')}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="created">Tanggal Input Aset</option>
+                    <option value="acquired">Tanggal Perolehan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Filter Ruangan
+                  </label>
+                  <select
+                    value={filterRoomId}
+                    onChange={(e) => setFilterRoomId(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Ruangan</option>
+                    {sortedLocations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name} ({loc.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">Preset Cepat:</span>
+                {[
+                  { id: 'today', label: 'Hari Ini' },
+                  { id: '7d', label: '7 Hari' },
+                  { id: '30d', label: '30 Hari' },
+                  { id: 'month', label: 'Bulan Ini' },
+                  { id: 'year', label: 'Tahun Ini' },
+                ].map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyDatePreset(p.id as 'today' | '7d' | '30d' | 'month' | 'year')}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : mode === 'maintenance-history' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          ) : mode === 'maintenance' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Dari Tanggal Servis
-                </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Sampai Tanggal Servis
-                </label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Jenis Perawatan
+                  Prioritas / Status Jadwal Servis
                 </label>
                 <select
-                  value={selectedMaintenanceType}
+                  value={selectedMaintenanceUrgency}
                   onChange={(e) =>
-                    setSelectedMaintenanceType(
-                      e.target.value as 'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi'
+                    setSelectedMaintenanceUrgency(
+                      e.target.value as 'ALL' | 'overdue' | 'due-soon' | 'scheduled'
                     )
                   }
                   className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
                 >
-                  <option value="ALL">Semua Jenis Perawatan</option>
-                  <option value="Rutin">Perawatan Rutin</option>
-                  <option value="Perbaikan">Perbaikan</option>
-                  <option value="Inspeksi">Inspeksi</option>
+                  <option value="ALL">Semua Jadwal &amp; Perlu Perhatian</option>
+                  <option value="overdue">Terlambat (Overdue)</option>
+                  <option value="due-soon">Segera Jatuh Tempo</option>
+                  <option value="scheduled">Terjadwal Aman</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Filter Ruangan (Opsional)
+                </label>
+                <select
+                  value={filterRoomId}
+                  onChange={(e) => setFilterRoomId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                >
+                  <option value="ALL">Semua Ruangan</option>
+                  {sortedLocations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.name} ({loc.code})
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
+          ) : mode === 'damaged-items' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Filter Kondisi Aset Bermasalah
+                </label>
+                <select
+                  value={selectedDamagedCondition}
+                  onChange={(e) =>
+                    setSelectedDamagedCondition(
+                      e.target.value as 'ALL' | 'Rusak Berat' | 'Rusak Ringan' | 'Perlu Perawatan'
+                    )
+                  }
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                >
+                  <option value="ALL">Semua Kondisi Non-Baik (Rusak &amp; Perlu Perawatan)</option>
+                  <option value="Rusak Berat">Rusak Berat Saja</option>
+                  <option value="Rusak Ringan">Rusak Ringan Saja</option>
+                  <option value="Perlu Perawatan">Perlu Perawatan Saja</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Filter Ruangan (Opsional)
+                </label>
+                <select
+                  value={filterRoomId}
+                  onChange={(e) => setFilterRoomId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                >
+                  <option value="ALL">Semua Ruangan</option>
+                  {sortedLocations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.name} ({loc.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : mode === 'maintenance-history' ? (
+            <div className="flex-1 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Dari Tanggal Servis
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Sampai Tanggal Servis
+                  </label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-mono-tabular text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Jenis Perawatan
+                  </label>
+                  <select
+                    value={selectedMaintenanceType}
+                    onChange={(e) =>
+                      setSelectedMaintenanceType(
+                        e.target.value as 'ALL' | 'Rutin' | 'Perbaikan' | 'Inspeksi'
+                      )
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Jenis Perawatan</option>
+                    <option value="Rutin">Perawatan Rutin</option>
+                    <option value="Perbaikan">Perbaikan</option>
+                    <option value="Inspeksi">Inspeksi</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Filter Ruangan
+                  </label>
+                  <select
+                    value={filterRoomId}
+                    onChange={(e) => setFilterRoomId(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Ruangan</option>
+                    {sortedLocations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name} ({loc.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">Preset Cepat:</span>
+                {[
+                  { id: 'today', label: 'Hari Ini' },
+                  { id: '7d', label: '7 Hari' },
+                  { id: '30d', label: '30 Hari' },
+                  { id: 'month', label: 'Bulan Ini' },
+                  { id: 'year', label: 'Tahun Ini' },
+                ].map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyDatePreset(p.id as 'today' | '7d' | '30d' | 'month' | 'year')}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           ) : mode === 'legacy-assets' ? (
-            <div className="text-xs text-slate-600 leading-relaxed max-w-lg">
-              Menampilkan seluruh barang yang ditandai sebagai <strong>Barang Lama / Aset Lama (Rp 0)</strong> untuk keperluan verifikasi fisik dan penilaian aset.
+            <div className="flex-1 max-w-md space-y-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Filter Ruangan (Aset Lama Rp 0)
+                </label>
+                <select
+                  value={filterRoomId}
+                  onChange={(e) => setFilterRoomId(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-[#00529B] focus:outline-none"
+                >
+                  <option value="ALL">Semua Ruangan</option>
+                  {sortedLocations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.name} ({loc.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           ) : (
             <div className="text-xs text-slate-500">
@@ -1578,6 +1906,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full lg:w-auto lg:ml-auto shrink-0">
+            <button
+              type="button"
+              disabled={exportingType !== null}
+              onClick={() => void handlePreviewPDF()}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-violet-600 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-60 transition-colors whitespace-nowrap"
+            >
+              <Eye className="h-4 w-4 shrink-0" />
+              <span>
+                {exportingType === 'preview-pdf' ? 'Memuat Pratinjau...' : 'Pratinjau PDF'}
+              </span>
+            </button>
             <button
               type="button"
               disabled={exportingType !== null}
@@ -1617,7 +1956,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={() => requestConfirmReportAction('send-whatsapp')}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 transition-colors whitespace-nowrap"
+              className="sm:col-span-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 transition-colors whitespace-nowrap"
             >
               <MessageSquare className="h-4 w-4 shrink-0" />
               <span>Kirim WhatsApp</span>
@@ -1713,6 +2052,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           {printLayout === 'single-page' &&
             (mode === 'room-summary'
               ? sortedLocations.length
+              : mode === 'category-summary'
+              ? categorySummaryRecords.length
               : mode === 'by-item-name'
               ? itemNameRecords.length
               : mode === 'maintenance-history'
@@ -1722,6 +2063,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 Catatan: Daftar memiliki{' '}
                 {mode === 'room-summary'
                   ? sortedLocations.length
+                  : mode === 'category-summary'
+                  ? categorySummaryRecords.length
                   : mode === 'by-item-name'
                   ? itemNameRecords.length
                   : mode === 'maintenance-history'
@@ -1832,6 +2175,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <span className="font-mono-tabular text-xs font-semibold text-slate-500 shrink-0">
             {mode === 'room-summary'
               ? `${locations.length} ruangan (${previewSummary.entryCount} jenis aset)`
+              : mode === 'category-summary'
+              ? `${categorySummaryRecords.length} kategori (${previewSummary.entryCount} entri)`
               : mode === 'by-item-name'
               ? `${itemNameRecords.length} nama aset (${previewSummary.entryCount} entri)`
               : mode === 'maintenance-history'
@@ -1928,6 +2273,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {selectedRoomCols.map((colKey) => {
                             const col = roomColMap.get(colKey);
                             const rawVal = getRoomCellText(colKey, room, index, rItems, false);
+                            const displayVal =
+                              colKey === 'totalValue' ? formatRupiah(Number(rawVal)) : rawVal;
                             const isNumericRight = col?.align === 'right';
                             return (
                               <td
@@ -1942,7 +2289,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                     : 'text-slate-600 dark:text-slate-300'
                                 }`}
                               >
-                                {rawVal}
+                                {displayVal}
                               </td>
                             );
                           })}
@@ -1950,6 +2297,250 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       );
                     })}
                   </tbody>
+                  <tfoot className="bg-blue-50/80 dark:bg-blue-950/60 border-t-2 border-blue-200 dark:border-blue-800 text-xs sm:text-sm font-bold text-[#003B73] dark:text-blue-200">
+                    <tr>
+                      {selectedRoomCols.map((colKey, idx) => {
+                        const col = roomColMap.get(colKey);
+                        let cellContent: React.ReactNode = '';
+                        if (colKey === 'name' || (idx === 1 && !selectedRoomCols.includes('name'))) {
+                          cellContent = `TOTAL (${sortedLocations.length} Ruangan)`;
+                        } else if (colKey === 'itemTypes') {
+                          cellContent = previewSummary.entryCount;
+                        } else if (colKey === 'totalUnits') {
+                          cellContent = previewSummary.totalUnits;
+                        } else if (colKey === 'goodUnits') {
+                          cellContent = previewSummary.goodUnits;
+                        } else if (colKey === 'careUnits') {
+                          cellContent = previewSummary.careUnits;
+                        } else if (colKey === 'brokenUnits') {
+                          cellContent = previewSummary.brokenUnits;
+                        } else if (colKey === 'totalValue') {
+                          cellContent = formatRupiah(previewSummary.totalValue);
+                        }
+                        return (
+                          <td
+                            key={colKey}
+                            className={`px-4 py-3 whitespace-nowrap ${
+                              col?.align === 'right' ? 'text-right font-mono-tabular' : ''
+                            }`}
+                          >
+                            {cellContent}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
+          )
+        ) : mode === 'category-summary' ? (
+          categorySummaryRecords.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-slate-500">
+              Belum ada data kategori aset untuk direkap.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards for Category Summary */}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+                {categorySummaryRecords.map((rec, idx) => (
+                  <div key={rec.category} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono-tabular text-[11px] font-bold text-[#00529B] dark:text-blue-300">
+                          #{idx + 1} · Porsi {rec.valueSharePct}%
+                        </span>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                          {rec.category}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {rec.itemCount} entri · {rec.roomCount} ruangan
+                        </p>
+                      </div>
+                      <span className="rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[#003B73] dark:text-blue-200 shrink-0">
+                        {rec.totalUnits} unit
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1">
+                      <span>
+                        Baik: <strong className="text-emerald-700">{rec.goodUnits}</strong> · Rawat:{' '}
+                        <strong className="text-amber-700">{rec.careUnits}</strong> · Rusak:{' '}
+                        <strong className="text-rose-700">{rec.brokenUnits}</strong>
+                      </span>
+                      <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
+                        {formatRupiah(rec.totalValue)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table for Category Summary */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-100">
+                    <tr>
+                      <th className="px-4 py-3 w-12 text-center">No</th>
+                      <th className="px-4 py-3">Kategori Aset</th>
+                      <th className="px-4 py-3 text-right">Entri</th>
+                      <th className="px-4 py-3 text-right">Ruang</th>
+                      <th className="px-4 py-3 text-right">Total Unit</th>
+                      <th className="px-4 py-3 text-right">Baik</th>
+                      <th className="px-4 py-3 text-right">Perawatan</th>
+                      <th className="px-4 py-3 text-right">Rusak</th>
+                      <th className="px-4 py-3 text-right">Total Nilai</th>
+                      <th className="px-4 py-3 text-right">Porsi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900">
+                    {categorySummaryRecords.map((rec, idx) => (
+                      <tr
+                        key={rec.category}
+                        className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"
+                      >
+                        <td className="px-4 py-3 font-mono text-center text-slate-500">{idx + 1}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                          {rec.category}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular">{rec.itemCount}</td>
+                        <td className="px-4 py-3 text-right font-mono-tabular">{rec.roomCount}</td>
+                        <td className="px-4 py-3 text-right font-mono-tabular font-bold text-[#00529B] dark:text-blue-400">
+                          {rec.totalUnits}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular text-emerald-700 dark:text-emerald-400">
+                          {rec.goodUnits}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular text-amber-700 dark:text-amber-400">
+                          {rec.careUnits}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular text-rose-700 dark:text-rose-400">
+                          {rec.brokenUnits}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
+                          {formatRupiah(rec.totalValue)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono-tabular text-slate-600 dark:text-slate-300">
+                          {rec.valueSharePct}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-blue-50/80 dark:bg-blue-950/60 border-t-2 border-blue-200 dark:border-blue-800 text-xs sm:text-sm font-bold text-[#003B73] dark:text-blue-200">
+                    <tr>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3">TOTAL ({categorySummaryRecords.length} Kategori)</td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">{previewSummary.entryCount}</td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">{previewSummary.totalUnits}</td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">{previewSummary.goodUnits}</td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">{previewSummary.careUnits}</td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">{previewSummary.brokenUnits}</td>
+                      <td className="px-4 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {formatRupiah(previewSummary.totalValue)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono-tabular">
+                        {previewSummary.totalValue > 0 ? '100%' : '0%'}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
+          )
+        ) : mode === 'stock-opname' ? (
+          previewItems.length === 0 ? (
+            <div className="px-6 py-10 text-center text-xs text-slate-500">
+              Belum ada aset yang sesuai filter untuk lembar Stock Opname.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards for Stock Opname */}
+              <div className="divide-y divide-slate-100 md:hidden">
+                {previewItems.map((item, idx) => {
+                  const room = locationMap.get(item.locationId);
+                  return (
+                    <div key={item.id} className="p-4 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono-tabular text-[11px] font-bold text-[#00529B]">
+                            #{idx + 1} · {item.code}
+                          </span>
+                          <p className="text-sm font-bold text-slate-900">
+                            {item.name}
+                            {item.brandModel ? ` (${item.brandModel})` : ''}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {room?.name ?? '-'} · Tercatat: <strong>{item.quantity} {item.unit}</strong> · {item.condition}
+                          </p>
+                        </div>
+                        <span className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 shrink-0">
+                          Siap Audit
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table for Stock Opname */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-100">
+                    <tr>
+                      <th className="px-4 py-3 w-12 text-center">No</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Kode Aset</th>
+                      <th className="px-4 py-3">Nama &amp; Merek Aset</th>
+                      <th className="px-4 py-3">Ruangan</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Tercatat</th>
+                      <th className="px-4 py-3">Kondisi Sistem</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Fisik Nyata</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Status Cek</th>
+                      <th className="px-4 py-3">Catatan Audit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900">
+                    {previewItems.map((item, idx) => {
+                      const room = locationMap.get(item.locationId);
+                      return (
+                        <tr key={item.id} className="even:bg-slate-50/60 hover:bg-slate-100/70 dark:even:bg-slate-800/40 transition-colors">
+                          <td className="px-4 py-3 font-mono text-center text-slate-500">{idx + 1}</td>
+                          <td className="px-4 py-3 font-mono-tabular font-semibold text-[#00529B] whitespace-nowrap">
+                            {item.code}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
+                            {item.name}
+                            {item.brandModel?.trim() ? (
+                              <span className="text-slate-500 font-normal"> ({item.brandModel.trim()})</span>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                            {room?.name ?? '-'}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
+                            {item.quantity} {item.unit}
+                          </td>
+                          <td className="px-4 py-3">{item.condition}</td>
+                          <td className="px-4 py-3 text-center font-mono text-slate-400">........</td>
+                          <td className="px-4 py-3 whitespace-nowrap text-[11px] font-mono text-slate-600">
+                            [ ] Sesuai &nbsp; [ ] Selisih
+                          </td>
+                          <td className="px-4 py-3 text-slate-400 text-xs"></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="bg-blue-50/80 dark:bg-blue-950/60 border-t-2 border-blue-200 dark:border-blue-800 text-xs sm:text-sm font-bold text-[#003B73] dark:text-blue-200">
+                    <tr>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3">TOTAL</td>
+                      <td className="px-4 py-3">{previewItems.length} entri aset</td>
+                      <td className="px-4 py-3"></td>
+                      <td className="px-4 py-3 text-right font-mono-tabular whitespace-nowrap">
+                        {previewSummary.totalUnits} unit
+                      </td>
+                      <td className="px-4 py-3" colSpan={4}></td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             </>
@@ -3097,6 +3688,64 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Embedded PDF A4 Preview Modal */}
+      {pdfPreviewState && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/65 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => setPdfPreviewState(null)}
+        >
+          <div
+            className="flex flex-col w-full max-w-5xl max-h-[94dvh] rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 px-5 py-3.5">
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+                  Pratinjau Dokumen PDF: {pdfPreviewState.title}
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {pdfPreviewState.subtitle}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={pdfPreviewState.blobUrl}
+                  download={pdfPreviewState.filename}
+                  onClick={() => {
+                    onRecordActivity?.({
+                      category: 'report',
+                      action: 'Unduh PDF dari Pratinjau',
+                      targetType: 'Laporan PDF',
+                      targetName: pdfPreviewState.filename,
+                      details: `Mengunduh PDF laporan "${pdfPreviewState.title}" dari pratinjau.`,
+                    });
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 text-xs font-bold text-white hover:bg-violet-700 whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Unduh PDF</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPdfPreviewState(null)}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  aria-label="Tutup pratinjau PDF"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+            <div className="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1">
+              <iframe
+                src={pdfPreviewState.blobUrl}
+                title={pdfPreviewState.title}
+                className="w-full h-[72vh] rounded-xl border border-slate-200 dark:border-slate-800 bg-white"
+              />
             </div>
           </div>
         </div>

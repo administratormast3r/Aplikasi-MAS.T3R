@@ -263,7 +263,7 @@ export async function exportUserGuidePDF(settings: AppSettings): Promise<string>
     {
       badge: `${USER_GUIDE_SECTIONS.length} BAB LENGKAP`,
       title: `${totalStepsCount} Langkah Operasional Rinci`,
-      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Server Terpusat & Short Link s.id), Beranda (Status DB 1 Menit & Animasi Sync), Lokasi (Filter Lanjutan & Checklist 28-31 Hari), Aset (Kartu Servis Massal & Mode Gelap), QR T&J 121, Spreadsheet v3.4, Pejabat TTD, Backup & Bersihkan Log, 9 Mode Laporan, hingga Bab 13 Log_Aktivitas.',
+      desc: 'Panduan lengkap akses /mast3r/ & server lokal port 8520: Login (Server Terpusat & Short Link s.id), Beranda (Banner Minimized & Status DB 1 Menit), Lokasi (Filter Lanjutan & Checklist 28-31 Hari), Aset (Ekspor & Impor Excel Referensi_Input, Kartu Servis Massal), QR T&J 121, Spreadsheet v3.4, Pejabat TTD, Backup & Log, 11 Mode Laporan (+ Pratinjau PDF & Stock Opname), hingga Bab 13 Log_Aktivitas.',
       palette: PDF_ACCENT_PALETTE.cyan,
     },
     {

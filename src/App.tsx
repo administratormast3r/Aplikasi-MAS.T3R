@@ -5896,6 +5896,18 @@ export default function App() {
                   onRecordMaintenance={
                     perms.canWriteAssets ? handleRecordMaintenance : undefined
                   }
+                  onExportExcelSuccess={(filename, exportedCount, scopeLabel) => {
+                    recordActivity({
+                      category: 'report',
+                      action: 'Ekspor Excel Aset',
+                      targetType: 'aset',
+                      targetName: filename,
+                      details: `Mengekspor ${exportedCount} entri aset (${scopeLabel}) ke format impor Excel (.xlsx)`,
+                    });
+                    showToast(
+                      `Berhasil ekspor ${exportedCount} aset (${scopeLabel}) ke ${filename}`
+                    );
+                  }}
                   currentUserName={userProfile.displayName}
                   recentItemIds={recentItemIds}
                 />
@@ -5984,6 +5996,7 @@ export default function App() {
                   onOpenCleanlinessChecklistModal={() =>
                     setChecklistModalState({ open: true, scope: 'single', roomIds: [] })
                   }
+                  onPrintBulkMaintenanceCards={handlePrintBulkMaintenanceCards}
                   onNotify={(msg, type) => showToast(msg, type ?? 'success')}
                   onRecordActivity={(entry) => recordActivity(entry)}
                 />

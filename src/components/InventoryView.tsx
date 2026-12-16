@@ -15,6 +15,7 @@ import {
   Clock,
   Copy,
   Eye,
+  FileSpreadsheet,
   Layers,
   ListChecks,
   MapPin,
@@ -46,6 +47,10 @@ import {
   todayISO,
 } from '../lib/utils';
 import { getItemNameSummaryRecords } from '../lib/reports';
+import {
+  exportItemsToImportFormatExcel,
+  ItemTemplateRoomScope,
+} from '../lib/excelImportExport';
 import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
 import {
   GlobalSearchBar,
@@ -151,6 +156,11 @@ interface InventoryViewProps {
     log: MaintenanceLog,
     updatedItem: InventoryItem
   ) => Promise<void>;
+  onExportExcelSuccess?: (
+    filename: string,
+    exportedCount: number,
+    scopeLabel: string
+  ) => void;
   currentUserName?: string;
   recentItemIds?: string[];
 }
@@ -185,6 +195,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onBulkUpdateItems,
   onBulkDeleteItems,
   onRecordMaintenance,
+  onExportExcelSuccess,
   currentUserName,
   recentItemIds = [],
 }) => {
@@ -251,6 +262,13 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   // Quick maintenance input modal (from header or direct row button)
   const [quickMaintOpen, setQuickMaintOpen] = useState(false);
   const [quickMaintTarget, setQuickMaintTarget] = useState<InventoryItem | null>(null);
+
+  // Export Excel (matching import template format) modal state
+  const [exportExcelModalOpen, setExportExcelModalOpen] = useState(false);
+  const [exportExcelSource, setExportExcelSource] = useState<'all' | 'filtered'>('all');
+  const [exportExcelLayout, setExportExcelLayout] = useState<ItemTemplateRoomScope>('all-rooms');
+  const [exportExcelSelectedRoomIds, setExportExcelSelectedRoomIds] = useState<string[]>([]);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   const openQuickMaintenance = (target: InventoryItem | null) => {
     setQuickMaintTarget(target);
@@ -765,6 +783,57 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     }
   };
 
+  const exportExcelBaseItems = useMemo(
+    () => (exportExcelSource === 'filtered' ? filteredItems : items),
+    [exportExcelSource, filteredItems, items]
+  );
+
+  const exportExcelTargetItems = useMemo(() => {
+    if (exportExcelLayout === 'selected-rooms') {
+      const idSet = new Set(exportExcelSelectedRoomIds);
+      return exportExcelBaseItems.filter((it) => idSet.has(it.locationId));
+    }
+    return exportExcelBaseItems;
+  }, [exportExcelBaseItems, exportExcelLayout, exportExcelSelectedRoomIds]);
+
+  const handleConfirmExportExcel = async () => {
+    if (exportingExcel || exportExcelTargetItems.length === 0) return;
+    if (
+      exportExcelLayout === 'selected-rooms' &&
+      exportExcelSelectedRoomIds.length === 0
+    ) {
+      return;
+    }
+    setExportingExcel(true);
+    try {
+      const filename = await exportItemsToImportFormatExcel(
+        exportExcelTargetItems,
+        sortedLocations,
+        itemCategories,
+        {
+          scope:
+            exportExcelLayout === 'single-combined'
+              ? 'single-combined'
+              : exportExcelLayout === 'selected-rooms'
+              ? 'selected-rooms'
+              : 'all-rooms',
+          selectedLocationIds: exportExcelSelectedRoomIds,
+          fileSlug: exportExcelSource === 'filtered' ? 'filter' : 'semua',
+        }
+      );
+      const scopeLabel =
+        exportExcelLayout === 'single-combined'
+          ? '1 Sheet Gabungan (Import_Aset)'
+          : exportExcelLayout === 'selected-rooms'
+          ? `${exportExcelSelectedRoomIds.length} Ruangan Terpilih`
+          : 'Per Ruangan (Format Import)';
+      onExportExcelSuccess?.(filename, exportExcelTargetItems.length, scopeLabel);
+      setExportExcelModalOpen(false);
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Header & Filter Controls */}
@@ -867,6 +936,31 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <span className="truncate">Kartu Servis</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setExportExcelSource(
+                  filteredItems.length > 0 && filteredItems.length !== items.length
+                    ? 'filtered'
+                    : 'all'
+                );
+                setExportExcelLayout(
+                  sortedLocations.length > 0 ? 'all-rooms' : 'single-combined'
+                );
+                if (roomFilterId !== 'ALL') {
+                  setExportExcelSelectedRoomIds([roomFilterId]);
+                } else {
+                  setExportExcelSelectedRoomIds(sortedLocations.map((l) => l.id));
+                }
+                setExportExcelModalOpen(true);
+              }}
+              disabled={items.length === 0}
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/75 dark:!border-emerald-800/70 dark:!bg-emerald-950/60 px-3 py-2 text-xs font-semibold text-emerald-800 dark:!text-emerald-200 hover:bg-emerald-100 dark:hover:!bg-emerald-900/60 disabled:opacity-50 whitespace-nowrap"
+              title="Ekspor data aset ke Excel (.xlsx) sesuai format impor (Referensi_Input & dropdown)"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:!text-emerald-300 shrink-0" />
+              <span className="truncate">Ekspor Excel</span>
+            </button>
             {onOpenFastRoomInput && (
               <button
                 type="button"
@@ -2482,6 +2576,248 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
           </div>
         </div>
       )}
+      {/* Export Excel (Import Format) Modal */}
+      {exportExcelModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => !exportingExcel && setExportExcelModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 p-5 sm:p-6 pb-safe shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                  <FileSpreadsheet className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Ekspor Excel Aset (Format Impor)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    File Excel menyertakan sheet <strong>Referensi_Input</strong> dan dropdown validasi sehingga dapat langsung diedit maupun diimpor ulang.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={exportingExcel}
+                onClick={() => setExportExcelModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Tutup modal ekspor Excel"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  1. Sumber Data Aset
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExportExcelSource('all')}
+                    className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                      exportExcelSource === 'all'
+                        ? 'border-emerald-600 bg-emerald-50/75 dark:border-emerald-600 dark:bg-emerald-950/50'
+                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      Semua Aset
+                    </span>
+                    <span className="font-mono-tabular rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                      {items.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExportExcelSource('filtered')}
+                    className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                      exportExcelSource === 'filtered'
+                        ? 'border-emerald-600 bg-emerald-50/75 dark:border-emerald-600 dark:bg-emerald-950/50'
+                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      Sesuai Filter Tabel
+                    </span>
+                    <span className="font-mono-tabular rounded-lg bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+                      {filteredItems.length}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  2. Susunan Sheet Excel (Sesuai Format Import)
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExportExcelLayout('all-rooms')}
+                    className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                      exportExcelLayout === 'all-rooms'
+                        ? 'border-emerald-600 bg-emerald-50/75 dark:border-emerald-600 dark:bg-emerald-950/50'
+                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        Per Ruangan (1 Sheet per Ruangan)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Otomatis membuat sheet terpisah untuk setiap ruangan yang berisi aset.
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setExportExcelLayout('selected-rooms')}
+                    className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                      exportExcelLayout === 'selected-rooms'
+                        ? 'border-emerald-600 bg-emerald-50/75 dark:border-emerald-600 dark:bg-emerald-950/50'
+                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        Pilih Ruangan Tertentu (1 atau Beberapa Sheet)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Ekspor aset hanya dari ruangan yang dicentang di bawah ini.
+                      </p>
+                    </div>
+                    <MapPin className="h-4 w-4 text-emerald-600 shrink-0" />
+                  </button>
+
+                  {exportExcelLayout === 'selected-rooms' && (
+                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-slate-800/70 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          Terpilih: {exportExcelSelectedRoomIds.length} dari {sortedLocations.length} ruangan
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExportExcelSelectedRoomIds(sortedLocations.map((l) => l.id))
+                            }
+                            className="font-bold text-[#00529B] hover:underline"
+                          >
+                            Pilih Semua
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExportExcelSelectedRoomIds([])}
+                            className="font-semibold text-slate-500 hover:underline"
+                          >
+                            Kosongkan
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+                        {sortedLocations.map((loc) => {
+                          const checked = exportExcelSelectedRoomIds.includes(loc.id);
+                          return (
+                            <label
+                              key={loc.id}
+                              className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] cursor-pointer transition-colors ${
+                                checked
+                                  ? 'border-emerald-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold'
+                                  : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/50 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setExportExcelSelectedRoomIds((prev) =>
+                                    prev.includes(loc.id)
+                                      ? prev.filter((id) => id !== loc.id)
+                                      : [...prev, loc.id]
+                                  )
+                                }
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                              />
+                              <span className="truncate">
+                                {loc.name} ({loc.code})
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setExportExcelLayout('single-combined')}
+                    className={`flex items-center justify-between rounded-xl border p-3 text-left transition-colors ${
+                      exportExcelLayout === 'single-combined'
+                        ? 'border-emerald-600 bg-emerald-50/75 dark:border-emerald-600 dark:bg-emerald-950/50'
+                        : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        1 Sheet Gabungan (Import_Aset + Kolom Dropdown Ruangan)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Seluruh aset dalam 1 tabel lengkap dengan kolom Ruangan ber-dropdown.
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2.5 text-xs text-slate-700 dark:text-slate-300">
+              Total aset yang akan diekspor:{' '}
+              <strong className="font-mono-tabular text-emerald-700 dark:text-emerald-300">
+                {exportExcelTargetItems.length} entri aset
+              </strong>
+              . Format kolom identik dengan template di <strong>Tambah Aset → Import Excel</strong>.
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={exportingExcel}
+                onClick={() => setExportExcelModalOpen(false)}
+                className="min-h-[44px] w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  exportingExcel ||
+                  exportExcelTargetItems.length === 0 ||
+                  (exportExcelLayout === 'selected-rooms' &&
+                    exportExcelSelectedRoomIds.length === 0)
+                }
+                onClick={() => void handleConfirmExportExcel()}
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>
+                  {exportingExcel
+                    ? 'Menyiapkan Excel...'
+                    : `Unduh Excel (${exportExcelTargetItems.length} Aset)`}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Quick Asset Maintenance Modal (Direct Input without opening Detail Aset) */}
       {onRecordMaintenance && (
         <QuickMaintenanceModal

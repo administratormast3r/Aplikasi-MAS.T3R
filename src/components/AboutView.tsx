@@ -30,8 +30,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
   const features = [
     {
       icon: Package,
-      title: 'Daftar Aset, Filter Kategori Ruangan, Edit Massal Kategori & Foto Kamera Auto-Kompres',
-      desc: 'Dilengkapi Filter Kategori Ruangan berjenjang dengan Ruangan, Kategori Aset & Tahun/Nilai, Edit Massal lengkap (termasuk Kategori Aset Baru / ketik kategori baru, lokasi, kondisi, harga & jadwal servis), kompresi otomatis foto kamera HP (mentah s.d. 25 MB -> maks. 5 MB), Deteksi Konflik Penomoran impor batch Excel/Merge (prefix baru misal INV-SKL-IMP), tombol cepat "Catat Servis", Rekap Nama Sama, & Input Cepat 3 tahun.',
+      title: 'Daftar Aset, Ekspor & Impor Excel Satu Format (Referensi_Input), Edit Massal & Servis',
+      desc: 'Dilengkapi Filter Kategori Ruangan berjenjang dengan Ruangan, Kategori Aset & Tahun/Nilai, Edit Massal lengkap (termasuk Kategori Aset Baru, lokasi, kondisi, harga & jadwal servis), kompresi otomatis foto kamera HP (mentah s.d. 25 MB -> maks. 5 MB), Ekspor Excel aset langsung dalam format Impor (sheet Referensi_Input + Data Validation dropdown) serta Impor Excel bersih tanpa baris contoh + kompatibel round-trip file Laporan/Database, Deteksi Konflik Penomoran (INV-SKL-IMP), tombol cepat "Catat Servis", Rekap Nama Sama, & Input Cepat 3 tahun.',
       badgeClass: 'bg-blue-100 text-[#00529B] border-blue-200',
     },
     {
@@ -42,8 +42,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: Smartphone,
-      title: 'Beranda Multi-Warna, Ikon APK Baru & Konfirmasi Keluar di Handphone',
-      desc: 'Setiap bagian Beranda tampil dengan aksen warna berbeda serta navigasi 11 menu desktop & 5-tombol handphone. Dilengkapi ikon launcher MAS.T3R baru (Web, PWA & APK Android) serta dialog konfirmasi keluar di handphone — baik saat menekan tombol Kembali perangkat untuk keluar aplikasi maupun saat menekan tombol Keluar Akun.',
+      title: 'Beranda Ringkas (Banner & Grafik Bisa Diminimize), Multi-Warna & Ikon APK Baru',
+      desc: 'Banner atas Beranda otomatis diminimize menjadi bilah ringkas satu baris lengkap dengan tombol "Tampilkan / Minimize Banner", dan seluruh grafik (Kesehatan Aset, Proporsi Kondisi, & Sebaran Nilai) dapat diminimize per kartu maupun serentak agar KPI dan tabel langsung terlihat. Setiap bagian Beranda tampil dengan aksen warna berbeda, navigasi 11 menu desktop & 5-tombol handphone, ikon launcher MAS.T3R baru, serta konfirmasi keluar di handphone.',
       badgeClass: 'bg-sky-100 text-[#00529B] border-sky-200',
     },
     {
@@ -66,8 +66,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ settings, onOpenGuide }) =
     },
     {
       icon: FileSpreadsheet,
-      title: 'Ekspor PDF & Excel Rapi (9 Mode + Aset Rusak, Aset Lama, Kartu Servis Massal & Simpan ke Tab Sheet)',
-      desc: 'Menyediakan 9 mode laporan terpadu (Semua Aset & Per Kategori, Rekap Nama Aset, Aset Rusak & Perlu Perbaikan, Daftar Aset Lama Rp 0, serta Riwayat & Biaya Servis) dalam PDF A4 Normal/1 Lembar & Excel .xlsx, Kartu Servis satuan & massal (berkontras nyaman di Mode Terang & Gelap), tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan via Apps Script v3.4 / OAuth dengan verifikasi ketat & tautan #gid), Barcode TTD, serta kirim Email/WA.',
+      title: 'Ekspor PDF & Excel Rapi (11 Mode + Pratinjau PDF, Stock Opname, Kartu Servis & Simpan Sheet)',
+      desc: 'Menyediakan 11 mode laporan terpadu (Semua Aset, Rekap Per Kategori, Rekap Ruangan, Rekap Nama Aset, Stock Opname Audit, Aset Rusak, Aset Lama Rp 0, Perawatan + Filter Urgensi, & Riwayat Servis) dengan Filter Ruangan & Preset Tanggal Cepat, Pratinjau PDF A4 langsung di layar, Excel .xlsx berdesain tabel & TTD resmi, Kartu Servis massal, tombol "Simpan Rekap ke Tab Sheet" (Rekap_Laporan), Barcode TTD, serta kirim Email/WA.',
       badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
     },
     {

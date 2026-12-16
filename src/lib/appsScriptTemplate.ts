@@ -20,8 +20,10 @@ export const APPS_SCRIPT_CODE_GS = `// =========================================
 //
 // Pembaruan v3.4:
 // - Sinkronisasi real-time penuh langsung setelah perubahan & pembersihan Log_Aktivitas
+// - Dukungan 11 mode laporan (termasuk Rekap Kategori, Stock Opname Audit, & Rekap_Laporan)
+// - Ekspor & Impor Excel satu format (Referensi_Input + Data Validation & round-trip Laporan/Aset)
 // - Endpoint ping/health untuk pemantauan status Database Online/Offline tiap 1 menit
-// - Kompatibel penuh dengan server lokal terpusat lintas perangkat, layar kunci animasi sync, & Tema Gelap
+// - Kompatibel penuh dengan server lokal port 8520 lintas perangkat, layar kunci animasi sync, & Tema Gelap
 // =========================================================================
 // Akses Aplikasi Web MAS.T3R:
 // - Publik / Subpath Domain : http://tarakanita.ddns.net/mast3r/

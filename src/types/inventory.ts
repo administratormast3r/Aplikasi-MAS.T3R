@@ -49,6 +49,7 @@ export type TabView =
 export type ReportMode =
   | 'by-room'
   | 'by-category'
+  | 'category-summary'
   | 'by-date-range'
   | 'all-items'
   | 'room-summary'
@@ -56,7 +57,8 @@ export type ReportMode =
   | 'by-item-name'
   | 'damaged-items'
   | 'legacy-assets'
-  | 'maintenance-history';
+  | 'maintenance-history'
+  | 'stock-opname';
 
 export type SignatureMode = 'image' | 'qr' | 'blank';
 

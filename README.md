@@ -28,8 +28,10 @@
   - Konfigurasi database Google Spreadsheet & Apps Script disimpan terpusat di server lokal (`mast3r-server-config.json` via `/api/server-config`) sehingga komputer atau perangkat lain yang mengakses server yang sama otomatis terhubung ke database yang sama.
   - Bilah atas menampilkan indikator **Database Online / Offline** (`DB On / DB Off` di mobile) yang otomatis memeriksa endpoint `/api/db-status` setiap **1 menit**, serta tombol **Kirim ke Database** & **Tarik dari Database** dalam format **ikon ringkas**.
   - Setiap perubahan data di seluruh fitur/menu langsung disinkronkan secara otomatis ke database (tanpa banner pengingat kirim tertunda). Selama proses kirim/tarik data berlangsung, layar menampilkan **animasi transfer data** (halo berdenyut, alur *Perangkat → Database*, & bilah progres berjalan) sekaligus mengunci antarmuka hingga proses tuntas, dan seluruh notifikasi hasil proses tertutup otomatis setelah **5 detik**.
-- **Dashboard Eksekutif**:
-  - Menampilkan banner **MAS.T3R** (nama dan kepanjangan instansi tanpa terpotong), ringkasan **Total Semua Aset di Semua Ruangan** (total unit fisik, jenis barang, ruangan terisi, serta jumlah Aset Lama), 4 kartu KPI utama (termasuk KPI Jadwal Perawatan yang merangkum mendesak vs total terjadwal), Ringkasan Kondisi Kesehatan Aset interaktif, dan grafik donat kondisi.
+- **Dashboard Eksekutif (Banner & Grafik Bisa Diminimize)**:
+  - Secara bawaan, banner atas **MAS.T3R** dan ringkasan **Total Semua Aset di Semua Ruangan** diminimize menjadi 1 bilah ringkas berisi nama sekolah, peran, total unit/jenis, jumlah ruangan terisi, serta tombol **Tampilkan Banner** / **Minimize Banner** agar 4 kartu KPI dan data operasional langsung terlihat tanpa gulir panjang.
+  - Seluruh grafik Beranda (**Ringkasan Kondisi Kesehatan Aset**, **Proporsi Kondisi Fisik**, dan **Sebaran Nilai & Jumlah Aset**) dapat diminimize dan dibuka kembali secara **satuan per kartu** maupun **serentak** lewat tombol **Minimize Semua Grafik / Tampilkan Semua Grafik** (tersimpan otomatis di browser).
+  - Menampilkan 4 kartu KPI utama (termasuk KPI Jadwal Perawatan yang merangkum mendesak vs total terjadwal), Ringkasan Kondisi Kesehatan Aset interaktif, dan grafik donat kondisi.
   - **Daftar Jadwal Servis Lengkap di Beranda**: menampilkan seluruh aset yang memiliki jadwal perawatan (tidak hanya yang mendesak), dilengkapi filter cepat **Semua Terjadwal**, **Mendesak**, dan **Terjadwal Aman** beserta informasi interval hari servis dan tombol perluasan daftar.
   - **Card Sebaran Nilai & Jumlah Aset**: seluruh label kategori, ruangan, maupun nama barang tampil utuh tanpa terpotong dengan tombol pengubah tampilan tersusun **atas-bawah** (**Kategori / Ruangan / Nama Barang** di atas, **Nilai (Rp) / Jumlah Unit** di bawah).
 - **Manajemen Aset, Rekap Nama Sama, Input Cepat Berjadwal s.d. 3 Tahun & Kartu Servis Massal**:
@@ -40,7 +42,7 @@
   - **Sinkronisasi Foto Aset Google Drive (`Foto_Aset`) Terpadu + `"Siap dikirim X foto"`**: setiap foto yang diinput dari **Tambah/Edit Aset**, **Detail Aset**, maupun **Input Cepat per Ruang** otomatis dikompresi ke maks. 5 MB dan diunggah ke folder Google Drive **`MAS.T3R - Database Sekolah / Foto_Aset`** saat Apps Script v3.4 atau Google OAuth aktif.
   - **Input Cepat Perawatan di Header (`Catat Servis`) & Menu `Action ▾`**: catat pekerjaan servis/perbaikan cepat lengkap dengan teknisi internal/eksternal, biaya, dan pembaruan jadwal servis berikutnya.
   - **Header Tabel Klik-Urut, Salin Aset, Bulk Edit Lengkap & Bulk Delete**: klik judul kolom tabel untuk mengurutkan naik/turun, salin aset, edit massal (lokasi, kategori baru, kondisi, merek, harga / Aset Lama `Rp 0`, jadwal servis), serta hapus banyak aset sekaligus (**Bulk Delete**).
-  - **Impor Excel Validasi, Anti-Duplikat & Deteksi Konflik Penomoran Otomatis (Prefix Baru)**: template `.xlsx` multi-sheet ber-dropdown validasi dan deteksi konflik penomoran otomatis (`INV-SKL-IMP` / `R-IMP`).
+  - **Ekspor & Impor Excel Satu Format (`Referensi_Input` + Validasi Dropdown + Round-Trip)**: tersedia tombol **Ekspor Excel** di Daftar Aset yang mengekspor data aset (Semua / Sesuai Filter, disusun Per Ruangan, Ruangan Terpilih, atau 1 Sheet Gabungan `Import_Aset`) langsung dalam struktur yang sama persis dengan template di *Tambah Aset → Impor Excel* lengkap dengan sheet `Referensi_Input` & dropdown validasi. Impor Excel juga bersih tanpa baris contoh dummy dan mendukung *round-trip* dari hasil Ekspor Aset, file Excel Laporan (otomatis mengabaikan baris `TOTAL`/TTD serta membaca satuan jumlah & tanggal Indonesia), maupun Database Excel — dilengkapi deteksi konflik penomoran otomatis (`INV-SKL-IMP` / `R-IMP`).
 - **Manajemen Lokasi & Ruangan (PIC), Filter Lanjutan Lipat & Checklist Kebersihan Massal (28–31 Hari)**:
   - Pendataan ruangan lengkap dengan **Penanggung Jawab (PIC)**, dropdown/urut ruangan berdasarkan **nomor ruangan**, **Filter Lanjutan** (*Kategori, Lantai & tab kategori cepat*) yang dapat di-minimize, bilah pencarian ruangan tepat di atas tabel/daftar lokasi, serta tombol aksi rata kanan.
   - **Edit Massal**, **Salin** ruangan, PDF per ruangan, impor Excel ber-**Data Validation Dropdown**, serta **Form Checklist Kebersihan A4** (satuan, ruangan terpilih, maupun semua ruangan dengan kolom tanggal dinamis 28–31 hari dan 11 template jenis ruangan).
@@ -51,10 +53,10 @@
 - **Menu Pengaturan Dropdown, Backup & Restore & Pembersihan Log Aktivitas (`Log_Aktivitas`)**:
   - Sub-menu **Pengaturan**: (1) **Pengaturan Umum**, (2) **Pejabat & TTD Laporan**, (3) **Pengguna & Role**, (4) **Kelola Database**, dan (5) **Backup & Restore** (ekspor/pulihkan `.json` & `.xlsx` 6-Tab, penampil **Riwayat Aktivitas Aplikasi (`Log_Aktivitas`)** lengkap dengan tombol **Bersihkan Log Aktivitas** berkonfirmasi aman untuk menghapus seluruh riwayat log & menyinkronkan ke database, serta opsi reset).
   - **Nomor Urut Otomatis Tersinkronisasi** & **PWA Service Worker Push Reminders**.
-- **Laporan Resmi A4 Portrait, Tombol Aksi Rata Kanan, Buku Panduan PDF & Kirim Email / WhatsApp (Apps Script v3.4)**:
-  - Pada halaman **Laporan**, tombol ekspor di samping judul *Ekspor Laporan* tersusun rapi berbaris di sebelah kanan (*Cetak Rekap Per Ruangan*, *Cetak Barcode T&J 121*, *Checklist Kebersihan A4*).
-  - **9 mode laporan terpadu** lengkap dengan kop sekolah, pemilih kolom A4 Portrait, opsi **Cetak Normal / 1 Lembar**, dropdown ruangan urut numerik, baris **TOTAL**, TTD 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD), **Simpan Rekap ke Tab Sheet (`Rekap_Laporan`)**, serta kirim **Email (PDF)** dan **WhatsApp (`wa.me` / Gateway HTTPS)**.
-  - **Buku Panduan Pengguna Lengkap** (diperbarui untuk seluruh 4 role: Admin, Wakasek Sarpras, Petugas Sarpras, & Kepala Sekolah) lengkap dengan Cover, Daftar Isi, Quick Start, Matriks RBAC, 13 Bab, & 17 FAQ dalam tampilan web dan ekspor PDF A4.
+- **Laporan Resmi A4 Portrait (11 Mode), Pratinjau PDF, Excel Rapi, Buku Panduan PDF & Kirim Email / WhatsApp (Apps Script v3.4)**:
+  - Pada halaman **Laporan**, tombol ekspor di samping judul *Ekspor Laporan* tersusun rapi berbaris di sebelah kanan (*Kartu Servis Massal*, *Cetak Rekap Per Ruangan*, *Cetak Barcode T&J 121*, *Checklist Kebersihan A4*).
+  - **11 mode laporan terpadu** (Laporan Per Ruangan, Rekap Per Ruangan, Semua Aset & Per Kategori, **Rekap Per Kategori Aset**, Laporan Per Tanggal Input/Perolehan, Rekap Nama Aset, **Lembar Stock Opname Audit**, Laporan Perawatan Rutin, Riwayat & Biaya Servis, Aset Rusak & Perlu Perbaikan, serta Daftar Aset Lama Rp 0) lengkap dengan filter ruangan lintas mode, preset rentang tanggal cepat, filter urgensi perawatan, **Pratinjau PDF A4** di modal viewer, ekspor **Excel (`.xlsx`)** bergaya resmi via ExcelJS (kop instansi, header Tarakanita Blue, baris zebra, format Rupiah, baris **TOTAL**, & blok TTD 3 pejabat), TTD 3 pejabat (TTD Basah, QR Otomatis, atau Upload Barcode TTD), **Simpan Rekap ke Tab Sheet (`Rekap_Laporan`)**, serta kirim **Email (PDF)** dan **WhatsApp (`wa.me` / Gateway HTTPS)**.
+  - **Buku Panduan Pengguna Lengkap** (diperbarui untuk seluruh 4 role: Admin, Wakasek Sarpras, Petugas Sarpras, & Kepala Sekolah) lengkap dengan Cover, Daftar Isi, Quick Start, Matriks RBAC, 13 Bab, & 19 FAQ dalam tampilan web dan ekspor PDF A4.
 - **Pengguna, Cek Password, Nomor WhatsApp (Angka 0 Terjaga) & RBAC**:
   - Input **Nomor WhatsApp** berformat Teks (`@`) menjaga angka `0` di depan, konfirmasi kecocokan kata sandi, serta hak **Reset Password pengguna lain** eksklusif bagi **Admin** dan **Wakil Kepala Sekolah (WKS)**.
 
@@ -133,10 +135,16 @@ Tempelkan kode terbaru pada Google Spreadsheet (**Ekstensi → Apps Script**), s
    npm install --legacy-peer-deps
    ```
 2. **Konfigurasi lingkungan opsional (`.env`)**:
-   Salin `.env.example` menjadi `.env` bila ingin menyesuaikan variabel berikut:
+   Salin `.env.example` menjadi `.env` bila ingin menyesuaikan variabel berikut (bawaan server lokal menggunakan port `8520`):
    ```env
    PORT=8520
+   HOST=0.0.0.0
    APP_BASE_PATH=/mast3r
+   SCHOOL_NAME=
+   SCHOOL_SUBTITLE=
+   SPREADSHEET_ID=
+   SPREADSHEET_TITLE=
+   APPS_SCRIPT_URL=
    WA_GATEWAY_TOKEN=
    WA_GATEWAY_URL=
    ```

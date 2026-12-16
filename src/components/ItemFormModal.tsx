@@ -37,6 +37,7 @@ import {
   downloadItemImportTemplate,
   ImportAssignedPrefixSummary,
   ImportCodeConflictEntry,
+  ItemTemplateRoomScope,
   parseItemsFromExcelFile,
 } from '../lib/excelImportExport';
 import { resolveAssetPhotoSrc } from '../lib/googleSheetsSimple';
@@ -132,6 +133,12 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [importFileName, setImportFileName] = useState<string | null>(null);
   const [importFileObj, setImportFileObj] = useState<File | null>(null);
   const [allowDuplicateImport, setAllowDuplicateImport] = useState(false);
+  const [templateRoomScope, setTemplateRoomScope] = useState<
+    'all-rooms' | 'single-room' | 'selected-rooms' | 'single-combined'
+  >('all-rooms');
+  const [templateRoomId, setTemplateRoomId] = useState('');
+  const [templateSelectedRoomIds, setTemplateSelectedRoomIds] = useState<string[]>([]);
+  const [uploadTargetRoomId, setUploadTargetRoomId] = useState('');
   const [fallbackRoomId, setFallbackRoomId] = useState('');
   const [importPreview, setImportPreview] = useState<{
     items: InventoryItem[];
@@ -207,6 +214,17 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     setImportFileName(null);
     setImportFileObj(null);
     setAllowDuplicateImport(false);
+    const firstRoomId = defaultLocationId || sortedLocations[0]?.id || '';
+    setTemplateRoomScope(
+      sortedLocations.length === 0
+        ? 'single-combined'
+        : defaultLocationId
+        ? 'single-room'
+        : 'all-rooms'
+    );
+    setTemplateRoomId(firstRoomId);
+    setTemplateSelectedRoomIds(firstRoomId ? [firstRoomId] : []);
+    setUploadTargetRoomId('');
     setFallbackRoomId(defaultLocationId || '');
     setImportPreview(null);
     setTemplateNotice(null);
@@ -446,15 +464,47 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   const handleDownloadTemplate = async () => {
     setErrorMsg(null);
+    setTemplateNotice(null);
+
+    if (locations.length > 0) {
+      if (templateRoomScope === 'single-room' && !templateRoomId) {
+        setErrorMsg('Silakan pilih 1 ruangan target untuk format Excel.');
+        return;
+      }
+      if (templateRoomScope === 'selected-rooms' && templateSelectedRoomIds.length === 0) {
+        setErrorMsg('Centang minimal 1 ruangan untuk dibuatkan sheet format Excel.');
+        return;
+      }
+    }
+
+    let apiScope: ItemTemplateRoomScope = 'all-rooms';
+    let selectedIds: string[] | undefined;
+
+    if (locations.length === 0 || templateRoomScope === 'single-combined') {
+      apiScope = 'single-combined';
+    } else if (templateRoomScope === 'single-room') {
+      apiScope = 'selected-rooms';
+      selectedIds = [templateRoomId];
+    } else if (templateRoomScope === 'selected-rooms') {
+      apiScope = 'selected-rooms';
+      selectedIds = templateSelectedRoomIds;
+    }
+
     try {
-      const filename = await downloadItemImportTemplate(
-        locations,
-        availableCategories
-      );
+      const filename = await downloadItemImportTemplate(locations, availableCategories, {
+        scope: apiScope,
+        selectedLocationIds: selectedIds,
+      });
+      const roomCountUsed =
+        apiScope === 'single-combined'
+          ? 1
+          : selectedIds
+          ? selectedIds.length
+          : locations.length;
       setTemplateNotice(
-        locations.length > 0
-          ? `Template multi-sheet (${filename}) berisi ${locations.length} tab ruangan dengan dropdown validasi Referensi_Input berhasil diunduh.`
-          : `Format Import Aset (${filename}) dengan dropdown validasi berhasil diunduh.`
+        apiScope === 'single-combined'
+          ? `Format 1 sheet gabungan (${filename}) bersih tanpa baris contoh dengan dropdown Ruangan & Referensi_Input berhasil diunduh.`
+          : `Format Excel (${filename}) untuk ${roomCountUsed} ruangan (tanpa baris contoh, dilengkapi sheet Referensi_Input & dropdown validasi kolom) berhasil diunduh.`
       );
     } catch (err) {
       setErrorMsg(
@@ -465,12 +515,20 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   const runParseExcelFile = async (
     file: File,
-    opts?: { allowDuplicates?: boolean; fallbackLocationId?: string }
+    opts?: {
+      allowDuplicates?: boolean;
+      fallbackLocationId?: string;
+      overrideLocationId?: string;
+    }
   ) => {
     setParsingExcel(true);
     setErrorMsg(null);
     setTemplateNotice(null);
     try {
+      const resolvedOverride =
+        opts?.overrideLocationId !== undefined
+          ? opts.overrideLocationId
+          : uploadTargetRoomId;
       const result = await parseItemsFromExcelFile(file, {
         locations,
         existingCodes,
@@ -481,6 +539,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         allowDuplicates: opts?.allowDuplicates ?? allowDuplicateImport,
         fallbackLocationId:
           (opts?.fallbackLocationId ?? fallbackRoomId) || undefined,
+        overrideLocationId: resolvedOverride || undefined,
       });
       setImportFileName(file.name);
       setImportFileObj(file);
@@ -632,15 +691,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               </div>
             )}
 
-            {/* Step 1: Download Multi-Sheet Room Import Format */}
+            {/* Step 1: Download Clean Excel Format with Room Picker & Referensi_Input Validation */}
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-emerald-900">
-                    1. Unduh Format Excel per Ruangan (.xlsx)
+                    1. Unduh Format Excel Input Aset (.xlsx)
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-600 leading-relaxed">
-                    File Excel otomatis membuat <strong>1 sheet untuk setiap ruangan terdaftar</strong> ({locations.length} ruangan). Anda tinggal mengisi daftar aset di tiap sheet ruangan tersebut.
+                    Format bersih <strong>tanpa baris contoh</strong>, dilengkapi sheet <strong>Referensi_Input</strong> dan dropdown <em>Data Validation</em> otomatis pada kolom Kategori, Satuan, Kondisi, Status Aset Lama, &amp; Interval Servis.
                   </p>
                 </div>
                 <button
@@ -652,17 +711,161 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   <span>Unduh Format Excel</span>
                 </button>
               </div>
+
+              {locations.length > 0 && (
+                <div className="rounded-xl border border-emerald-200/80 bg-white/90 p-3 space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Pilih Cakupan Ruangan Format
+                      </label>
+                      <select
+                        value={templateRoomScope}
+                        onChange={(e) =>
+                          setTemplateRoomScope(
+                            e.target.value as
+                              | 'all-rooms'
+                              | 'single-room'
+                              | 'selected-rooms'
+                              | 'single-combined'
+                          )
+                        }
+                        className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                      >
+                        <option value="all-rooms">
+                          Semua Ruangan ({locations.length} Sheet per Ruangan)
+                        </option>
+                        <option value="single-room">
+                          Hanya 1 Ruangan Tertentu
+                        </option>
+                        <option value="selected-rooms">
+                          Pilih Beberapa Ruangan (Centang)
+                        </option>
+                        <option value="single-combined">
+                          1 Sheet Gabungan (Dropdown Ruangan di Kolom)
+                        </option>
+                      </select>
+                    </div>
+
+                    {templateRoomScope === 'single-room' && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Ruangan Target Format
+                        </label>
+                        <select
+                          value={templateRoomId}
+                          onChange={(e) => setTemplateRoomId(e.target.value)}
+                          className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                        >
+                          {sortedLocations.map((loc) => (
+                            <option key={loc.id} value={loc.id}>
+                              {loc.name} ({loc.code}) — {loc.floor || '-'}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {templateRoomScope === 'selected-rooms' && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-slate-700">
+                          Centang ruangan yang ingin dibuatkan sheet ({templateSelectedRoomIds.length} dipilih):
+                        </span>
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTemplateSelectedRoomIds(sortedLocations.map((l) => l.id))
+                            }
+                            className="font-semibold text-emerald-700 hover:underline"
+                          >
+                            Pilih Semua
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTemplateSelectedRoomIds([])}
+                            className="font-semibold text-slate-500 hover:underline"
+                          >
+                            Kosongkan
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 p-2">
+                        {sortedLocations.map((loc) => {
+                          const checked = templateSelectedRoomIds.includes(loc.id);
+                          return (
+                            <label
+                              key={loc.id}
+                              className="flex items-center gap-2 rounded-md px-2 py-1 text-[11px] text-slate-800 hover:bg-white cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setTemplateSelectedRoomIds((prev) => [...prev, loc.id]);
+                                  } else {
+                                    setTemplateSelectedRoomIds((prev) =>
+                                      prev.filter((id) => id !== loc.id)
+                                    );
+                                  }
+                                }}
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+                              />
+                              <span className="truncate">
+                                {loc.name} ({loc.code})
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Step 2: Upload Excel */}
+            {/* Step 2: Choose Target Room & Upload Excel */}
             <div className="rounded-2xl border border-blue-200 bg-blue-50/30 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="flex-1">
+                  <p className="text-xs font-bold text-slate-900">
+                    2. Pilih Ruangan &amp; Unggah File Excel Aset
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Pilih ruangan tujuan di bawah jika ingin memasukkan seluruh isi file ke satu ruangan tertentu, atau biarkan otomatis membaca nama sheet / kolom Ruangan.
+                  </p>
+                </div>
+              </div>
+
               <div>
-                <p className="text-xs font-bold text-slate-900">
-                  2. Unggah File Excel Aset per Ruangan
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Sistem membaca setiap sheet ruangan dan menempatkan aset langsung ke ruangan yang sesuai dengan nama sheet.
-                </p>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Ruangan Tujuan Upload Excel
+                </label>
+                <select
+                  value={uploadTargetRoomId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setUploadTargetRoomId(nextId);
+                    if (importFileObj) {
+                      void runParseExcelFile(importFileObj, {
+                        overrideLocationId: nextId,
+                      });
+                    }
+                  }}
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
+                >
+                  <option value="">
+                    Otomatis sesuai Nama Sheet / Kolom Ruangan di Excel
+                  </option>
+                  {sortedLocations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      Masukkan semua ke: {loc.name} ({loc.code}) — {loc.floor || '-'}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-blue-300 bg-white px-4 py-6 text-center hover:border-[#00529B] hover:bg-blue-50/40 transition-colors">
@@ -676,7 +879,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       : 'Pilih File Excel Aset (.xlsx / .xls)'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    Klik untuk memilih file Excel yang sudah diisi per sheet ruangan.
+                    Klik untuk memilih file Excel yang sudah diisi.
                   </p>
                 </div>
                 <input
@@ -725,6 +928,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       </label>
                       <select
                         value={fallbackRoomId}
+                        disabled={Boolean(uploadTargetRoomId)}
                         onChange={(e) => {
                           const nextId = e.target.value;
                           setFallbackRoomId(nextId);
@@ -732,7 +936,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                             fallbackLocationId: nextId,
                           });
                         }}
-                        className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none"
+                        className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-[#00529B] focus:outline-none disabled:opacity-60"
                       >
                         <option value="">-- Sesuai Sheet / Kolom Excel --</option>
                         {sortedLocations.map((loc) => (

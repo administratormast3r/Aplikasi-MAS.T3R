@@ -22,6 +22,7 @@ import {
   generateNextItemCode,
   generateNextRoomCode,
   resolveImportCodeConflict,
+  sortLocationsByNumber,
   todayISO,
 } from './utils';
 
@@ -41,6 +42,8 @@ export interface ImportAssignedPrefixSummary {
   count: number;
 }
 
+export type ItemTemplateRoomScope = 'all-rooms' | 'selected-rooms' | 'single-combined';
+
 const VALID_CONDITIONS: ItemCondition[] = [
   'Baik',
   'Perlu Perawatan',
@@ -48,7 +51,20 @@ const VALID_CONDITIONS: ItemCondition[] = [
   'Rusak Berat',
 ];
 
+const VALID_UNITS: string[] = [
+  'Unit',
+  'Buah',
+  'Set',
+  'Paket',
+  'Pcs',
+  'Lembar',
+  'Meter',
+  'Dus',
+];
+
 const VALID_LEGACY_FLAGS = ['Tidak', 'Ya'];
+
+const VALID_INTERVAL_DAYS: number[] = [0, 30, 60, 90, 120, 180, 365, 540, 730, 1095];
 
 function normalizeHeader(h: unknown): string {
   return String(h ?? '')
@@ -71,7 +87,7 @@ function findHeaderRowIndex(
   rawRows: unknown[][],
   requiredHeaderTokens: string[]
 ): number {
-  const limit = Math.min(rawRows.length, 8);
+  const limit = Math.min(rawRows.length, 15);
   for (let r = 0; r < limit; r++) {
     const headers = (rawRows[r] ?? []).map(normalizeHeader);
     if (
@@ -81,6 +97,41 @@ function findHeaderRowIndex(
     }
   }
   return 0;
+}
+
+function isReportFooterBoundaryRow(cells: unknown[], colCode = -1, colName = -1): boolean {
+  const normalizedCells = cells
+    .map((c) => String(c ?? '').trim().toLowerCase().replace(/[:.,]+$/g, '').trim())
+    .filter(Boolean);
+  if (normalizedCells.length === 0) return false;
+
+  const codeVal =
+    colCode !== -1
+      ? String(cells[colCode] ?? '').trim().toLowerCase().replace(/[:.,]+$/g, '').trim()
+      : '';
+  const nameVal =
+    colName !== -1
+      ? String(cells[colName] ?? '').trim().toLowerCase().replace(/[:.,]+$/g, '').trim()
+      : '';
+
+  if (codeVal === 'total' || nameVal === 'total' || nameVal === 'jumlah total') {
+    return true;
+  }
+
+  const exactFooterMarkers = new Set([
+    'mengetahui',
+    'menyetujui',
+    'kepala sekolah',
+    'wakil kepsek bid sarpras',
+    'wakil kepala sekolah bidang sarana prasarana',
+    'admin input sarana prasarana',
+    'petugas inventaris',
+  ]);
+
+  return normalizedCells.some((val) => {
+    const clean = val.replace(/\s+/g, ' ').replace(/[^a-z0-9 ]+/g, '').trim();
+    return exactFooterMarkers.has(clean);
+  });
 }
 
 function normalizeCondition(raw: unknown): ItemCondition {
@@ -95,10 +146,61 @@ function normalizeCondition(raw: unknown): ItemCondition {
 
 function parseLegacyFlag(raw: unknown): boolean {
   const s = String(raw ?? '').trim().toLowerCase();
-  return s === 'ya' || s === 'yes' || s === 'true' || s === '1' || s === 'lama';
+  return (
+    s === 'ya' ||
+    s === 'yes' ||
+    s === 'true' ||
+    s === '1' ||
+    s === 'lama' ||
+    s.includes('aset lama') ||
+    s.includes('barang lama')
+  );
 }
 
+const INDONESIAN_MONTH_MAP: Record<string, string> = {
+  jan: '01',
+  januari: '01',
+  january: '01',
+  feb: '02',
+  februari: '02',
+  february: '02',
+  mar: '03',
+  maret: '03',
+  march: '03',
+  apr: '04',
+  april: '04',
+  mei: '05',
+  may: '05',
+  jun: '06',
+  juni: '06',
+  june: '06',
+  jul: '07',
+  juli: '07',
+  july: '07',
+  agu: '08',
+  ags: '08',
+  aug: '08',
+  agustus: '08',
+  august: '08',
+  sep: '09',
+  sept: '09',
+  september: '09',
+  okt: '10',
+  oct: '10',
+  oktober: '10',
+  october: '10',
+  nov: '11',
+  november: '11',
+  des: '12',
+  dec: '12',
+  desember: '12',
+  december: '12',
+};
+
 function parseExcelDateToISO(raw: unknown, fallbackISO: string): string {
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    return raw.toISOString().slice(0, 10);
+  }
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 20000) {
     const utcMs = Math.round((raw - 25569) * 86400 * 1000);
     const d = new Date(utcMs);
@@ -107,7 +209,7 @@ function parseExcelDateToISO(raw: unknown, fallbackISO: string): string {
     }
   }
   const str = String(raw ?? '').trim();
-  if (!str) return fallbackISO;
+  if (!str || str === '-') return fallbackISO;
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
   const slashMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
   if (slashMatch) {
@@ -115,6 +217,16 @@ function parseExcelDateToISO(raw: unknown, fallbackISO: string): string {
     const month = slashMatch[2].padStart(2, '0');
     const year = slashMatch[3];
     return `${year}-${month}-${day}`;
+  }
+  const idDateMatch = str.match(/^(\d{1,2})\s+([A-Za-z.]+)\s+(\d{4})$/);
+  if (idDateMatch) {
+    const day = idDateMatch[1].padStart(2, '0');
+    const monthKey = idDateMatch[2].replace(/\.+$/g, '').toLowerCase();
+    const monthNum = INDONESIAN_MONTH_MAP[monthKey];
+    const year = idDateMatch[3];
+    if (monthNum) {
+      return `${year}-${monthNum}-${day}`;
+    }
   }
   const parsed = new Date(str);
   if (!Number.isNaN(parsed.getTime())) {
@@ -146,17 +258,93 @@ function parseNumericCell(raw: unknown, fallback = 0): number {
   return Number.isFinite(num) ? num : fallback;
 }
 
-function styleHeaderRow(ws: ExcelJS.Worksheet) {
-  const headerRow = ws.getRow(1);
-  headerRow.font = { bold: true, color: { argb: 'FF0F172A' }, size: 11 };
-  headerRow.fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: 'FFF1F5F9' },
+function parseQuantityAndUnitCell(raw: unknown): { quantity: number; parsedUnit: string } {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return { quantity: Math.max(1, Math.round(raw)), parsedUnit: '' };
+  }
+  const str = String(raw ?? '').trim();
+  if (!str) return { quantity: 1, parsedUnit: '' };
+  const match = str.match(/^([\d.,]+)\s*(.*)$/);
+  if (match) {
+    const qty = parseNumericCell(match[1], 1);
+    const unitPart = match[2].trim();
+    return {
+      quantity: Math.max(1, Math.round(qty)),
+      parsedUnit: unitPart,
+    };
+  }
+  return {
+    quantity: Math.max(1, Math.round(parseNumericCell(str, 1))),
+    parsedUnit: '',
   };
-  headerRow.alignment = { vertical: 'middle' };
-  headerRow.height = 24;
+}
+
+function styleHeaderRow(ws: ExcelJS.Worksheet, colCount?: number) {
+  const headerRow = ws.getRow(1);
+  const totalCols = colCount ?? Math.max(1, ws.columnCount || 1);
+  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10.5 };
+  headerRow.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+  headerRow.height = 28;
+  for (let c = 1; c <= totalCols; c++) {
+    const cell = headerRow.getCell(c);
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF00529B' },
+    };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF003B73' } },
+      bottom: { style: 'medium', color: { argb: 'FF003B73' } },
+      left: { style: 'thin', color: { argb: 'FF003B73' } },
+      right: { style: 'thin', color: { argb: 'FF003B73' } },
+    };
+  }
   ws.views = [{ state: 'frozen', ySplit: 1 }];
+}
+
+function formatInputGridRows(
+  ws: ExcelJS.Worksheet,
+  colCount: number,
+  options: {
+    startRow?: number;
+    endRow?: number;
+    textCols?: number[];
+    integerCols?: number[];
+    rightAlignCols?: number[];
+    centerAlignCols?: number[];
+  } = {}
+) {
+  const startRow = options.startRow ?? 2;
+  const endRow = options.endRow ?? 201;
+  const textSet = new Set(options.textCols ?? []);
+  const intSet = new Set(options.integerCols ?? []);
+  const rightSet = new Set(options.rightAlignCols ?? []);
+  const centerSet = new Set(options.centerAlignCols ?? []);
+  const lastColLetter = ws.getColumn(colCount).letter;
+  ws.autoFilter = `A1:${lastColLetter}1`;
+
+  for (let r = startRow; r <= endRow; r++) {
+    const row = ws.getRow(r);
+    row.height = 21;
+    for (let c = 1; c <= colCount; c++) {
+      const cell = row.getCell(c);
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+      };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: rightSet.has(c) ? 'right' : centerSet.has(c) ? 'center' : 'left',
+      };
+      if (textSet.has(c)) {
+        cell.numFmt = '@';
+      } else if (intSet.has(c)) {
+        cell.numFmt = '#,##0';
+      }
+    }
+  }
 }
 
 function applyListValidation(
@@ -178,7 +366,7 @@ function applyListValidation(
     showErrorMessage: true,
     errorStyle: 'warning',
     errorTitle: title,
-    error: 'Silakan pilih nilai dari daftar dropdown Referensi_Input.',
+    error: 'Silakan pilih nilai dari daftar dropdown sheet Referensi_Input.',
   });
 }
 
@@ -203,141 +391,434 @@ export function buildRoomSheetNames(
   });
 }
 
+const PER_ROOM_IMPORT_HEADER = [
+  'Kode Aset (Opsional)',
+  'Nama Aset (Wajib)',
+  'Merek / Tipe',
+  'Kategori',
+  'Jumlah',
+  'Satuan',
+  'Kondisi',
+  'Aset Lama (Ya/Tidak)',
+  'Harga Satuan (Rp)',
+  'Tanggal Perolehan (YYYY-MM-DD)',
+  'Interval Servis (Hari)',
+  'Catatan',
+];
+const PER_ROOM_IMPORT_WIDTHS = [22, 30, 22, 22, 10, 13, 19, 20, 18, 27, 21, 36];
+
+const COMBINED_IMPORT_HEADER = [
+  'Kode Aset (Opsional)',
+  'Nama Aset (Wajib)',
+  'Merek / Tipe',
+  'Kategori',
+  'Ruangan',
+  'Jumlah',
+  'Satuan',
+  'Kondisi',
+  'Aset Lama (Ya/Tidak)',
+  'Harga Satuan (Rp)',
+  'Tanggal Perolehan (YYYY-MM-DD)',
+  'Interval Servis (Hari)',
+  'Catatan',
+];
+const COMBINED_IMPORT_WIDTHS = [22, 30, 22, 22, 28, 10, 13, 19, 20, 18, 27, 21, 36];
+
+function mergeUniqueStrings(baseList: string[], extraList: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const val of [...baseList, ...extraList]) {
+    const trimmed = String(val ?? '').trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function appendItemReferenceSheet(
+  wb: ExcelJS.Workbook,
+  allRoomSheets: Array<{ room: LocationRoom; sheetName: string }>,
+  safeCategories: string[],
+  safeUnits: string[],
+  safeIntervals: number[]
+) {
+  const wsRef = wb.addWorksheet('Referensi_Input');
+  const refHeaders = [
+    'Nama Sheet Ruangan',
+    'Kode Ruangan',
+    'Nama Ruangan',
+    'Pilihan Ruangan (Dropdown)',
+    '',
+    'KATEGORI ASET VALID',
+    'SATUAN VALID',
+    'KONDISI VALID',
+    'ASET LAMA',
+    'INTERVAL SERVIS (HARI)',
+  ];
+  wsRef.addRow(refHeaders);
+
+  const maxLen = Math.max(
+    1,
+    allRoomSheets.length,
+    safeCategories.length,
+    safeUnits.length,
+    VALID_CONDITIONS.length,
+    VALID_LEGACY_FLAGS.length,
+    safeIntervals.length
+  );
+  for (let i = 0; i < maxLen; i++) {
+    const entry = allRoomSheets[i];
+    const roomDropdownLabel = entry
+      ? `${entry.room.name} (${entry.room.code})`
+      : '';
+    wsRef.addRow([
+      entry?.sheetName ?? '',
+      entry?.room.code ?? '',
+      entry?.room.name ?? '',
+      roomDropdownLabel,
+      '',
+      safeCategories[i] ?? '',
+      safeUnits[i] ?? '',
+      VALID_CONDITIONS[i] ?? '',
+      VALID_LEGACY_FLAGS[i] ?? '',
+      safeIntervals[i] !== undefined ? safeIntervals[i] : '',
+    ]);
+  }
+  [26, 15, 26, 32, 3, 24, 15, 20, 14, 24].forEach((w, idx) => {
+    wsRef.getColumn(idx + 1).width = w;
+  });
+
+  // Style Referensi_Input tables cleanly (skip spacer column E)
+  const refHeaderRow = wsRef.getRow(1);
+  refHeaderRow.height = 26;
+  refHeaderRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+  refHeaderRow.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+  for (let c = 1; c <= refHeaders.length; c++) {
+    const cell = refHeaderRow.getCell(c);
+    if (c === 5) continue;
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF0F172A' },
+    };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF0F172A' } },
+      bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
+      left: { style: 'thin', color: { argb: 'FF334155' } },
+      right: { style: 'thin', color: { argb: 'FF334155' } },
+    };
+  }
+  wsRef.views = [{ state: 'frozen', ySplit: 1 }];
+  for (let r = 2; r <= 1 + maxLen; r++) {
+    const row = wsRef.getRow(r);
+    row.height = 20;
+    for (let c = 1; c <= refHeaders.length; c++) {
+      if (c === 5) continue;
+      const cell = row.getCell(c);
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+      };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: c === 10 ? 'right' : 'left',
+      };
+    }
+  }
+}
+
+function buildPerRoomWorksheet(
+  wb: ExcelJS.Workbook,
+  sheetName: string,
+  sheetItems: InventoryItem[],
+  bounds: {
+    catEndRow: number;
+    unitEndRow: number;
+    condEndRow: number;
+    legacyEndRow: number;
+    intervalEndRow: number;
+  }
+) {
+  const wsRoom = wb.addWorksheet(sheetName);
+  wsRoom.addRow(PER_ROOM_IMPORT_HEADER);
+  sheetItems.forEach((item) => {
+    wsRoom.addRow([
+      item.code,
+      item.name,
+      item.brandModel || '',
+      item.category,
+      item.quantity,
+      item.unit || 'Unit',
+      item.condition,
+      item.isLegacyAsset ? 'Ya' : 'Tidak',
+      item.isLegacyAsset ? 0 : item.unitPrice,
+      item.acquiredDate || '',
+      item.maintenanceIntervalDays || 0,
+      item.notes || '',
+    ]);
+  });
+  PER_ROOM_IMPORT_WIDTHS.forEach((w, idx) => {
+    wsRoom.getColumn(idx + 1).width = w;
+  });
+  styleHeaderRow(wsRoom, PER_ROOM_IMPORT_HEADER.length);
+  const gridEndRow = Math.max(201, sheetItems.length + 51);
+  const valEndRow = Math.max(500, sheetItems.length + 100);
+  formatInputGridRows(wsRoom, PER_ROOM_IMPORT_HEADER.length, {
+    startRow: 2,
+    endRow: gridEndRow,
+    textCols: [1, 10],
+    integerCols: [5, 9, 11],
+    rightAlignCols: [5, 9, 11],
+    centerAlignCols: [8],
+  });
+
+  applyListValidation(wsRoom, `D2:D${valEndRow}`, `'Referensi_Input'!$F$2:$F$${bounds.catEndRow}`, 'Kategori Aset');
+  applyListValidation(wsRoom, `F2:F${valEndRow}`, `'Referensi_Input'!$G$2:$G$${bounds.unitEndRow}`, 'Satuan Aset');
+  applyListValidation(wsRoom, `G2:G${valEndRow}`, `'Referensi_Input'!$H$2:$H$${bounds.condEndRow}`, 'Kondisi Aset');
+  applyListValidation(wsRoom, `H2:H${valEndRow}`, `'Referensi_Input'!$I$2:$I$${bounds.legacyEndRow}`, 'Status Aset Lama');
+  applyListValidation(wsRoom, `K2:K${valEndRow}`, `'Referensi_Input'!$J$2:$J$${bounds.intervalEndRow}`, 'Interval Servis');
+}
+
+function buildCombinedImportWorksheet(
+  wb: ExcelJS.Workbook,
+  sheetName: string,
+  sheetItems: InventoryItem[],
+  locationMap: Map<string, LocationRoom>,
+  bounds: {
+    catEndRow: number;
+    roomEndRow: number;
+    hasRooms: boolean;
+    unitEndRow: number;
+    condEndRow: number;
+    legacyEndRow: number;
+    intervalEndRow: number;
+  }
+) {
+  const wsCombined = wb.addWorksheet(sheetName);
+  wsCombined.addRow(COMBINED_IMPORT_HEADER);
+  sheetItems.forEach((item) => {
+    const room = locationMap.get(item.locationId);
+    const roomLabel = room ? `${room.name} (${room.code})` : '';
+    wsCombined.addRow([
+      item.code,
+      item.name,
+      item.brandModel || '',
+      item.category,
+      roomLabel,
+      item.quantity,
+      item.unit || 'Unit',
+      item.condition,
+      item.isLegacyAsset ? 'Ya' : 'Tidak',
+      item.isLegacyAsset ? 0 : item.unitPrice,
+      item.acquiredDate || '',
+      item.maintenanceIntervalDays || 0,
+      item.notes || '',
+    ]);
+  });
+  COMBINED_IMPORT_WIDTHS.forEach((w, idx) => {
+    wsCombined.getColumn(idx + 1).width = w;
+  });
+  styleHeaderRow(wsCombined, COMBINED_IMPORT_HEADER.length);
+  const gridEndRow = Math.max(201, sheetItems.length + 51);
+  const valEndRow = Math.max(500, sheetItems.length + 100);
+  formatInputGridRows(wsCombined, COMBINED_IMPORT_HEADER.length, {
+    startRow: 2,
+    endRow: gridEndRow,
+    textCols: [1, 11],
+    integerCols: [6, 10, 12],
+    rightAlignCols: [6, 10, 12],
+    centerAlignCols: [9],
+  });
+
+  applyListValidation(wsCombined, `D2:D${valEndRow}`, `'Referensi_Input'!$F$2:$F$${bounds.catEndRow}`, 'Kategori Aset');
+  if (bounds.hasRooms) {
+    applyListValidation(wsCombined, `E2:E${valEndRow}`, `'Referensi_Input'!$D$2:$D$${bounds.roomEndRow}`, 'Pilih Ruangan');
+  }
+  applyListValidation(wsCombined, `G2:G${valEndRow}`, `'Referensi_Input'!$G$2:$G$${bounds.unitEndRow}`, 'Satuan Aset');
+  applyListValidation(wsCombined, `H2:H${valEndRow}`, `'Referensi_Input'!$H$2:$H$${bounds.condEndRow}`, 'Kondisi Aset');
+  applyListValidation(wsCombined, `I2:I${valEndRow}`, `'Referensi_Input'!$I$2:$I$${bounds.legacyEndRow}`, 'Status Aset Lama');
+  applyListValidation(wsCombined, `L2:L${valEndRow}`, `'Referensi_Input'!$J$2:$J$${bounds.intervalEndRow}`, 'Interval Servis');
+}
+
 export async function downloadItemImportTemplate(
   locations: LocationRoom[],
-  itemCategories: string[]
+  itemCategories: string[],
+  options?: {
+    scope?: ItemTemplateRoomScope;
+    selectedLocationIds?: string[];
+  }
 ): Promise<string> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'MAS.T3R';
   wb.created = new Date();
 
-  const roomSheets = buildRoomSheetNames(locations);
+  const sortedLocations = sortLocationsByNumber(locations);
+  const scope: ItemTemplateRoomScope =
+    options?.scope ?? (sortedLocations.length > 0 ? 'all-rooms' : 'single-combined');
+  const selectedIdSet = new Set(options?.selectedLocationIds ?? []);
+  const allRoomSheets = buildRoomSheetNames(sortedLocations);
+  const targetRoomSheets =
+    scope === 'selected-rooms' && selectedIdSet.size > 0
+      ? allRoomSheets.filter((entry) => selectedIdSet.has(entry.room.id))
+      : allRoomSheets;
+
   const safeCategories = itemCategories.length > 0 ? itemCategories : ['Elektronik & TI', 'Lainnya'];
-  const catEndRow = 1 + safeCategories.length;
-  const condEndRow = 1 + VALID_CONDITIONS.length;
-  const legacyEndRow = 1 + VALID_LEGACY_FLAGS.length;
+  const bounds = {
+    catEndRow: 1 + safeCategories.length,
+    unitEndRow: 1 + VALID_UNITS.length,
+    condEndRow: 1 + VALID_CONDITIONS.length,
+    legacyEndRow: 1 + VALID_LEGACY_FLAGS.length,
+    intervalEndRow: 1 + VALID_INTERVAL_DAYS.length,
+    roomEndRow: 1 + Math.max(1, allRoomSheets.length),
+    hasRooms: allRoomSheets.length > 0,
+  };
 
-  const itemHeader = [
-    'Kode Aset (Opsional)',
-    'Nama Aset (Wajib)',
-    'Merek / Tipe',
-    'Kategori',
-    'Jumlah',
-    'Satuan',
-    'Kondisi',
-    'Aset Lama (Ya/Tidak)',
-    'Harga Satuan (Rp)',
-    'Tanggal Perolehan (YYYY-MM-DD)',
-    'Interval Servis (Hari)',
-    'Catatan',
-  ];
+  const useCombinedSheet = scope === 'single-combined' || targetRoomSheets.length === 0;
 
-  const colWidths = [22, 28, 20, 22, 10, 12, 18, 20, 18, 26, 20, 36];
-
-  if (roomSheets.length > 0) {
-    for (const { room, sheetName } of roomSheets) {
-      const wsRoom = wb.addWorksheet(sheetName);
-      wsRoom.addRow(itemHeader);
-      wsRoom.addRow([
-        '',
-        `Contoh Aset - ${room.name}`,
-        'Merek Contoh',
-        safeCategories[0],
-        1,
-        'Unit',
-        'Baik',
-        'Tidak',
-        1500000,
-        todayISO(),
-        90,
-        `Isi aset khusus untuk ${room.name} (${room.code}) - hapus/ganti baris contoh ini`,
-      ]);
-      colWidths.forEach((w, idx) => {
-        wsRoom.getColumn(idx + 1).width = w;
-      });
-      styleHeaderRow(wsRoom);
-
-      applyListValidation(wsRoom, 'D2:D500', `'Referensi_Input'!$E$2:$E$${catEndRow}`, 'Kategori Aset');
-      applyListValidation(wsRoom, 'G2:G500', `'Referensi_Input'!$F$2:$F$${condEndRow}`, 'Kondisi Aset');
-      applyListValidation(wsRoom, 'H2:H500', `'Referensi_Input'!$G$2:$G$${legacyEndRow}`, 'Status Aset Lama');
+  if (!useCombinedSheet) {
+    for (const { sheetName } of targetRoomSheets) {
+      buildPerRoomWorksheet(wb, sheetName, [], bounds);
     }
   } else {
-    const wsFallback = wb.addWorksheet('Import_Aset');
-    wsFallback.addRow([
-      'Kode Aset (Opsional)',
-      'Nama Aset (Wajib)',
-      'Merek / Tipe',
-      'Kategori',
-      'Kode atau Nama Ruangan',
-      'Jumlah',
-      'Satuan',
-      'Kondisi',
-      'Aset Lama (Ya/Tidak)',
-      'Harga Satuan (Rp)',
-      'Tanggal Perolehan (YYYY-MM-DD)',
-      'Interval Servis (Hari)',
-      'Catatan',
-    ]);
-    wsFallback.addRow([
-      '',
-      'Proyektor LCD Ruang Kelas',
-      'Epson EB-X500',
-      safeCategories[0],
-      'R-0001',
-      1,
-      'Unit',
-      'Baik',
-      'Tidak',
-      6500000,
-      todayISO(),
-      90,
-      'Tambahkan ruangan dulu agar template otomatis membuat 1 sheet per ruangan',
-    ]);
-    [22, 28, 20, 22, 24, 10, 12, 18, 20, 18, 26, 20, 36].forEach((w, idx) => {
-      wsFallback.getColumn(idx + 1).width = w;
-    });
-    styleHeaderRow(wsFallback);
-
-    applyListValidation(wsFallback, 'D2:D500', `'Referensi_Input'!$E$2:$E$${catEndRow}`, 'Kategori Aset');
-    applyListValidation(wsFallback, 'H2:H500', `'Referensi_Input'!$F$2:$F$${condEndRow}`, 'Kondisi Aset');
-    applyListValidation(wsFallback, 'I2:I500', `'Referensi_Input'!$G$2:$G$${legacyEndRow}`, 'Status Aset Lama');
+    buildCombinedImportWorksheet(wb, 'Import_Aset', [], new Map(), bounds);
   }
 
-  const wsRef = wb.addWorksheet('Referensi_Input');
-  wsRef.addRow([
-    'Nama Sheet Ruangan',
-    'Kode Ruangan',
-    'Nama Ruangan',
-    '',
-    'KATEGORI ASET VALID',
-    'KONDISI VALID',
-    'ASET LAMA',
-  ]);
+  appendItemReferenceSheet(wb, allRoomSheets, safeCategories, VALID_UNITS, VALID_INTERVAL_DAYS);
 
-  const maxLen = Math.max(
-    roomSheets.length,
-    safeCategories.length,
-    VALID_CONDITIONS.length,
-    VALID_LEGACY_FLAGS.length
+  const filename =
+    !useCombinedSheet && targetRoomSheets.length === 1
+      ? `format-import-aset-${targetRoomSheets[0].room.code.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-${todayISO()}.xlsx`
+      : useCombinedSheet
+      ? `format-import-aset-gabungan-${todayISO()}.xlsx`
+      : `format-import-aset-per-ruang-${todayISO()}.xlsx`;
+  const rawBuffer = await wb.xlsx.writeBuffer();
+  const buf = rawBuffer instanceof ArrayBuffer ? rawBuffer : new Uint8Array(rawBuffer).buffer;
+  saveBytesFile(
+    buf,
+    filename,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   );
-  for (let i = 0; i < maxLen; i++) {
-    const entry = roomSheets[i];
-    wsRef.addRow([
-      entry?.sheetName ?? '',
-      entry?.room.code ?? '',
-      entry?.room.name ?? '',
-      '',
-      safeCategories[i] ?? '',
-      VALID_CONDITIONS[i] ?? '',
-      VALID_LEGACY_FLAGS[i] ?? '',
-    ]);
-  }
-  [28, 16, 28, 4, 24, 20, 14].forEach((w, idx) => {
-    wsRef.getColumn(idx + 1).width = w;
-  });
-  styleHeaderRow(wsRef);
+  return filename;
+}
 
-  const filename = `format-import-aset-per-ruang-${todayISO()}.xlsx`;
+export async function exportItemsToImportFormatExcel(
+  items: InventoryItem[],
+  locations: LocationRoom[],
+  itemCategories: string[],
+  options?: {
+    scope?: ItemTemplateRoomScope;
+    selectedLocationIds?: string[];
+    fileSlug?: string;
+  }
+): Promise<string> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'MAS.T3R';
+  wb.created = new Date();
+
+  const sortedLocations = sortLocationsByNumber(locations);
+  const locationMap = new Map(sortedLocations.map((loc) => [loc.id, loc]));
+  const scope: ItemTemplateRoomScope =
+    options?.scope ?? (sortedLocations.length > 0 ? 'all-rooms' : 'single-combined');
+  const selectedIdSet = new Set(options?.selectedLocationIds ?? []);
+  const allRoomSheets = buildRoomSheetNames(sortedLocations);
+  const targetRoomSheets =
+    scope === 'selected-rooms' && selectedIdSet.size > 0
+      ? allRoomSheets.filter((entry) => selectedIdSet.has(entry.room.id))
+      : allRoomSheets;
+
+  const baseCategories = itemCategories.length > 0 ? itemCategories : ['Elektronik & TI', 'Lainnya'];
+  const safeCategories = mergeUniqueStrings(
+    baseCategories,
+    items.map((it) => it.category)
+  );
+  const safeUnits = mergeUniqueStrings(
+    VALID_UNITS,
+    items.map((it) => it.unit || 'Unit')
+  );
+  const intervalSet = new Set<number>(VALID_INTERVAL_DAYS);
+  items.forEach((it) => {
+    const days = Math.max(0, Math.round(it.maintenanceIntervalDays || 0));
+    intervalSet.add(days);
+  });
+  const safeIntervals = Array.from(intervalSet).sort((a, b) => a - b);
+
+  const bounds = {
+    catEndRow: 1 + safeCategories.length,
+    unitEndRow: 1 + safeUnits.length,
+    condEndRow: 1 + VALID_CONDITIONS.length,
+    legacyEndRow: 1 + VALID_LEGACY_FLAGS.length,
+    intervalEndRow: 1 + safeIntervals.length,
+    roomEndRow: 1 + Math.max(1, allRoomSheets.length),
+    hasRooms: allRoomSheets.length > 0,
+  };
+
+  const useCombinedSheet = scope === 'single-combined' || targetRoomSheets.length === 0;
+
+  if (!useCombinedSheet) {
+    const itemsByRoomId = new Map<string, InventoryItem[]>();
+    const targetRoomIds = new Set(targetRoomSheets.map((entry) => entry.room.id));
+    const orphanItems: InventoryItem[] = [];
+
+    items.forEach((item) => {
+      if (targetRoomIds.has(item.locationId)) {
+        const list = itemsByRoomId.get(item.locationId) ?? [];
+        list.push(item);
+        itemsByRoomId.set(item.locationId, list);
+      } else if (scope === 'all-rooms') {
+        orphanItems.push(item);
+      }
+    });
+
+    for (const { room, sheetName } of targetRoomSheets) {
+      const roomItems = itemsByRoomId.get(room.id) ?? [];
+      // For 'all-rooms' when exporting filtered subsets or all items, keep rooms that have items;
+      // if no rooms have items at all, still generate the sheets so file is never sheetless.
+      if (scope === 'all-rooms' && items.length > 0 && roomItems.length === 0) {
+        continue;
+      }
+      buildPerRoomWorksheet(wb, sheetName, roomItems, bounds);
+    }
+
+    if (orphanItems.length > 0 || wb.worksheets.length === 0) {
+      buildCombinedImportWorksheet(
+        wb,
+        'Import_Aset',
+        orphanItems.length > 0 ? orphanItems : items,
+        locationMap,
+        bounds
+      );
+    }
+  } else {
+    const filteredForCombined =
+      selectedIdSet.size > 0
+        ? items.filter((it) => selectedIdSet.has(it.locationId))
+        : items;
+    buildCombinedImportWorksheet(
+      wb,
+      'Import_Aset',
+      filteredForCombined,
+      locationMap,
+      bounds
+    );
+  }
+
+  appendItemReferenceSheet(wb, allRoomSheets, safeCategories, safeUnits, safeIntervals);
+
+  const slugPart = options?.fileSlug
+    ? `${options.fileSlug.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-`
+    : '';
+  const filename =
+    !useCombinedSheet && targetRoomSheets.length === 1
+      ? `ekspor-aset-${targetRoomSheets[0].room.code.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-${todayISO()}.xlsx`
+      : useCombinedSheet
+      ? `ekspor-aset-${slugPart}gabungan-${todayISO()}.xlsx`
+      : `ekspor-aset-${slugPart}per-ruang-${todayISO()}.xlsx`;
+
   const rawBuffer = await wb.xlsx.writeBuffer();
   const buf = rawBuffer instanceof ArrayBuffer ? rawBuffer : new Uint8Array(rawBuffer).buffer;
   saveBytesFile(
@@ -361,6 +842,7 @@ export async function parseItemsFromExcelFile(
     itemCodeCounter?: number;
     allowDuplicates?: boolean;
     fallbackLocationId?: string;
+    overrideLocationId?: string;
   }
 ): Promise<{
   items: InventoryItem[];
@@ -397,6 +879,9 @@ export async function parseItemsFromExcelFile(
     options.locations.map((l) => [l.name.trim().toLowerCase(), l])
   );
   const locById = new Map(options.locations.map((l) => [l.id, l]));
+  const overrideRoom =
+    (options.overrideLocationId && locById.get(options.overrideLocationId)) ||
+    undefined;
   const fallbackRoom =
     (options.fallbackLocationId && locById.get(options.fallbackLocationId)) ||
     undefined;
@@ -500,7 +985,7 @@ export async function parseItemsFromExcelFile(
       header: 1,
       defval: '',
     });
-    if (rawRows.length < 2) continue;
+    if (rawRows.length === 0) continue;
 
     const headerRowIdx = findHeaderRowIndex(rawRows, [
       'nama aset',
@@ -535,7 +1020,11 @@ export async function parseItemsFromExcelFile(
     const colUnit = findCol(['satuan', 'unit']);
     const colCond = findCol(['kondisi']);
     const colLegacy = findCol(['aset lama', 'barang lama', 'legacy']);
-    const colPrice = findCol(['harga', 'nilai']);
+    const colUnitPrice = findCol(
+      ['harga satuan', 'harga per unit', 'unit price', 'harga'],
+      ['total']
+    );
+    const colTotalPrice = findCol(['total nilai', 'total harga', 'nilai']);
     const colAcqDate = findCol(['tanggal perolehan', 'tgl perolehan', 'tanggal']);
     const colInterval = findCol(['interval servis', 'interval', 'siklus servis', 'siklus']);
     const colLastMaint = findCol(['servis terakhir', 'terakhir servis', 'last maintenance']);
@@ -544,6 +1033,29 @@ export async function parseItemsFromExcelFile(
 
     if (colName === -1) continue;
     parsedAnyAssetSheet = true;
+    if (rawRows.length <= headerRowIdx + 1) continue;
+
+    // Auto-detect room from exported Report kop metadata (e.g., "Laporan Inventaris Ruangan: Lab Komputer")
+    let reportHeaderRoom: LocationRoom | undefined;
+    if (headerRowIdx > 0) {
+      for (let hr = 0; hr < headerRowIdx; hr++) {
+        const lineText = (rawRows[hr] ?? [])
+          .map((c) => String(c ?? '').trim())
+          .filter(Boolean)
+          .join(' ');
+        if (!lineText) continue;
+        const roomTitleMatch = lineText.match(/Laporan\s+Inventaris\s+Ruangan\s*:\s*(.+)$/i);
+        if (roomTitleMatch) {
+          reportHeaderRoom = resolveRoomFromText(roomTitleMatch[1]);
+          if (reportHeaderRoom) break;
+        }
+        const roomCodeMatch = lineText.match(/Kode\s*:\s*([A-Za-z0-9_-]+)/i);
+        if (roomCodeMatch) {
+          reportHeaderRoom = resolveRoomFromText(roomCodeMatch[1]);
+          if (reportHeaderRoom) break;
+        }
+      }
+    }
 
     const sheetMatchedRoom =
       sheetToRoomMap.get(normalizedSheet) ||
@@ -553,6 +1065,7 @@ export async function parseItemsFromExcelFile(
     for (let i = headerRowIdx + 1; i < rawRows.length; i++) {
       const row = rawRows[i];
       if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
+      if (isReportFooterBoundaryRow(row, colCode, colName)) break;
 
       const rowNumber = i + 1;
       const name = String(row[colName] ?? '').trim();
@@ -579,7 +1092,12 @@ export async function parseItemsFromExcelFile(
           : undefined;
 
       const targetRoom =
-        sheetMatchedRoom || rowMatchedRoom || fallbackRoom || singleRoomAutoFallback;
+        overrideRoom ||
+        sheetMatchedRoom ||
+        rowMatchedRoom ||
+        reportHeaderRoom ||
+        fallbackRoom ||
+        singleRoomAutoFallback;
       if (!targetRoom) {
         unmatchedRoomCount += 1;
         const roomHint = rawRoomName || rawRoomCode || rawRoomId || sheetName;
@@ -590,7 +1108,8 @@ export async function parseItemsFromExcelFile(
         continue;
       }
 
-      const brandModel = colBrand !== -1 ? String(row[colBrand] ?? '').trim() : '';
+      const brandModelRaw = colBrand !== -1 ? String(row[colBrand] ?? '').trim() : '';
+      const brandModel = brandModelRaw === '-' ? '' : brandModelRaw;
       const rawExplicitCode =
         colCode !== -1 ? String(row[colCode] ?? '').trim().toUpperCase() : '';
 
@@ -612,13 +1131,16 @@ export async function parseItemsFromExcelFile(
       }
 
       const rawCat = colCat !== -1 ? String(row[colCat] ?? '').trim() : '';
-      const category = rawCat || options.defaultCategories[0] || 'Lainnya';
+      const category =
+        (rawCat && rawCat !== '-' ? rawCat : '') ||
+        options.defaultCategories[0] ||
+        'Lainnya';
       if (!knownCatLower.has(category.toLowerCase())) {
         knownCatLower.add(category.toLowerCase());
         newCategories.push(category);
       }
 
-      let resolvedCode = rawExplicitCode;
+      let resolvedCode = rawExplicitCode === '-' ? '' : rawExplicitCode;
       if (!resolvedCode) {
         const gen = generateNextItemCode(usedCodes, options.itemCodePrefix, counter);
         resolvedCode = gen.code;
@@ -661,20 +1183,35 @@ export async function parseItemsFromExcelFile(
       usedCodes.push(resolvedCode);
       usedCodesLower.add(resolvedCode.toLowerCase());
 
-      const quantity = Math.max(
-        1,
-        Math.round(colQty !== -1 ? parseNumericCell(row[colQty], 1) : 1)
-      );
+      const { quantity, parsedUnit } =
+        colQty !== -1
+          ? parseQuantityAndUnitCell(row[colQty])
+          : { quantity: 1, parsedUnit: '' };
+      const rawUnitCell = colUnit !== -1 ? String(row[colUnit] ?? '').trim() : '';
       const unit =
-        (colUnit !== -1 ? String(row[colUnit] ?? '').trim() : '') || 'Unit';
+        (rawUnitCell && rawUnitCell !== '-' ? rawUnitCell : '') ||
+        parsedUnit ||
+        'Unit';
       const condition = normalizeCondition(colCond !== -1 ? row[colCond] : 'Baik');
-      const isLegacyAsset = colLegacy !== -1 ? parseLegacyFlag(row[colLegacy]) : false;
-      const unitPrice = isLegacyAsset
-        ? 0
-        : Math.max(
-            0,
-            Math.round(colPrice !== -1 ? parseNumericCell(row[colPrice], 0) : 0)
-          );
+
+      const rawUnitPriceCell = colUnitPrice !== -1 ? row[colUnitPrice] : '';
+      const rawTotalPriceCell = colTotalPrice !== -1 ? row[colTotalPrice] : '';
+      const priceTextLegacy =
+        parseLegacyFlag(rawUnitPriceCell) || parseLegacyFlag(rawTotalPriceCell);
+      const isLegacyAsset =
+        (colLegacy !== -1 ? parseLegacyFlag(row[colLegacy]) : false) ||
+        priceTextLegacy;
+
+      let resolvedUnitPrice = 0;
+      if (!isLegacyAsset) {
+        if (colUnitPrice !== -1 && String(rawUnitPriceCell ?? '').trim() !== '') {
+          resolvedUnitPrice = Math.max(0, Math.round(parseNumericCell(rawUnitPriceCell, 0)));
+        } else if (colTotalPrice !== -1 && String(rawTotalPriceCell ?? '').trim() !== '') {
+          const totalVal = Math.max(0, parseNumericCell(rawTotalPriceCell, 0));
+          resolvedUnitPrice = Math.round(totalVal / Math.max(1, quantity));
+        }
+      }
+
       const acquiredDate =
         colAcqDate !== -1 ? parseExcelDateToISO(row[colAcqDate], today) : today;
       const maintenanceIntervalDays = Math.max(
@@ -694,6 +1231,7 @@ export async function parseItemsFromExcelFile(
         (maintenanceIntervalDays > 0
           ? addDaysISO(lastMaintenanceDate || today, maintenanceIntervalDays)
           : null);
+      const rawNotes = colNotes !== -1 ? String(row[colNotes] ?? '').trim() : '';
 
       items.push({
         id: generateId('itm'),
@@ -706,13 +1244,13 @@ export async function parseItemsFromExcelFile(
         unit,
         condition,
         acquiredDate,
-        unitPrice,
+        unitPrice: resolvedUnitPrice,
         isLegacyAsset,
         photoDataUrl: null,
         maintenanceIntervalDays,
         lastMaintenanceDate,
         nextMaintenanceDate,
-        notes: colNotes !== -1 ? String(row[colNotes] ?? '').trim() : '',
+        notes: rawNotes === '-' ? '' : rawNotes,
         createdAt: nowIso,
         updatedAt: nowIso,
       });
@@ -922,6 +1460,7 @@ export async function parseRoomsFromExcelFile(
   for (let i = headerRowIdx + 1; i < rawRows.length; i++) {
     const row = rawRows[i];
     if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
+    if (isReportFooterBoundaryRow(row, colCode, colName)) break;
 
     const rowNumber = i + 1;
     const name = String(row[colName] ?? '').trim();

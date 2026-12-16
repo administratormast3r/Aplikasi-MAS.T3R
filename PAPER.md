@@ -7,30 +7,30 @@
 ---
 
 ## Abstrak
-Manajemen sarana dan prasarana pendidikan memerlukan ketelitian tinggi, keterpaduan data, serta fleksibilitas akses lintas perangkat (Desktop, PWA, dan Android). **MAS.T3R** (*Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci*) hadir sebagai solusi komprehensif yang memadukan antarmuka modern bernuansa Biru Tarakanita dengan arsitektur penyimpanan hibrida (penyimpanan lokal IndexedDB dan sinkronisasi real-time ke Google Spreadsheet & Google Drive `Foto_Aset`). Paper ini membahas rancangan sistem, skema database multi-tab, arsitektur Google Apps Script v2.9, integrasi foto Google Drive terpadu, mekanisme kontrol akses peran (RBAC), serta hasil pengujian fungsional end-to-end.
+Manajemen sarana dan prasarana pendidikan memerlukan ketelitian tinggi, keterpaduan data, serta fleksibilitas akses lintas perangkat (Desktop, PWA, dan Android). **MAS.T3R** (*Manajemen Aset Sekolah: Terdata, Terpantau, Terawat, dan Rinci*) hadir sebagai solusi komprehensif yang memadukan antarmuka modern bernuansa Biru Tarakanita dengan arsitektur penyimpanan hibrida (penyimpanan lokal IndexedDB v3 dan sinkronisasi real-time ke Google Spreadsheet & Google Drive `Foto_Aset`). Paper ini membahas rancangan sistem, skema database multi-tab (`6 Tab Inti` + tab rekap otomatis), arsitektur Google Apps Script v3.4, integrasi foto Google Drive terpadu, mekanisme kontrol akses peran (RBAC 4 peran), serta hasil pengujian fungsional end-to-end.
 
 ---
 
 ## 1. Pendahuluan
 Pengelolaan aset sekolah sering kali menghadapi kendala seperti inkonsistensi pencatatan kondisi barang, keterlambatan jadwal pemeliharaan berkala, kesulitan pelacakan foto fisik, serta minimnya integrasi laporan resmi yang siap cetak dan siap bingkai. MAS.T3R dikembangkan untuk menjawab tantangan tersebut dengan prinsip:
 1. **Terdata**: Setiap unit aset dan ruangan tercatat dengan kode unik, kategori, lantai, penanggung jawab (PIC), harga perolehan, opsi barang lama (`Rp 0`), foto fisik berbatas maksimal 5 MB dengan peringatan transparan, hingga interval servis hingga 3 tahun (1095 hari).
-2. **Terpantau**: Dashboard eksekutif interaktif multi-warna menampilkan kondisi kesehatan aset, grafik donat, ringkasan per ruangan, dan daftar jadwal servis lengkap dengan filter mendesak (*overdue* / *due-soon*) dan aman.
+2. **Terpantau**: Dashboard eksekutif interaktif multi-warna dengan banner atas ringkas (*minimized by default* beserta tombol perluas/lipat) langsung menyorot 4 kartu KPI, kondisi kesehatan aset, grafik donat, ringkasan per ruangan, dan daftar jadwal servis lengkap dengan filter mendesak (*overdue* / *due-soon*) dan aman.
 3. **Terawat**: Fitur pencatatan servis cepat (*Quick Maintenance*), cetak kartu gantung monitoring servis, form Checklist Kebersihan Ruangan A4 siap bingkai (diisi manual setiap hari), serta pengingat rutin melalui Service Worker PWA dan Capacitor Local Notifications.
-4. **Rinci**: Laporan resmi A4 Portrait (normal & 1 lembar siap bingkai), ekspor Excel `.xlsx`, pencetakan massal barcode stiker Tom & Jerry No. 121, serta sinkronisasi foto Google Drive secara transparan.
+4. **Rinci**: 11 mode laporan resmi A4 Portrait (termasuk Rekap Kategori & Stock Opname Audit, Pratinjau PDF, & mode 1 lembar siap bingkai), ekspor Excel `.xlsx` bergaya resmi via ExcelJS, ekspor & impor Excel satu format (`Referensi_Input` + Data Validation dropdown & *round-trip* Laporan/Aset), pencetakan massal barcode stiker Tom & Jerry No. 121, serta sinkronisasi foto Google Drive secara transparan.
 
 ---
 
-## 2. Arsitektur Sistem & Sinkronisasi Google Apps Script v2.9
-Sistem menggunakan pola arsitektur *Client-Serverless* di mana antarmuka React 19 berjalan secara responsif di klien (browser/PWA/Android) dan terhubung ke layanan cloud **Google Apps Script Web App (v2.9)** serta **Google Spreadsheet & Google Drive**:
+## 2. Arsitektur Sistem & Sinkronisasi Google Apps Script v3.4
+Sistem menggunakan pola arsitektur *Client-Serverless* plus server lokal Express (port default `8520` & subpath `/mast3r/`) di mana antarmuka React 19 berjalan secara responsif di klien (browser/PWA/Android) dan terhubung ke layanan cloud **Google Apps Script Web App (v3.4)** serta **Google Spreadsheet & Google Drive**:
 
 ```
-[ Klien React / PWA / Android ] <---> [ REST API / Google Apps Script v2.9 ]
+[ Klien React / PWA / Android ] <---> [ REST API / Google Apps Script v3.4 ]
                                             |
          +----------------------------------+----------------------------------+
          |                                  |                                  |
          v                                  v                                  v
-[ 5 Tab Inti Spreadsheet ]         [ Google Drive: Foto_Aset ]         [ Tab Rekap & Laporan ]
-(Ruangan, Aset, Riwayat, dll)      (Penyimpanan & Sinkron Foto)        (Rekap_Nama_Aset, Jadwal, dll)
+[ 6 Tab Inti Spreadsheet ]         [ Google Drive: Foto_Aset ]         [ Tab Rekap & Laporan ]
+(Ruangan, Aset, Riwayat, Log)      (Penyimpanan & Sinkron Foto)        (Rekap_Nama_Aset, Jadwal, Rekap_Laporan)
 ```
 
 - **Sinkronisasi Foto Terpadu**: Foto yang diunggah pengguna dikirim otomatis ke folder Google Drive **`MAS.T3R - Database Sekolah / Foto_Aset`** dan direkam ID serta URL-nya ke dalam tab `Aset`. Tombol *Tarik dari Spreadsheet* mengunduh kembali foto tersebut ke perangkat lokal sehingga pratinjau offline tetap terjaga.
